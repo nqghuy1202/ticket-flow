@@ -257,16 +257,51 @@ test('dòng "Bước tiếp theo": ổn thì người dùng tự gộp nhánh l�
   assert.match(next, /\*\*Thiếu cấu hình:\*\* `Bước tiếp theo: \/ticket-flow:setup`/);
 });
 
-// nợ: bỏ PLANNED khi ticket 07 gộp — begin là lệnh dự kiến, chưa có trong gói ở nhánh này.
-const PLANNED = new Set(['begin']);
 const existsInPackage = (name) => ctx.files.includes(`commands/${name}.md`) || ctx.files.includes(`skills/${name}/SKILL.md`);
 
 test('mọi lệnh có tiền tố được nhắc tồn tại trong gói; không nhắc lệnh dạng trần', () => {
   const text = body();
   const all = new Set([...text.matchAll(/\/ticket-flow:([a-z0-9-]+)/g)].map((m) => m[1]));
-  for (const name of all) assert.ok(existsInPackage(name) || PLANNED.has(name), `${PREFIX}${name} không có trong gói`);
+  for (const name of all) assert.ok(existsInPackage(name), `${PREFIX}${name} không có trong gói`);
   for (const name of ['setup', 'start', 'begin', 'review']) {
     assert.doesNotMatch(text, new RegExp(`(^|[\\s\`])/${name}\\b`), `/${name} phải viết kèm tiền tố ${PREFIX}`);
   }
 });
 
+
+// ---------- Dọn nợ: các trường hợp còn thiếu của dòng "Bước tiếp theo" ----------
+
+test('"Bước tiếp theo": lô xong còn ticket can-nguoi thì nêu ticket nào cần người làm gì, phần đã đạt vẫn gộp được', () => {
+  const next = section(body(), NEXT_HEADING);
+  const line = next.split('\n').find((l) => l.includes('**Lô xong, còn ticket cần người**'));
+  assert.ok(line, 'thiếu trường hợp lô xong còn ticket can-nguoi');
+  assert.match(line, /`can-nguoi`/);
+  assert.match(line, /nêu từng ticket `can-nguoi`, người phải quyết hay làm gì/);
+  assert.match(line, /Phần đã `dat` trên nhánh lô vẫn gộp được/);
+  assert.match(line, /`Bước tiếp theo: quyết định cho ticket <NN> \(<cần quyết gì>\).*\/ticket-flow:begin <thư mục lô>; phần đã đạt vẫn tự gộp được/);
+});
+
+test('"Bước tiếp theo": có thứ tự ưu tiên; vừa hỏng vừa chưa xong thì hỏng thắng', () => {
+  const next = section(body(), NEXT_HEADING);
+  const m = /thứ tự ưu tiên: ([^.]+)\./.exec(next);
+  assert.ok(m, 'thiếu câu thứ tự ưu tiên');
+  const order = m[1].split('→').map((s) => s.trim());
+  assert.deepEqual(order, ['thiếu cấu hình', 'gọi sai thư mục lô', 'hỏng hoặc thiếu', 'lô chưa xong', 'lô xong còn ticket cần người', 'ổn']);
+  assert.ok(order.indexOf('hỏng hoặc thiếu') < order.indexOf('lô chưa xong'));
+  assert.match(next, /vừa có ticket hỏng vừa chưa xong thì hỏng thắng: dòng cuối là `\/ticket-flow:start`/);
+  // Mỗi mục trong thứ tự ưu tiên có trường hợp tương ứng (tiêu đề in đậm) trong danh sách.
+  const headings = [...next.matchAll(/^- \*\*([^*]+)\*\*/gm)].map((x) => x[1].replace(/:$/, '').toLowerCase().replace(/,/g, ''));
+  for (const o of order) assert.ok(headings.some((h) => h.startsWith(o)), `thiếu trường hợp "${o}": ${headings}`);
+});
+
+test('"Bước tiếp theo": kiem thoát 2 (gọi sai thư mục lô) vẫn kết bằng dòng Bước tiếp theo', () => {
+  const s3 = section(body(), 'Bước 3');
+  const exit2 = s3.split('\n').find((l) => l.includes('Mã thoát 2'));
+  assert.match(exit2, /vẫn kết bằng dòng "Bước tiếp theo"/);
+  const next = section(body(), NEXT_HEADING);
+  const line = next.split('\n').find((l) => l.includes('**Gọi sai thư mục lô**'));
+  assert.ok(line, 'thiếu trường hợp gọi sai thư mục lô');
+  assert.match(line, /`kiem` thoát 2/);
+  assert.match(line, /`Bước tiếp theo: \/ticket-flow:review <thư mục lô>`/);
+  assert.match(next, /kể cả khi lệnh dừng sớm/);
+});
