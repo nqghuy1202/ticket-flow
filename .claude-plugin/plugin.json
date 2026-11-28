@@ -1,0 +1,8 @@
+{
+  "name": "ticket-flow",
+  "description": "Quy trình grill → spec → ticket → giao agent → review, chạy trọn trong phiên Claude Code.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Huy Nguyen Quoc Gia"
+  }
+}
