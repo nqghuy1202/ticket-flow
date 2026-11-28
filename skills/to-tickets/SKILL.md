@@ -2,6 +2,8 @@
 name: to-tickets
 description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
 disable-model-invocation: true
+model: claude-fable-5-2
+effort: medium
 ---
 
 # To Tickets
@@ -113,6 +115,7 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Câu gốc bảo người dùng chạy lệnh thiết lập của kho gốc khi chưa có tracker được thay bằng câu trỏ tới hai tệp đi kèm và cấu hình ticket-flow.
   - Ở bước 5, câu "tracker do lệnh thiết lập của kho gốc cấu hình" được thay bằng "tracker đã cấu hình", kèm liên kết tới [issue-tracker-local.md](issue-tracker-local.md).
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
+  - Thêm `model: claude-fable-5-2` và `effort: medium` vào phần đầu tệp: model và mức suy luận mặc định của chặng suy nghĩ; chỉ có hiệu lực trong lượt chạy skill, các lượt sau quay về model của phiên.
   - Thêm mục này.
 
 Khi chạy trong gói ticket-flow:

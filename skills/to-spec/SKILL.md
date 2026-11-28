@@ -2,6 +2,8 @@
 name: to-spec
 description: "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed."
 disable-model-invocation: true
+model: claude-fable-5-2
+effort: medium
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
@@ -82,6 +84,7 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
 - Thay đổi so với bản gốc:
   - Câu gốc bảo người dùng chạy lệnh thiết lập của kho gốc khi chưa có tracker được thay bằng câu trỏ tới hai tệp đi kèm và cấu hình ticket-flow.
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
+  - Thêm `model: claude-fable-5-2` và `effort: medium` vào phần đầu tệp: model và mức suy luận mặc định của chặng suy nghĩ; chỉ có hiệu lực trong lượt chạy skill, các lượt sau quay về model của phiên.
   - Thêm mục này.
 
 Khi chạy trong gói ticket-flow:
