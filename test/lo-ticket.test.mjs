@@ -106,6 +106,47 @@ test('"None" và các biến thể, "Không", trống nghĩa là không bị ch�
   assert.deepEqual(parseBlockedBy('01, cái gì đó').bad, ['cái gì đó']);
 });
 
+// Hồi quy (review lần 1): không được bỏ im lặng số thứ hai trong một mục chặn.
+test('tách tham chiếu chặn theo phẩy, and, và, &, ;, /, khoảng trắng; số trong ngoặc không tính', () => {
+  const cases = {
+    '01 and 09': [1, 9],
+    '01 04': [1, 4],
+    '03 và 01': [3, 1],
+    '03 va 01': [3, 1],
+    '01 & 02': [1, 2],
+    '#1 and #3': [1, 3],
+    '01; 02 / 03': [1, 2, 3],
+    '01 AND 02, 04': [1, 2, 4],
+    '01, 03 (tiêu đề có số 5)': [1, 3],
+    'Bị chặn bởi 02 và 04': [2, 4],
+    '- 01 và 02\n- 03': [1, 2, 3],
+    '01 tính frontier': [1],
+  };
+  for (const [raw, refs] of Object.entries(cases)) {
+    assert.deepEqual(parseBlockedBy(raw), { refs, bad: [] }, `"${raw}"`);
+  }
+});
+
+test('phần chặn không hiểu được mà còn số đứng riêng thì báo lỗi, không bỏ im lặng', () => {
+  assert.deepEqual(parseBlockedBy('01 tiêu đề 5'), { refs: [], bad: ['01 tiêu đề 5'] });
+  assert.deepEqual(parseBlockedBy('02, xem 07'), { refs: [2], bad: ['xem 07'] });
+  const batch = readBatch([file('01-a.md', en({ n: '01' })), file('02-b.md', en({ n: '02', blocked: '01 tiêu đề 5' }))]);
+  assertError(batch, '02-b.md', 'tham-chieu-chan', /01 tiêu đề 5/);
+});
+
+test('vòng phụ thuộc và số không tồn tại viết bằng "và"/khoảng trắng/and vẫn bị bắt', () => {
+  const batch = readBatch([
+    file('01-a.md', en({ n: '01' })),
+    file('03-c.md', en({ n: '03', blocked: '01 04' })),
+    file('04-d.md', en({ n: '04', blocked: '03 và 01' })),
+    file('05-e.md', en({ n: '05', blocked: '01 and 09' })),
+  ]);
+  assert.equal(batch.ok, false);
+  assertError(batch, '03-c.md', 'vong-phu-thuoc', /03 → 04 → 03/);
+  assertError(batch, '04-d.md', 'vong-phu-thuoc', /03 → 04 → 03/);
+  assertError(batch, '05-e.md', 'chan-khong-ton-tai', /09/);
+});
+
 test('bộ trạng thái chuẩn, bí danh, có dấu hay không dấu; bỏ trống là ready-for-agent', () => {
   assert.deepEqual([...TICKET_STATUSES], ['ready-for-agent', 'dang-chay', 'dat', 'hong', 'bi-chan', 'can-nguoi']);
   assert.equal(DEFAULT_STATUS, 'ready-for-agent');
@@ -115,6 +156,7 @@ test('bộ trạng thái chuẩn, bí danh, có dấu hay không dấu; bỏ tr�
   assert.equal(normalizeStatus('Đang chạy'), 'dang-chay');
   assert.equal(normalizeStatus('hỏng'), 'hong');
   assert.equal(normalizeStatus('bi-chan (bởi 03)'), 'bi-chan');
+  assert.equal(normalizeStatus('bị chặn bởi ticket hỏng'), 'bi-chan');
   assert.equal(normalizeStatus(''), 'ready-for-agent');
   assert.equal(normalizeStatus(undefined), 'ready-for-agent');
   assert.equal(normalizeStatus('xong'), null);

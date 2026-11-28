@@ -84,6 +84,21 @@ test('CLI thoát khác 0 với lô có lỗi và in đủ lỗi kèm tên tệp 
   ]);
 });
 
+// Hồi quy (review lần 1): vòng viết bằng "và"/khoảng trắng từng bị báo "Lô hợp lệ".
+test('CLI thoát khác 0 với lô có vòng viết bằng "và" và khoảng trắng', (t) => {
+  const dir = makeBatchDir({
+    '01-a.md': ticket('01'),
+    '03-c.md': ticket('03', { blocked: '01 04' }),
+    '04-d.md': `# 04: Việt\n\n**Mô tả:** x\n\n**Bị chặn bởi:** 03 và 01\n\n**Trạng thái:** ready-for-agent\n\n- [ ] một\n`,
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const r = run(['kiem', dir, '--json']);
+  assert.notEqual(r.code, 0, r.stdout);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.errors.map((e) => `${e.file} ${e.code}`).sort(), ['03-c.md vong-phu-thuoc', '04-d.md vong-phu-thuoc']);
+  assert.deepEqual(out.tickets.find((x) => x.number === 4).blockedBy, [3, 1]);
+});
+
 test('CLI thoát khác 0 khi thư mục không có tệp ticket nào', (t) => {
   const dir = makeBatchDir({ 'spec.md': '# Spec\n' });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
