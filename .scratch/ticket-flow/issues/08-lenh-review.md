@@ -8,9 +8,18 @@ Báo cáo gồm: bảng từng ticket (trạng thái, test xanh hay đỏ, số 
 
 **Blocked by:** 03, 05
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Bộ kiểm cấu trúc xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số
-- [ ] Bộ kiểm xác nhận lệnh nêu rõ chỉ đọc và cấm sửa, commit, gộp, chạy lại
-- [ ] Bộ kiểm xác nhận lệnh gọi lệnh dòng lệnh của gói để đọc trạng thái ticket
-- [ ] Bộ kiểm xác nhận lệnh có mục "đã kiểm / không kiểm được" và kết bằng dòng "Bước tiếp theo"
+- [x] Bộ kiểm cấu trúc xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số
+- [x] Bộ kiểm xác nhận lệnh nêu rõ chỉ đọc và cấm sửa, commit, gộp, chạy lại
+- [x] Bộ kiểm xác nhận lệnh gọi lệnh dòng lệnh của gói để đọc trạng thái ticket
+- [x] Bộ kiểm xác nhận lệnh có mục "đã kiểm / không kiểm được" và kết bằng dòng "Bước tiếp theo"
+
+## Kết quả
+
+- Trạng thái: dat
+- Số lần sửa đã dùng: 0
+- Kết quả test: node --test — 167/167 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Nhận xét review: ĐẠT, 4/4; đã đối chiếu khoá JSON với CLI thật. Ghi chú: Bước tiếp theo chưa có nhánh cho lô xong mà còn ticket can-nguoi, và khi kiem thoát 2; chọn lô gần nhất theo mtime thư mục; bố cục worktree cần khớp ticket 07.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/08 → đã gộp vào lo/ticket-flow

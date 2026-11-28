@@ -8,10 +8,19 @@ Lỗi của lô phải báo đủ, theo từng tệp, không dừng ở lỗi đ
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Đọc đúng ticket mẫu viết bằng nhãn tiếng Anh và ticket mẫu viết bằng nhãn tiếng Việt
-- [ ] Báo lỗi khi ticket sẵn sàng cho agent thiếu tiêu chí, khi tham chiếu chặn không tồn tại, khi có vòng phụ thuộc, khi trùng số
-- [ ] Lô nhiều lỗi thì báo đủ mọi lỗi kèm tên tệp
-- [ ] Lệnh dòng lệnh thoát mã 0 với lô hợp lệ và mã khác 0 với lô có lỗi
-- [ ] Toàn bộ test của ticket này không cần mạng, không cần git
+- [x] Đọc đúng ticket mẫu viết bằng nhãn tiếng Anh và ticket mẫu viết bằng nhãn tiếng Việt
+- [x] Báo lỗi khi ticket sẵn sàng cho agent thiếu tiêu chí, khi tham chiếu chặn không tồn tại, khi có vòng phụ thuộc, khi trùng số
+- [x] Lô nhiều lỗi thì báo đủ mọi lỗi kèm tên tệp
+- [x] Lệnh dòng lệnh thoát mã 0 với lô hợp lệ và mã khác 0 với lô có lỗi
+- [x] Toàn bộ test của ticket này không cần mạng, không cần git
+
+## Kết quả
+
+- Trạng thái: đạt
+- Số lần sửa: 1 (review lần 1 TRƯỢT: "Bị chặn bởi" chỉ lấy số đầu, vd "03 và 01" mất 01, lọt vòng phụ thuộc)
+- Lệnh test: `node --test` — 59/59 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Review: lần 2 ĐẠT, 5/5. Ghi chú: "01 Tiêu đề có và" không ngoặc nay báo tham-chieu-chan (hiện lỗi, không lọt) — to-tickets nên dặn để tiêu đề trong ngoặc; nhãn needs-triage/needs-info/wontfix chưa có bí danh.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/02 → đã gộp vào lo/ticket-flow

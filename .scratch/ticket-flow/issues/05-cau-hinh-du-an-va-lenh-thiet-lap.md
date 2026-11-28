@@ -10,10 +10,19 @@ Lệnh thiết lập (lời nhắc): tự dò những gì đọc được từ r
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Đọc cấu hình thiếu trường thì nhận đủ mặc định: song song 3, sửa tối đa 2, đúng ba cặp model và mức suy luận
-- [ ] Giá trị sai (song song 0, mức suy luận lạ, nhánh đích trống) cho lỗi nêu tên trường
-- [ ] Gộp cấu hình mới vào cũ giữ nguyên trường người dùng đã sửa
-- [ ] Lệnh dòng lệnh thoát mã khác 0 và báo rõ khi repo chưa có cấu hình
-- [ ] Bộ kiểm cấu trúc xác nhận lệnh thiết lập tồn tại, đủ phần đầu tệp, và có bước trình đề xuất trước khi ghi
+- [x] Đọc cấu hình thiếu trường thì nhận đủ mặc định: song song 3, sửa tối đa 2, đúng ba cặp model và mức suy luận
+- [x] Giá trị sai (song song 0, mức suy luận lạ, nhánh đích trống) cho lỗi nêu tên trường
+- [x] Gộp cấu hình mới vào cũ giữ nguyên trường người dùng đã sửa
+- [x] Lệnh dòng lệnh thoát mã khác 0 và báo rõ khi repo chưa có cấu hình
+- [x] Bộ kiểm cấu trúc xác nhận lệnh thiết lập tồn tại, đủ phần đầu tệp, và có bước trình đề xuất trước khi ghi
+
+## Kết quả
+
+- Trạng thái: đạt
+- Số lần sửa: 0
+- Lệnh test: `node --test` — 64/64 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Review: ĐẠT, 5/5 tiêu chí, có thử tay trên repo tạm. Ghi chú: write dò lại repo thay vì ghi đúng bản đã duyệt; write ghi cả giá trị mặc định nên đổi mặc định của gói sau này không tự áp; JSON hỏng phải sửa tay trước.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/05 → đã gộp vào lo/ticket-flow

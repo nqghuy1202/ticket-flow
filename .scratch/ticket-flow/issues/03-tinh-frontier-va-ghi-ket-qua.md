@@ -8,10 +8,19 @@ Ghi kết quả: đổi dòng trạng thái và thêm hoặc thay một mục k�
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Frontier đúng với chuỗi thẳng, hình thoi, và lô có nhiều ticket không bị chặn
-- [ ] Frontier tôn trọng giới hạn song song 1 và 3, có tính ticket đang chạy
-- [ ] Ticket hỏng làm mọi ticket phụ thuộc nó (trực tiếp và gián tiếp) thành bị chặn bởi ticket hỏng, ticket không phụ thuộc vẫn chạy được
-- [ ] Sau khi ghi kết quả rồi đọc lại, frontier tiếp tục đúng (chạy lại sau khi ngắt)
-- [ ] Ghi kết quả hai lần chỉ có một mục kết quả và phần còn lại của tệp không đổi
+- [x] Frontier đúng với chuỗi thẳng, hình thoi, và lô có nhiều ticket không bị chặn
+- [x] Frontier tôn trọng giới hạn song song 1 và 3, có tính ticket đang chạy
+- [x] Ticket hỏng làm mọi ticket phụ thuộc nó (trực tiếp và gián tiếp) thành bị chặn bởi ticket hỏng, ticket không phụ thuộc vẫn chạy được
+- [x] Sau khi ghi kết quả rồi đọc lại, frontier tiếp tục đúng (chạy lại sau khi ngắt)
+- [x] Ghi kết quả hai lần chỉ có một mục kết quả và phần còn lại của tệp không đổi
+
+## Kết quả
+
+- Trạng thái: dat
+- Số lần sửa đã dùng: 0
+- Kết quả test: node --test — 139/139 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Nhận xét review: ĐẠT, 5/5, có thử ca biên trên bản sao. Ghi chú: done không tính ticket nên ghi bi-chan — /begin phải ghi bi-chan trước khi tin done; mục Kết quả giữa tệp được thay tại chỗ.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/03 → đã gộp vào lo/ticket-flow
