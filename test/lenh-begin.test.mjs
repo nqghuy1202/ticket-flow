@@ -1,0 +1,372 @@
+// Kiểm cấu trúc lệnh /begin (commands/begin.md) và hai agent của gói (agents/implementer.md, agents/reviewer.md).
+// Phần điều phối bằng lời nhắc không chạy được trong test; ở đây kiểm lời nhắc nêu đủ trình tự, giới hạn cứng,
+// và mọi lệnh-con, tên agent nó nhắc tới có thật trong gói.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
+import { TICKET_STATUSES } from '../lib/tickets/index.mjs';
+
+const ctx = createContext(PACKAGE_ROOT);
+const FILE = 'commands/begin.md';
+const PREFIX = 'ticket-flow:';
+/** Công cụ chỉ đọc mà agent review được phép có. */
+const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Bash']);
+/** Công cụ sửa tệp: agent review không được có. */
+const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+
+const frontmatter = (file) => {
+  const fm = parseFrontmatter(ctx.read(file));
+  assert.ok(fm.ok, `${file}: ${fm.error}`);
+  return fm;
+};
+const body = () => frontmatter(FILE).body;
+
+/** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
+function section(text, heading) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => l.startsWith(`## ${heading}`));
+  assert.ok(start !== -1, `thiếu mục "## ${heading}"`);
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  return lines.slice(start, end === -1 ? undefined : end).join('\n');
+}
+
+/** Tên agent khai trong gói: `name` ở phần đầu mỗi tệp agents/*.md. */
+function packageAgents() {
+  const out = new Map();
+  for (const f of ctx.files.filter((x) => /^agents\/[^/]+\.md$/.test(x))) {
+    const fm = parseFrontmatter(ctx.read(f));
+    if (fm.ok && fm.data.name) out.set(fm.data.name, f);
+  }
+  return out;
+}
+
+/** Danh sách công cụ của trường `tools` (chuỗi phân cách bằng dấu phẩy); không khai thì null. */
+const parseTools = (raw) => (raw === undefined ? null : raw.split(',').map((t) => t.trim()).filter(Boolean));
+
+/** Vấn đề của trường `tools` với yêu cầu "chỉ đọc": thiếu trường (= mọi công cụ), có công cụ sửa tệp, hay công cụ ngoài danh sách đọc. */
+function readOnlyProblems(rawTools) {
+  const tools = parseTools(rawTools);
+  if (tools === null || tools.length === 0) return ['không khai tools (agent sẽ có mọi công cụ, kể cả sửa tệp)'];
+  const problems = [];
+  for (const t of tools) {
+    if (EDIT_TOOLS.includes(t)) problems.push(`có công cụ sửa tệp: ${t}`);
+    else if (!READ_TOOLS.has(t)) problems.push(`có công cụ ngoài danh sách đọc: ${t}`);
+  }
+  return problems;
+}
+
+/** Tên agent được giao việc trong lời nhắc: `ticket-flow:<tên>` không đứng sau dấu `/` (dấu `/` là gọi lệnh). */
+const agentRefs = (text) => [...new Set([...text.matchAll(/(?<![/\w-])ticket-flow:([a-z0-9-]+)/g)].map((m) => m[1]))];
+/** Lệnh của gói được nhắc: `/ticket-flow:<tên>`. */
+const commandRefs = (text) => [...new Set([...text.matchAll(/\/ticket-flow:([a-z0-9-]+)/g)].map((m) => m[1]))];
+
+/** Vấn đề: tên agent được nhắc mà gói không có agent nào mang tên đó. */
+const agentNameProblems = (text, agents) => agentRefs(text).filter((n) => !agents.has(n)).map((n) => `${PREFIX}${n} không có trong gói`);
+
+// ---------- Lệnh dòng lệnh thật của gói ----------
+
+const BIN = (name) => path.join(PACKAGE_ROOT, 'bin', name);
+const env = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const runCli = (name, args, cwd) => spawnSync(process.execPath, [BIN(name), ...args], { cwd, env: env(), encoding: 'utf8' });
+
+/** Lệnh-con của tf-lo và các tuỳ chọn mỗi lệnh-con nhận, đọc từ chính trợ giúp của CLI. */
+function tfLoCommands() {
+  const r = runCli('tf-lo.mjs', ['--help'], os.tmpdir());
+  assert.equal(r.status, 0, r.stderr);
+  const map = new Map();
+  for (const line of r.stdout.split('\n')) {
+    const m = /^ {2}([a-z][a-z-]*) (.*)$/.exec(line);
+    if (m) map.set(m[1], new Set([...m[2].matchAll(/--[a-z][a-z-]*/g)].map((x) => x[0])));
+  }
+  assert.ok(map.size > 0, `không đọc được lệnh-con từ trợ giúp:\n${r.stdout}`);
+  return map;
+}
+
+/** Lệnh-con của tf-config, đọc từ thông báo lỗi khi gọi lệnh-con lạ. */
+function tfConfigCommands() {
+  const r = runCli('tf-config.mjs', ['khong-co-lenh-nay'], os.tmpdir());
+  assert.equal(r.status, 2);
+  const m = /Dùng: ([^\n]+?)\.?\s*$/m.exec(r.stderr);
+  assert.ok(m, `không đọc được danh sách lệnh-con:\n${r.stderr}`);
+  return new Set(m[1].split('|').map((s) => s.trim()));
+}
+
+const COMMON_FLAGS = new Set(['--json', '--help']);
+
+/** Các lần gọi `<bin>.mjs" <lệnh-con> …` trong văn bản (tới hết dòng hoặc dấu backtick). */
+const invocations = (text, bin) =>
+  [...text.matchAll(new RegExp(`${bin.replace('.', '\\.')}"\\s+([a-z][a-z-]*)([^\`\\n]*)`, 'g'))].map((m) => ({
+    sub: m[1],
+    flags: [...m[2].matchAll(/(?<![\w-])--[a-z][a-z-]*/g)].map((x) => x[0]),
+    statuses: [...m[2].matchAll(/--trang-thai\s+([a-z-]+)/g)].map((x) => x[1]),
+  }));
+
+/** Vấn đề: lệnh-con, tuỳ chọn hay trạng thái được nhắc mà CLI thật không có. */
+function cliProblems(text, { tfLo, tfConfig }) {
+  const problems = [];
+  for (const { sub, flags, statuses } of invocations(text, 'tf-lo.mjs')) {
+    if (!tfLo.has(sub)) {
+      problems.push(`tf-lo không có lệnh-con "${sub}"`);
+      continue;
+    }
+    for (const f of flags) if (!tfLo.get(sub).has(f) && !COMMON_FLAGS.has(f)) problems.push(`tf-lo ${sub} không nhận ${f}`);
+    for (const s of statuses) if (!TICKET_STATUSES.includes(s)) problems.push(`trạng thái không hợp lệ: ${s}`);
+  }
+  for (const { sub } of invocations(text, 'tf-config.mjs')) {
+    if (!tfConfig.has(sub)) problems.push(`tf-config không có lệnh-con "${sub}"`);
+  }
+  return problems;
+}
+
+// ---------- Tiêu chí 1: hai agent ----------
+
+test('hai agent tồn tại, đủ phần đầu tệp, khai model và mức suy luận đúng mặc định của chặng (đọc từ DEFAULTS)', () => {
+  for (const [file, stage] of [
+    ['agents/implementer.md', 'implementer'],
+    ['agents/reviewer.md', 'reviewer'],
+  ]) {
+    assert.ok(ctx.files.includes(file), `thiếu ${file}`);
+    const { data } = frontmatter(file);
+    assert.equal(data.name, stage, `${file}: name`);
+    assert.ok(data.description?.trim(), `${file}: thiếu description`);
+    assert.equal(data.model, DEFAULTS.stages[stage].model, `${file}: model`);
+    assert.equal(data.effort, DEFAULTS.stages[stage].effort, `${file}: effort`);
+  }
+  // Spec chốt: hai agent cùng Sonnet 5.5 mức high.
+  assert.match(DEFAULTS.stages.implementer.model, /sonnet/);
+  assert.equal(DEFAULTS.stages.implementer.effort, 'high');
+});
+
+test('agent review chỉ có công cụ đọc, không có công cụ sửa tệp', () => {
+  const { data } = frontmatter('agents/reviewer.md');
+  assert.deepEqual(readOnlyProblems(data.tools), []);
+  // Kiểm chính hàm kiểm: đỏ khi thiếu tools hoặc có công cụ sửa tệp.
+  assert.ok(readOnlyProblems(undefined).length);
+  assert.ok(readOnlyProblems('Read, Edit').some((p) => p.includes('Edit')));
+  assert.ok(readOnlyProblems('Read, Write, Bash').some((p) => p.includes('Write')));
+});
+
+test('agent thực hiện có ràng buộc cứng: chỉ sửa trong worktree, không đụng hook, ghép tài liệu, dựng phụ thuộc không đổi tệp khoá', () => {
+  const { data, body: text } = frontmatter('agents/implementer.md');
+  const tools = parseTools(data.tools);
+  if (tools) for (const t of ['Edit', 'Write']) assert.ok(tools.includes(t), `agent thực hiện cần ${t}`);
+  for (const [what, re] of [
+    ['chỉ sửa trong worktree', /Chỉ sửa tệp bên trong worktree được giao/],
+    ['không push, không đổi nhánh', /Không đổi nhánh.*không push/],
+    ['không sửa, không bỏ qua hook', /Không sửa hook commit, không bỏ qua hook \(không `--no-verify`/],
+    ['ghép tài liệu theo cấu hình', /`repo\.docCoupling`.*với mỗi tệp code đã sửa, tìm tài liệu ghép/],
+    ['dựng thư mục phụ thuộc', /Worktree mới chưa có thư mục phụ thuộc/],
+    ['không đổi tệp khoá', /không đổi tệp khoá/],
+    ['commit mới khi sửa', /tạo commit MỚI/],
+    ['mỗi tiêu chí có test', /Mỗi tiêu chí `- \[ \]` phải có ít nhất một test/],
+  ]) assert.match(text, re, `agent thực hiện thiếu: ${what}`);
+});
+
+test('agent review chỉ đọc, không thấy hội thoại của agent thực hiện, xem diff ba chấm, trả đúng định dạng kết luận', () => {
+  const text = frontmatter('agents/reviewer.md').body;
+  assert.match(text, /không thấy hội thoại hay báo cáo của agent thực hiện/);
+  assert.match(text, /Chỉ đọc\. Không sửa/);
+  assert.match(text, /diff <nhánh-lô>\.\.\.<nhánh-ticket>/);
+  assert.match(text, /thư mục tạm/);
+  for (const line of ['KẾT LUẬN: ĐẠT | TRƯỢT', 'Tiêu chí:', 'Lỗi phải sửa:', 'Ghi chú không chặn:']) {
+    assert.ok(text.includes(line), `định dạng trả lời thiếu: ${line}`);
+  }
+});
+
+// ---------- Tiêu chí 2: lệnh tồn tại, phần đầu tệp, gọi CLI của gói ----------
+
+test('lệnh /begin tồn tại, có description, argument-hint hai tham số tuỳ chọn, không đặt model', () => {
+  assert.ok(ctx.files.includes(FILE), `thiếu ${FILE}`);
+  const { data } = frontmatter(FILE);
+  assert.ok(data.description?.trim(), 'thiếu description');
+  assert.equal(data['argument-hint'], '[thư mục lô] [số song song]');
+  assert.equal(data.model, undefined, 'người điều phối chạy theo model phiên; không đặt model');
+  assert.match(body(), /\$ARGUMENTS/);
+});
+
+test('lệnh gọi CLI của gói qua CLAUDE_PLUGIN_ROOT cho cấu hình, kiểm lô, frontier và ghi kết quả', () => {
+  const text = body();
+  const plugin = (bin, rest) => `node "\${CLAUDE_PLUGIN_ROOT}/bin/${bin}" ${rest}`;
+  assert.ok(text.includes(plugin('tf-config.mjs', 'show --json')), 'phải đọc cấu hình bằng tf-config show --json');
+  assert.ok(text.includes(plugin('tf-lo.mjs', 'kiem "<lô>"')), 'phải kiểm lô bằng tf-lo kiem');
+  assert.ok(text.includes(plugin('tf-lo.mjs', 'frontier "<lô>" --song-song <N> --json')), 'phải hỏi frontier bằng tf-lo frontier');
+  const ghi = invocations(text, 'tf-lo.mjs').filter((i) => i.sub === 'ghi');
+  const written = new Set(ghi.flatMap((i) => i.statuses));
+  for (const s of ['dang-chay', 'dat', 'hong', 'bi-chan']) assert.ok(written.has(s), `thiếu lệnh ghi trạng thái ${s}`);
+  // Mỗi kết quả cuối (đạt, hỏng) ghi model đã dùng.
+  for (const i of ghi.filter((x) => x.statuses.some((s) => s === 'dat' || s === 'hong'))) {
+    assert.ok(i.flags.includes('--model'), `lệnh ghi ${i.statuses} thiếu --model`);
+  }
+  assert.ok(ghi.some((i) => i.statuses.includes('dat') && i.flags.includes('--tich-het')), 'đạt thì tích tiêu chí');
+});
+
+test('mọi lệnh-con, tuỳ chọn và trạng thái của tf-lo, tf-config nhắc trong lệnh có trong CLI thật', () => {
+  const clis = { tfLo: tfLoCommands(), tfConfig: tfConfigCommands() };
+  assert.deepEqual(cliProblems(body(), clis), []);
+  // Hàm kiểm đỏ khi lời nhắc gọi lệnh-con, tuỳ chọn hay trạng thái không có.
+  const bad = [
+    'node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" chay "<lô>"',
+    'node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<tệp>" --trang-thai xong --khong-co',
+    'node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" doc --json',
+  ].join('\n');
+  const problems = cliProblems(bad, clis);
+  for (const re of [/"chay"/, /--khong-co/, /xong/, /"doc"/]) assert.ok(problems.some((p) => re.test(p)), `${re}: ${problems}`);
+});
+
+test('tuỳ chọn của tf-config nhắc trong lệnh được CLI nhận (chạy thật trên repo tạm chưa có cấu hình)', (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-begin-'));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const calls = [...body().matchAll(/tf-config\.mjs" (show[^`\n]*)/g)].map((m) => m[1].trim().split(/\s+/));
+  assert.ok(calls.length > 0);
+  for (const args of calls) {
+    const r = runCli('tf-config.mjs', [...args, '--repo', repo], repo);
+    assert.equal(r.status, 1, `${args.join(' ')}: mong mã 1 (chưa có cấu hình), được ${r.status}: ${r.stderr}`);
+    assert.match(r.stderr, /\/ticket-flow:setup/);
+  }
+});
+
+test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, lô lỗi, thiếu cấu hình; thiếu lệnh test thì cổng kiểm chỉ còn review', () => {
+  const s1 = section(body(), 'Bước 1');
+  assert.match(s1, /git rev-parse --show-toplevel`\. Lỗi thì nói thư mục này không phải repo git rồi dừng/);
+  assert.match(s1, /refs\/heads\/<đích>.*Không có thì nói nhánh đích không tồn tại.*rồi dừng/);
+  assert.match(s1, /Mã thoát 1: lô có lỗi.*rồi dừng, không chạy ticket nào/);
+  const missing = s1.split('\n').find((l) => l.includes('Mã thoát 1: repo chưa có cấu hình'));
+  assert.ok(missing, 'thiếu nhánh chưa có cấu hình');
+  assert.match(missing, /`\/ticket-flow:setup`.*dừng/);
+  assert.match(s1, /`testCommand` trống.*cổng kiểm của mỗi ticket chỉ còn bước review/);
+  assert.match(s1, new RegExp(`\`parallel\` của cấu hình \\(mặc định ${DEFAULTS.parallel}\\)`));
+  assert.match(s1, /lô mới nhất/);
+});
+
+// ---------- Tiêu chí 3: trình tự điều phối ----------
+
+test('các bước đánh số liên tục 1..8 và kết bằng dòng "Bước tiếp theo" là review', () => {
+  const text = body();
+  const steps = [...text.matchAll(/^## Bước (\d+):/gm)].map((m) => Number(m[1]));
+  assert.deepEqual(steps, [1, 2, 3, 4, 5, 6, 7, 8]);
+  const last = section(text, 'Bước 8');
+  assert.match(last, /`Bước tiếp theo: \/ticket-flow:review <thư mục lô>`/);
+  assert.match(last, /worktree giữ lại của ticket hỏng/);
+});
+
+test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); worktree ticket cắt từ đầu nhánh lô, đặt ngoài repo, có bước dựng phụ thuộc', () => {
+  const text = body();
+  const s2 = section(text, 'Bước 2');
+  assert.match(s2, /git branch "lo\/<f>" "<đích>"/);
+  assert.match(s2, /Đã có \(chạy lại sau khi ngắt\) thì dùng tiếp/);
+  assert.match(s2, /KHÔNG làm trên checkout chính/);
+  const s3 = section(text, 'Bước 3');
+  assert.match(s3, /git worktree add -b "ticket\/<f>\/<NN>" "<thư-mục-cha>\/<tên-repo>-worktrees\/<f>\/<NN>" "lo\/<f>"/);
+  assert.match(s3, /cắt từ ĐẦU NHÁNH LÔ hiện tại/);
+  assert.match(s3, /worktree tự động.*nhánh mặc định.*không dùng/);
+  assert.match(s3, /thư mục phụ thuộc.*không đổi tệp khoá/);
+  assert.match(s3, /Giao ticket mới ngay khi có chỗ trống/);
+  assert.match(s3, /tối đa `<N>` agent/);
+  // Ghi đang chạy trước khi giao agent.
+  assert.ok(s3.indexOf('--trang-thai dang-chay') < s3.indexOf('`ticket-flow:implementer`'));
+});
+
+test('lời giao việc cho agent thực hiện tự đủ: worktree tuyệt đối, ticket, lệnh test, ngôn ngữ, lời dặn theo cấu hình, commit trên nhánh ticket', () => {
+  const s = section(body(), 'Lời giao việc cho agent thực hiện');
+  for (const [what, re] of [
+    ['worktree tuyệt đối', /Đường dẫn TUYỆT ĐỐI của worktree/],
+    ['nội dung ticket', /Nội dung đầy đủ của tệp ticket/],
+    ['ticket song song', /Ticket nào đang chạy song song/],
+    ['lệnh test', /`testCommand`/],
+    ['ngôn ngữ', /`language\.docs`.*`language\.commit`/],
+    ['hook', /không sửa hook và không bỏ qua hook.*`repo\.commitHook`/],
+    ['ghép tài liệu', /`repo\.docCoupling` bật.*tài liệu ghép/],
+    ['commit trên nhánh ticket', /Commit trên nhánh ticket/],
+  ]) assert.match(s, re, `lời giao việc thiếu: ${what}`);
+});
+
+test('người điều phối tự chạy lệnh test trong worktree, rồi review độc lập không kèm hội thoại agent thực hiện', () => {
+  const s4 = section(body(), 'Bước 4');
+  assert.match(s4, /Người điều phối TỰ chạy lệnh test trong worktree ticket \(không tin báo cáo của agent\)/);
+  assert.match(s4, /`ticket-flow:reviewer`/);
+  assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
+  assert.match(s4, /diff BA CHẤM `git -C "<worktree>" diff "lo\/<f>\.\.\.ticket\/<f>\/<NN>"`/);
+  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'chạy test trước khi review');
+  assert.match(s4, /`KẾT LUẬN: ĐẠT \| TRƯỢT` \/ `Tiêu chí:` \/ `Lỗi phải sửa:` \/ `Ghi chú không chặn:`/);
+});
+
+test('đạt thì gộp --no-ff trong worktree lô, chạy lại test sau gộp, ghi đạt, dọn worktree; xung đột huỷ gộp và tính là một lần trượt', () => {
+  const s5 = section(body(), 'Bước 5');
+  assert.match(s5, /git -C "<worktree-lô>" merge --no-ff "ticket\/<f>\/<NN>"/);
+  assert.match(s5, /Xung đột khi gộp: huỷ gộp `git -C "<worktree-lô>" merge --abort`, rồi xử lý như một lần trượt/);
+  assert.match(s5, /chạy lại lệnh test trên nhánh lô sau gộp/);
+  assert.match(s5, /reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô/);
+  assert.match(s5, /Ghi chú không chặn/);
+  assert.match(s5, /git worktree remove "<worktree>"/);
+  assert.ok(s5.indexOf('--trang-thai dat') < s5.indexOf('git worktree remove'), 'ghi kết quả trước khi dọn');
+});
+
+test('trượt thì trả lại chính agent thực hiện kèm lý do cụ thể, tối đa maxFixAttempts lần; hết lượt ghi hỏng và giữ worktree', () => {
+  const s6 = section(body(), 'Bước 6');
+  assert.match(s6, new RegExp(`\`maxFixAttempts\` của cấu hình \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
+  assert.match(s6, /CHÍNH agent thực hiện đó \(tiếp tục agent cũ bằng công cụ nhắn tin/);
+  assert.match(s6, /commit MỚI/);
+  assert.match(s6, /CHÍNH agent review cũ.*kiểm lại đúng các ca/);
+  assert.match(s6, /xung đột.*gộp `lo\/<f>` vào nhánh ticket/i);
+  assert.match(s6, /ghi hỏng kèm lý do, GIỮ worktree/);
+  assert.match(s6, /--trang-thai hong --sua <số lần đã sửa> --ly-do/);
+});
+
+test('ticket bị chặn bởi ticket hỏng ghi bi-chan kèm lý do trước khi tin cờ done; ticket không phụ thuộc chạy tiếp', () => {
+  const text = body();
+  const s3 = section(text, 'Bước 3');
+  assert.match(s3, /`markBlocked`/);
+  assert.match(s3, /--trang-thai bi-chan --ly-do "<reason>"/);
+  assert.match(s3, /TRƯỚC khi tin cờ `done`/);
+  assert.match(s3, /Ticket không phụ thuộc ticket hỏng vẫn chạy tiếp/);
+  const s7 = section(text, 'Bước 7');
+  assert.match(s7, /ticket hỏng/);
+  assert.match(s7, /lô không dừng vì một ticket hỏng/);
+});
+
+// ---------- Tiêu chí 4: giới hạn cứng ----------
+
+test('lệnh có giới hạn cứng: không đụng nhánh đích, không push, không bỏ qua hook, không sửa thư mục làm việc chính', () => {
+  const text = body();
+  const g = section(text, 'Giới hạn cứng');
+  assert.match(g, /Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích/);
+  assert.match(g, /Không push/);
+  assert.match(g, /Không bỏ qua hook \(`--no-verify`/);
+  assert.match(g, /Không sửa tệp trong thư mục làm việc chính/);
+  assert.ok(text.indexOf('## Giới hạn cứng') < text.indexOf('## Bước 1:'), 'giới hạn cứng đứng trước các bước');
+  // Không lệnh nào trong lời nhắc push hay ghi vào nhánh đích.
+  assert.doesNotMatch(text, /git push/);
+  for (const line of text.split('\n').filter((l) => /git .*<đích>/.test(l))) {
+    assert.match(line, /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"/, `lệnh git đụng nhánh đích: ${line}`);
+  }
+  for (const line of text.split('\n').filter((l) => l.includes('--no-verify'))) assert.match(line, /[Kk]hông bỏ qua hook/);
+  // Gộp chỉ làm trong worktree lô.
+  for (const line of text.split('\n').filter((l) => /git .*merge /.test(l))) assert.match(line, /git -C "<worktree-lô>" merge /);
+});
+
+// ---------- Tiêu chí 5: tên agent khớp gói ----------
+
+test('tên agent mà lệnh giao việc khớp name của tệp agent trong gói', () => {
+  const agents = packageAgents();
+  const refs = agentRefs(body());
+  assert.deepEqual([...refs].sort(), ['implementer', 'reviewer']);
+  assert.deepEqual(agentNameProblems(body(), agents), []);
+  for (const name of refs) assert.equal(agents.get(name), `agents/${name}.md`);
+  // Hàm kiểm đỏ khi lời nhắc giao cho agent không có trong gói.
+  assert.deepEqual(agentNameProblems('giao cho `ticket-flow:coder`', agents), [`${PREFIX}coder không có trong gói`]);
+  // Gọi lệnh `/ticket-flow:x` không bị tính là tên agent.
+  assert.deepEqual(agentRefs('`/ticket-flow:setup`'), []);
+});
+
+// nợ: bỏ khi ticket 08 gộp — review là lệnh dự kiến, chưa có trong gói.
+const PLANNED = new Set(['review']);
+
+test('mọi lệnh /ticket-flow:<tên> nhắc trong lệnh có trong gói', () => {
+  const exists = (n) => ctx.files.includes(`commands/${n}.md`) || ctx.files.includes(`skills/${n}/SKILL.md`);
+  for (const name of commandRefs(body())) assert.ok(exists(name) || PLANNED.has(name), `/${PREFIX}${name} không có trong gói`);
+});
