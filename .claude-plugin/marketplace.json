@@ -1,0 +1,13 @@
+{
+  "name": "ticket-flow",
+  "owner": {
+    "name": "Huy Nguyen Quoc Gia"
+  },
+  "plugins": [
+    {
+      "name": "ticket-flow",
+      "source": "./",
+      "description": "Quy trình grill → spec → ticket → giao agent → review, chạy trọn trong phiên Claude Code."
+    }
+  ]
+}

@@ -10,10 +10,19 @@ Ghi nguồn và giấy phép của các skill chép từ ngoài. Một đoạn n
 
 **Blocked by:** 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Bộ kiểm xác nhận README và trang hướng dẫn tồn tại và mọi liên kết nội bộ trỏ tới tệp có thật
-- [ ] Bộ kiểm xác nhận mọi lệnh của gói đều được nhắc tới trong tài liệu, và tài liệu không nhắc lệnh nào không tồn tại
-- [ ] Bộ kiểm xác nhận bảng model theo chặng trong tài liệu khớp giá trị mặc định của cấu hình
-- [ ] Bộ kiểm xác nhận tài liệu có danh sách kiểm trước lô đầu và mục an toàn
-- [ ] Tài liệu không chứa tên dự án gốc hay đường dẫn máy riêng (bộ kiểm chung vẫn xanh)
+- [x] Bộ kiểm xác nhận README và trang hướng dẫn tồn tại và mọi liên kết nội bộ trỏ tới tệp có thật
+- [x] Bộ kiểm xác nhận mọi lệnh của gói đều được nhắc tới trong tài liệu, và tài liệu không nhắc lệnh nào không tồn tại
+- [x] Bộ kiểm xác nhận bảng model theo chặng trong tài liệu khớp giá trị mặc định của cấu hình
+- [x] Bộ kiểm xác nhận tài liệu có danh sách kiểm trước lô đầu và mục an toàn
+- [x] Tài liệu không chứa tên dự án gốc hay đường dẫn máy riêng (bộ kiểm chung vẫn xanh)
+
+## Kết quả
+
+- Trạng thái: dat
+- Số lần sửa đã dùng: 1
+- Kết quả test: node --test — 209/209 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Nhận xét review: Lần 1 TRƯỢT (điều kiện 'đã gộp' khi chạy lại sai từ lô thứ hai; README thiếu tăng version khi phát hành; README sai về repo riêng tư). Lần 2 ĐẠT, 5/5, đã đối chiếu tài liệu chính thức. Ghi chú: gộp fast-forward hoặc người dùng gộp lô giữa chừng thì ticket đã gộp bị coi là chưa gộp (an toàn, không ghi dat sai).
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/09 → đã gộp vào lo/ticket-flow

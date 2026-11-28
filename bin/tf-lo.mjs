@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+// Lệnh dòng lệnh mỏng trên module logic ticket (`lib/tickets/`).
+//
+//   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]
+//
+// Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
+// thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
+// Chỉ lệnh-con `ghi` ghi đĩa (đúng tệp ticket được chỉ); các lệnh-con khác chỉ đọc.
+// Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
+import {
+  batchState,
+  formatBatch,
+  formatBatchState,
+  formatTicketNumber,
+  isTicketFileName,
+  parseTicket,
+  readBatch,
+  tickCriteria,
+  validateResult,
+  writeResult,
+} from '../lib/tickets/index.mjs';
+
+/** Lỗi gọi sai phát hiện trong lúc chạy lệnh-con: thoát 2 kèm cách dùng. */
+class UsageError extends Error {}
+
+/** Tuỳ chọn dùng chung cho mọi lệnh-con. */
+const COMMON_OPTIONS = {
+  json: { type: 'boolean', default: false },
+  help: { type: 'boolean', short: 'h', default: false },
+};
+
+/** Đọc các tệp ticket của thư mục lô thành { name, content } (chỉ tệp `NN-….md`, sắp theo tên). */
+function loadBatchFiles(dir) {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && isTicketFileName(e.name))
+    .map((e) => e.name)
+    .sort()
+    .map((name) => ({ name, content: fs.readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+/**
+ * Thư mục gốc repo chứa `start`: đi lên tới thư mục có `.git` (thư mục hoặc tệp, worktree có `.git` là tệp).
+ * Không gặp thì null.
+ */
+function findRepoRoot(start) {
+  let cur = path.resolve(start);
+  for (;;) {
+    if (fs.existsSync(path.join(cur, '.git'))) return cur;
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    cur = parent;
+  }
+}
+
+/**
+ * Số song song: `--song-song` thắng; không có thì `parallel` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ parallel: number, source: string }}
+ */
+function resolveParallel(dir, values) {
+  if (values['song-song'] !== undefined) {
+    const raw = values['song-song'];
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isInteger(n) || n < 1) throw new UsageError(`--song-song phải là số nguyên từ 1 trở lên: ${raw}`);
+    return { parallel: n, source: '--song-song' };
+  }
+  const repo = values.repo !== undefined ? values.repo : findRepoRoot(dir);
+  if (values.repo !== undefined && !(fs.existsSync(repo) && fs.statSync(repo).isDirectory())) {
+    throw new UsageError(`--repo không phải thư mục: ${repo}`);
+  }
+  const file = repo === null ? null : path.join(repo, CONFIG_FILE);
+  if (file === null || !fs.existsSync(file)) return { parallel: DEFAULTS.parallel, source: 'mặc định' };
+  const resolved = resolveConfig(fs.readFileSync(file, 'utf8'));
+  const problem = resolved.config ? resolved.errors?.find((e) => e.field === 'parallel') : resolved.errors[0];
+  if (problem) throw new UsageError(`cấu hình ${file} sai: ${problem.field}: ${problem.message}`);
+  return { parallel: resolved.config.parallel, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Ticket ở dạng gọn cho đầu ra JSON. */
+const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: t.status });
+
+/** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
+function parseIndexes(raw) {
+  const parts = String(raw).split(',').map((p) => p.trim());
+  if (parts.some((p) => !/^\d+$/.test(p) || Number(p) < 1)) {
+    throw new UsageError(`--tich phải là danh sách số thứ tự tiêu chí từ 1, vd "1,3": ${raw}`);
+  }
+  return parts.map((p) => Number(p) - 1);
+}
+
+/**
+ * Lệnh-con: `run({ target, values })` trả { exitCode, json, text }.
+ * `target` là thư mục lô (`target: 'dir'`, mặc định) hoặc tệp ticket (`target: 'file'`).
+ * `json` in khi có --json, `text` in khi không. Ném UsageError khi gọi sai.
+ */
+const COMMANDS = {
+  kiem: {
+    usage: 'kiem <thư-mục-lô> [--json]',
+    description: 'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai).',
+    options: {},
+    run({ target: dir }) {
+      const batch = readBatch(loadBatchFiles(dir));
+      return {
+        exitCode: batch.ok ? 0 : 1,
+        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors },
+        text: formatBatch(batch),
+      };
+    },
+  },
+  frontier: {
+    usage: 'frontier <thư-mục-lô> [--song-song N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song), ticket nên ghi bi-chan kèm lý do, ' +
+      'ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
+      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. Lô có lỗi thì thoát 1.`,
+    options: { 'song-song': { type: 'string' }, repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const { parallel, source } = resolveParallel(dir, values);
+      const batch = readBatch(loadBatchFiles(dir));
+      if (!batch.ok) {
+        return {
+          exitCode: 1,
+          json: { ok: false, dir, errors: batch.errors },
+          text: `${formatBatch(batch)}\nSửa lỗi lô trước khi tính frontier.`,
+        };
+      }
+      const state = batchState(batch.tickets, { parallel });
+      return {
+        exitCode: 0,
+        json: {
+          ok: true,
+          dir,
+          parallel,
+          parallelSource: source,
+          slots: state.slots,
+          frontier: state.frontier.map(brief),
+          runnable: state.runnable.map(brief),
+          running: state.running.map(brief),
+          markBlocked: state.markBlocked.map((b) => ({ ...brief(b.ticket), roots: b.roots, reason: b.reason })),
+          waiting: state.waiting.map((w) => ({ ...brief(w.ticket), waitingOn: w.waitingOn })),
+          done: state.done,
+          summary: state.summary,
+        },
+        text: formatBatchState(state, { parallelSource: source }),
+      };
+    },
+  },
+  ghi: {
+    target: 'file',
+    usage:
+      'ghi <tệp-ticket> --trang-thai <s> [--sua N] [--test "…"] [--review "…"] [--model "…"] [--nhanh "…"] [--ly-do "…"] ' +
+      '[--tich-het | --tich 1,3] [--json]',
+    description:
+      'Ghi vào tệp ticket: đổi dòng trạng thái, thêm hoặc thay mục "## Kết quả" cuối tệp (luôn đúng một mục); ' +
+      '--tich-het / --tich tích tiêu chí (số thứ tự từ 1). Trạng thái hỏng và bi-chan phải có --ly-do. ' +
+      'Trạng thái sai hay tuỳ chọn sai thì thoát 2, không ghi.',
+    options: {
+      'trang-thai': { type: 'string' },
+      sua: { type: 'string' },
+      test: { type: 'string' },
+      review: { type: 'string' },
+      model: { type: 'string' },
+      nhanh: { type: 'string' },
+      'ly-do': { type: 'string' },
+      'tich-het': { type: 'boolean', default: false },
+      tich: { type: 'string' },
+    },
+    run({ target: file, values }) {
+      if (values['trang-thai'] === undefined) throw new UsageError('Thiếu --trang-thai.');
+      if (values['tich-het'] && values.tich !== undefined) throw new UsageError('Chọn một trong --tich-het và --tich.');
+      let fixAttempts;
+      if (values.sua !== undefined) {
+        if (!/^\d+$/.test(values.sua)) throw new UsageError(`--sua phải là số nguyên từ 0 trở lên: ${values.sua}`);
+        fixAttempts = Number(values.sua);
+      }
+      const input = {
+        status: values['trang-thai'],
+        fixAttempts,
+        test: values.test,
+        review: values.review,
+        model: values.model,
+        branch: values.nhanh,
+        reason: values['ly-do'],
+      };
+      const checked = validateResult(input);
+      if (!checked.ok) throw new UsageError(checked.errors.join('; '));
+      const before = fs.readFileSync(file, 'utf8');
+      let after = writeResult(before, input);
+      if (values['tich-het']) after = tickCriteria(after, 'all');
+      else if (values.tich !== undefined) {
+        try {
+          after = tickCriteria(after, parseIndexes(values.tich));
+        } catch (err) {
+          if (err instanceof RangeError) throw new UsageError(err.message);
+          throw err;
+        }
+      }
+      // Ghi qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp ticket ghi dở.
+      const tmp = `${file}.tf-tmp`;
+      fs.writeFileSync(tmp, after);
+      fs.renameSync(tmp, file);
+      const { ticket } = parseTicket(path.basename(file), after);
+      const label = ticket.number === null ? path.basename(file) : formatTicketNumber(ticket.number);
+      const ticked = ticket.criteria.filter((c) => c.done).length;
+      return {
+        exitCode: 0,
+        json: { ok: true, file, status: checked.result.status, changed: after !== before, criteria: { done: ticked, total: ticket.criteria.length } },
+        text: `Đã ghi ${label}: trạng thái ${checked.result.status}, tiêu chí đã tích ${ticked}/${ticket.criteria.length}.`,
+      };
+    },
+  },
+};
+
+function usage() {
+  const lines = ['Cách dùng: node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]', '', 'Lệnh-con:'];
+  for (const c of Object.values(COMMANDS)) lines.push(`  ${c.usage}`, `      ${c.description}`);
+  lines.push('', 'Mã thoát: 0 được (lô hợp lệ / đã ghi), 1 lô có lỗi, 2 gọi sai.');
+  return lines.join('\n');
+}
+
+function fail(message) {
+  process.stderr.write(`${message}\n\n${usage()}\n`);
+  process.exitCode = 2;
+}
+
+function main(argv) {
+  const [name, ...rest] = argv;
+  if (!name) return fail('Thiếu lệnh-con.');
+  if (name === '--help' || name === '-h') {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
+  if (!command) return fail(`Lệnh-con không có: ${name}`);
+
+  let parsed;
+  try {
+    parsed = parseArgs({ args: rest, options: { ...COMMON_OPTIONS, ...command.options }, allowPositionals: true, strict: true });
+  } catch (err) {
+    return fail(err.message);
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+  const wantsFile = command.target === 'file';
+  if (positionals.length !== 1) return fail(wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
+  const target = positionals[0];
+  if (wantsFile) {
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return fail(`Không phải tệp: ${target}`);
+  } else if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+    return fail(`Không phải thư mục: ${target}`);
+  }
+
+  let result;
+  try {
+    result = command.run({ target, values });
+  } catch (err) {
+    if (err instanceof UsageError) return fail(err.message);
+    return fail(`${wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
+  }
+  process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
+  process.exitCode = result.exitCode;
+}
+
+main(process.argv.slice(2));

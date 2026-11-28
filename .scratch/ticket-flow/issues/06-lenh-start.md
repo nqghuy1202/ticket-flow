@@ -10,10 +10,19 @@ Lệnh trong plugin được gọi kèm tiền tố tên gói; dòng "Bước ti
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Bộ kiểm cấu trúc xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số, khai model Fable và mức medium
-- [ ] Bộ kiểm xác nhận hai skill `to-spec` và `to-tickets` cũng khai model Fable và mức medium
-- [ ] Bộ kiểm xác nhận lệnh có đủ năm bước, gọi skill `grilling`, và có dòng "Bước tiếp theo" cho cả bốn trường hợp
-- [ ] Bộ kiểm xác nhận lệnh có đoạn nhắc đặt model phiên cho chặng suy nghĩ và đoạn bảo chạy lệnh thiết lập khi thiếu cấu hình
-- [ ] Bộ kiểm xác nhận các lệnh được nhắc trong dòng "Bước tiếp theo" đều tồn tại trong gói
+- [x] Bộ kiểm cấu trúc xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số, khai model Fable và mức medium
+- [x] Bộ kiểm xác nhận hai skill `to-spec` và `to-tickets` cũng khai model Fable và mức medium
+- [x] Bộ kiểm xác nhận lệnh có đủ năm bước, gọi skill `grilling`, và có dòng "Bước tiếp theo" cho cả bốn trường hợp
+- [x] Bộ kiểm xác nhận lệnh có đoạn nhắc đặt model phiên cho chặng suy nghĩ và đoạn bảo chạy lệnh thiết lập khi thiếu cấu hình
+- [x] Bộ kiểm xác nhận các lệnh được nhắc trong dòng "Bước tiếp theo" đều tồn tại trong gói
+
+## Kết quả
+
+- Trạng thái: đạt
+- Số lần sửa: 0
+- Lệnh test: `node --test` — 92/92 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Review: ĐẠT, 5/5. Ghi chú: câu "mỗi lượt một bước" lệch nhẹ với bước 1 đi tiếp bước 2–3 (nên hiểu là dừng ở điểm cần người duyệt); chưa nói cách đặt tên thư mục tính năng; nợ tạm PLANNED={begin,review} trong test, bỏ khi 07, 08 gộp.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/06 → đã gộp vào lo/ticket-flow

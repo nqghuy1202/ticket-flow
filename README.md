@@ -1,0 +1,95 @@
+# ticket-flow
+
+Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm (test rồi review độc lập), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
+
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, `/ticket-flow:begin` làm gì, đọc báo cáo, tự gộp, an toàn, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+
+## Cài
+
+Gói nằm trong một repo GitHub có sẵn bản kê chợ plugin, nên cài bằng cơ chế plugin của Claude Code:
+
+```text
+/plugin marketplace add <chủ>/<repo>
+/plugin install ticket-flow@ticket-flow
+```
+
+- `<chủ>/<repo>` là repo GitHub chứa gói (chủ sở hữu và tên repo).
+- Repo riêng tư: Claude Code tải chợ plugin bằng git, dùng thông tin đăng nhập git sẵn có trên máy, và chạy git **không có lời nhắc tương tác** (không hỏi mật khẩu, không hỏi passphrase). Vì vậy thông tin đăng nhập phải dùng được mà không cần gõ gì:
+  - HTTPS: chạy `gh auth login` rồi `gh auth setup-git` để git dùng thông tin đăng nhập của GitHub CLI.
+  - SSH: khoá SSH đã thêm vào GitHub, không đòi passphrase (hoặc đã nạp vào `ssh-agent`), và `github.com` đã có trong `known_hosts`.
+- Cập nhật gói một chỗ cho mọi dự án:
+  - Người phát hành: mỗi lần phát hành phải **tăng `version`** trong `.claude-plugin/plugin.json` (vd `0.1.0` → `0.1.1`). Claude Code chỉ đưa bản mới cho người dùng khi `version` đổi; đẩy commit mới mà giữ nguyên `version` thì người dùng vẫn ở bản cũ.
+  - Người dùng: `/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới.
+
+Lệnh của gói luôn gọi kèm tiền tố tên gói: `/ticket-flow:<lệnh>`.
+
+## Quy trình sáu bước
+
+| # | Lệnh | Làm gì |
+|---|---|---|
+| 1 | `/ticket-flow:setup` | Một lần cho mỗi dự án: tự dò repo, hỏi lệnh test, nhánh đích, ngôn ngữ; ghi `.claude/ticket-flow.json` sau khi bạn duyệt. |
+| 2 | `/ticket-flow:start` | Tóm tắt yêu cầu thành ba dòng, kiểm điều kiện, grill theo vòng (dùng skill `/ticket-flow:grilling`). |
+| 3 | `/ticket-flow:to-spec` | Tổng hợp hội thoại thành spec, không phỏng vấn lại; bạn duyệt. |
+| 4 | `/ticket-flow:to-tickets` | Chia ticket lát cắt dọc, mỗi ticket khai ticket nào chặn nó; bạn duyệt trước khi ghi tệp. |
+| 5 | `/ticket-flow:begin` | Giao từng ticket cho agent trong worktree riêng, cổng kiểm, gộp vào nhánh lô, ghi kết quả vào tệp ticket. |
+| 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
+
+Ví dụ một dòng cho mỗi lệnh:
+
+```text
+/ticket-flow:setup
+/ticket-flow:start Thêm nút xuất CSV cho danh sách đơn hàng | dùng thư viện đã có, không thêm phụ thuộc | người dùng tải được tệp CSV đúng bộ lọc đang chọn
+/ticket-flow:to-spec
+/ticket-flow:to-tickets
+/ticket-flow:begin .scratch/xuat-csv/issues 2
+/ticket-flow:review .scratch/xuat-csv/issues
+```
+
+`to-spec`, `to-tickets` và `grilling` là skill của gói, gọi được trực tiếp như lệnh (`/ticket-flow:grilling <kế hoạch>` khi chỉ muốn hỏi vặn một ý tưởng). Mỗi lượt của chặng suy nghĩ kết bằng một dòng `Bước tiếp theo: …` nêu đúng lệnh cần gõ tiếp.
+
+## Model theo chặng
+
+Giá trị mặc định (khoá `stages` trong `.claude/ticket-flow.json`):
+
+| Chặng | Khoá cấu hình | Model | Mức suy luận | Khai ở đâu |
+|---|---|---|---|---|
+| Suy nghĩ: start, grill, spec, ticket, xem kết quả | `stages.thinking` | `claude-fable-5-2` | `medium` | Phần đầu tệp của lệnh `start`, `review` và skill `to-spec`, `to-tickets` |
+| Agent thực hiện ticket | `stages.implementer` | `claude-sonnet-5-5` | `high` | Tệp agent `agents/implementer.md` |
+| Agent review ticket | `stages.reviewer` | `claude-sonnet-5-5` | `high` | Tệp agent `agents/reviewer.md` |
+
+Lưu ý:
+
+- Model và mức suy luận khai trong lệnh hay skill **chỉ có hiệu lực trong lượt chạy lệnh đó**; các lượt trả lời sau quay về model của phiên. Vì vậy với chặng suy nghĩ, hãy đặt model phiên bằng `/model claude-fable-5-2` và đặt mức suy luận trong cài đặt model. Đầu mỗi lượt, lệnh nhắc điều này và báo nếu mức suy luận của phiên khác quy định (model của phiên không đọc được nên chỉ nhắc).
+- Hai agent cố định model trong tệp agent của gói, không phụ thuộc model của phiên. Người điều phối (`/ticket-flow:begin`) chạy theo model của phiên.
+- Đổi model hay mức suy luận: sửa `stages` trong `.claude/ticket-flow.json` của repo (hoặc chạy lại `/ticket-flow:setup`). Mức hợp lệ: `low`, `medium`, `high`, `xhigh`, `max`. Với hai agent, `/ticket-flow:begin` truyền model của cấu hình khi công cụ giao việc cho phép; không truyền được thì nói rõ là agent chạy model khai trong tệp agent.
+
+## Chạy bộ kiểm của gói
+
+Cần Node 22 trở lên. Không cài thư viện, không cần mạng. Từ gốc repo:
+
+```sh
+node --test
+```
+
+(`npm test` chạy đúng lệnh này.)
+
+Bộ kiểm soát toàn bộ gói theo quy tắc chung (mỗi quy tắc một tệp trong [`lib/check/rules/`](lib/check/rules/)), nên thêm lệnh, skill hay agent mới là được soát ngay:
+
+- `ban-ke-plugin`: bản kê plugin (`.claude-plugin/plugin.json`) và chợ plugin hợp lệ, thư mục thành phần nằm ở gốc gói;
+- `json-hop-le`: mọi tệp `.json` là JSON hợp lệ;
+- `phan-dau-tep`: lệnh (`commands/*.md`) có `description`; skill (`skills/<tên>/SKILL.md`) và agent (`agents/*.md`) có `name`, `description`; `model` không trống, `effort` là mức hợp lệ;
+- `noi-dung-cam`: không tệp nào chứa đường dẫn tuyệt đối của một máy, tên dự án gốc hay dấu vết phần mềm quản lý ticket cũ;
+- `lien-ket-noi-bo`: liên kết nội bộ trong tài liệu trỏ tới tệp có thật;
+- `khong-mang-khong-thu-vien`: mã chỉ dùng mô-đun có sẵn của Node, không dùng mạng, lệnh test là `node --test`;
+- `skill-chep-ngoai`: skill chép từ ngoài còn tệp `LICENSE` và dòng ghi nguồn kèm commit.
+
+Ngoài các quy tắc chung, mỗi phần có test riêng trong `test/` (lệnh, agent, CLI, cấu hình, tài liệu). Thư mục làm việc `.scratch/` (spec, ticket) và `node_modules/` nằm ngoài phạm vi soát.
+
+### Thêm kiểm
+
+- Quy tắc chung cho cả gói: thêm một tệp vào [`lib/check/rules/`](lib/check/rules/) export `id`, `description`, `check(ctx)` (trả mảng `{ file, line?, message }`). Bộ kiểm tự nạp, không phải sửa tệp nào khác; nhớ thêm tên quy tắc vào danh sách trên.
+- Kiểm riêng của một tính năng: viết tệp test mới trong `test/`, dùng lại `checkFixture`, `makeFixture` ở [`lib/check/fixture.mjs`](lib/check/fixture.mjs) và `parseFrontmatter`, `createContext`, `PACKAGE_ROOT` ở [`lib/check/index.mjs`](lib/check/index.mjs).
+
+## Nguồn và giấy phép
+
+Skill `grilling`, `to-spec`, `to-tickets` và hai tệp mô tả tracker, nhãn đi kèm được chép từ [`mattpocock/skills`](https://github.com/mattpocock/skills) (commit `5beb35b`, giấy phép MIT), có sửa để đọc cấu hình của gói. Mỗi skill giữ tệp giấy phép ([grilling](skills/grilling/LICENSE), [to-spec](skills/to-spec/LICENSE), [to-tickets](skills/to-tickets/LICENSE)) và mục `ticket-flow` ở cuối tệp ghi nguồn cùng danh sách thay đổi. Chi tiết ở mục "Nguồn và giấy phép" của [hướng dẫn](docs/huong-dan.md).

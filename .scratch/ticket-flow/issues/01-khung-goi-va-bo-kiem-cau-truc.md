@@ -8,10 +8,19 @@ Dùng trình chạy test có sẵn của Node, không thêm thư viện, không 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Chạy lệnh test của gói thì xanh trên gói rỗng
-- [ ] Bộ kiểm đỏ khi bản kê plugin thiếu trường bắt buộc (kiểm bằng dữ liệu mẫu trong test)
-- [ ] Bộ kiểm đỏ khi một lệnh, skill hoặc agent mẫu thiếu phần đầu tệp bắt buộc
-- [ ] Bộ kiểm đỏ khi một tệp mẫu chứa đường dẫn tuyệt đối của máy, tên dự án gốc, hoặc liên kết nội bộ gãy
-- [ ] Lệnh test không cần mạng và không cài thêm thư viện
+- [x] Chạy lệnh test của gói thì xanh trên gói rỗng
+- [x] Bộ kiểm đỏ khi bản kê plugin thiếu trường bắt buộc (kiểm bằng dữ liệu mẫu trong test)
+- [x] Bộ kiểm đỏ khi một lệnh, skill hoặc agent mẫu thiếu phần đầu tệp bắt buộc
+- [x] Bộ kiểm đỏ khi một tệp mẫu chứa đường dẫn tuyệt đối của máy, tên dự án gốc, hoặc liên kết nội bộ gãy
+- [x] Lệnh test không cần mạng và không cài thêm thư viện
+
+## Kết quả
+
+- Trạng thái: đạt
+- Số lần sửa: 0
+- Lệnh test: `node --test` — 31/31 xanh (người điều phối tự chạy)
+- Review: ĐẠT, 5/5 tiêu chí. Ghi chú: mẫu chuỗi cấm còn hẹp (chữ thường, /mnt/c/Users); author/owner ghi tên thật.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/01 → đã gộp vào lo/ticket-flow

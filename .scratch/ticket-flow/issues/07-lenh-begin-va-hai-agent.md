@@ -12,10 +12,19 @@ Giới hạn cứng: không commit hay gộp vào nhánh đích, không push, kh
 
 **Blocked by:** 03, 05
 
-**Status:** ready-for-agent
+**Status:** dat
 
-- [ ] Bộ kiểm cấu trúc xác nhận hai agent tồn tại, đủ phần đầu tệp, cùng khai model Sonnet và mức high; agent review không có công cụ sửa tệp
-- [ ] Bộ kiểm xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số, và gọi lệnh dòng lệnh của gói cho kiểm lô, frontier và ghi kết quả
-- [ ] Bộ kiểm xác nhận lệnh nêu đủ: worktree cắt từ nhánh chung của lô, người điều phối tự chạy lệnh test, review độc lập, sửa tối đa theo cấu hình, xử lý xung đột, ticket bị chặn bởi ticket hỏng
-- [ ] Bộ kiểm xác nhận lệnh có các giới hạn cứng: không đụng nhánh đích, không push
-- [ ] Bộ kiểm xác nhận tên agent mà lệnh giao việc khớp tên agent có trong gói
+- [x] Bộ kiểm cấu trúc xác nhận hai agent tồn tại, đủ phần đầu tệp, cùng khai model Sonnet và mức high; agent review không có công cụ sửa tệp
+- [x] Bộ kiểm xác nhận lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số, và gọi lệnh dòng lệnh của gói cho kiểm lô, frontier và ghi kết quả
+- [x] Bộ kiểm xác nhận lệnh nêu đủ: worktree cắt từ nhánh chung của lô, người điều phối tự chạy lệnh test, review độc lập, sửa tối đa theo cấu hình, xử lý xung đột, ticket bị chặn bởi ticket hỏng
+- [x] Bộ kiểm xác nhận lệnh có các giới hạn cứng: không đụng nhánh đích, không push
+- [x] Bộ kiểm xác nhận tên agent mà lệnh giao việc khớp tên agent có trong gói
+
+## Kết quả
+
+- Trạng thái: dat
+- Số lần sửa đã dùng: 0
+- Kết quả test: node --test — 168/168 trên nhánh ticket; sau gộp xanh trên nhánh lô (người điều phối tự chạy)
+- Nhận xét review: ĐẠT, 5/5, có thử đột biến. Ghi chú: 'git branch -d' chạy ở gốc repo sẽ lỗi (nhánh gộp vào lo chứ không vào HEAD); chạy lại sau khi ngắt giữa gộp và ghi dat sẽ ghi nhầm hong; tổng kết nên đọc kiem --json để có số lần sửa/model.
+- Model: Sonnet 5.5, mức high (thực hiện + review)
+- Nhánh: ticket/07 → đã gộp vào lo/ticket-flow

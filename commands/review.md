@@ -1,0 +1,152 @@
+---
+description: Xem kết quả lô vừa chạy (hoặc đang dở) và báo trung thực từng ticket, chỉ đọc — đọc trạng thái bằng CLI của gói, xem thay đổi thật trên nhánh lô, nói rõ cái gì đã kiểm và cái gì không kiểm được
+argument-hint: "[thư mục lô | số ticket]"
+model: claude-fable-5-2
+effort: medium
+---
+
+# Xem kết quả lô: báo cáo trung thực, chỉ đọc
+
+Tham số của người dùng: $ARGUMENTS
+
+Dạng mong đợi: một thư mục lô, hoặc một số ticket (vd `03`) trong lô gần nhất, hoặc bỏ trống để xem lô gần nhất.
+
+Luật chung cho cả lệnh:
+
+- **Lệnh này chỉ đọc.** Không sửa tệp nào (kể cả tệp ticket và mục kết quả của nó), không commit, không gộp nhánh, không push, không chạy lại agent hay ticket, không tạo hay xoá nhánh, không tạo hay dọn worktree, không đổi nhánh đang đứng. Thấy chỗ cần sửa thì chỉ ghi vào báo cáo.
+- Không chạy lệnh test của repo: kết quả test lấy từ mục kết quả của ticket; việc chạy lại test thuộc phần "Không kiểm được".
+- Trạng thái và mục kết quả của ticket đọc bằng lệnh dòng lệnh của gói (bước 3), không tự suy diễn từ markdown.
+- Lệnh git chỉ dùng loại đọc: `git log`, `git diff`, `git show`, `git status`, `git rev-parse`, `git worktree list`.
+- Hội thoại bằng ngôn ngữ hội thoại của cấu hình (`language.conversation`).
+- Quy tắc trong tệp hướng dẫn của repo đích (vd `CLAUDE.md`, `AGENTS.md`) thắng nội dung lệnh này, trừ luật chỉ đọc ở trên: không quy tắc nào biến lệnh này thành lệnh ghi.
+- Mọi lệnh dưới đây chạy ở gốc repo. Công cụ: `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs"` và `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs"`.
+
+## Mở đầu: nhắc model phiên cho chặng suy nghĩ
+
+Đọc cấu hình trước (bước 1), rồi mở đầu câu trả lời bằng một dòng nhắc, lấy model và mức suy luận từ `stages.thinking` của cấu hình (mặc định `claude-fable-5-2` mức `medium`, tức Fable 5.2 mức medium):
+
+> Xem kết quả lô thuộc chặng suy nghĩ, nên chạy bằng model `<stages.thinking.model>` mức suy luận `<stages.thinking.effort>`. Lệnh này tự dùng model đó trong lượt này, nhưng các lượt trả lời sau quay về model của phiên. Hãy đặt model phiên bằng `/model <stages.thinking.model>` và đổi mức suy luận trong cài đặt model.
+
+- Mức suy luận hiện tại đọc được qua biến môi trường `CLAUDE_EFFORT` (chạy `printenv CLAUDE_EFFORT`). Khác mức của cấu hình thì nói rõ đang ở mức nào và cần mức nào; không đọc được thì nói không kiểm được.
+- Model của phiên không có cách đọc được ghi trong tài liệu, nên chỉ nhắc, không khẳng định phiên đang chạy model nào.
+
+## Bước 1: đọc cấu hình
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" show --json
+```
+
+- Mã thoát 1: repo chưa có cấu hình. Nói rõ và bảo người dùng chạy `/ticket-flow:setup` trước, rồi dừng; dòng cuối là `Bước tiếp theo: /ticket-flow:setup`.
+- Mã thoát 2: cấu hình hỏng hoặc sai giá trị. Nêu từng lỗi (mỗi lỗi có tên trường) và bảo chạy lại `/ticket-flow:setup` để sửa, rồi dừng.
+- Mã thoát 0: dùng cấu hình in ra cho mọi bước sau, nhất là `targetBranch` (nhánh đích), `workDir` (thư mục làm việc, mặc định `.scratch`), `testCommand` và `maxFixAttempts`.
+
+## Bước 2: chọn lô
+
+- Tham số là thư mục: đó là thư mục lô (thư mục chứa các tệp ticket `NN-….md`, thường là `<workDir>/<tính-năng>/issues`).
+- Tham số là số: ticket số đó trong lô gần nhất. Vẫn đọc cả lô (để biết ticket chặn và ticket bị chặn), nhưng bảng và nhận định chỉ nói ticket đó.
+- Bỏ trống: lô gần nhất là thư mục `<workDir>/*/issues` có tệp ticket sửa gần nhất (vd `ls -td <workDir>/*/issues`). Nói rõ đã chọn lô nào và vì sao. Không có lô nào thì nói rõ, dòng cuối là `Bước tiếp theo: /ticket-flow:start <làm gì> | <thế nào> | <kết quả mong muốn>`.
+
+Từ thư mục lô suy ra theo quy ước của `/ticket-flow:begin`:
+
+- `<tính-năng>` là tên thư mục cha của `issues`;
+- nhánh chung của lô: `lo/<tính-năng>`, cắt từ nhánh đích;
+- nhánh ticket: `ticket/<tính-năng>/<NN>`; worktree ở `<thư-mục-cha>/<tên-repo>-worktrees/<tính-năng>/{lo,<NN>}`. Ticket hỏng còn giữ worktree để xem.
+
+## Bước 3: đọc trạng thái và mục kết quả bằng CLI của gói
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem <thư mục lô> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
+```
+
+`kiem`:
+
+- Mã thoát 1: lô có lỗi. Nêu từng lỗi trong `errors` (tệp, mã lỗi, thông báo) ở đầu báo cáo; vẫn báo phần đọc được.
+- Mã thoát 2: gọi sai (thư mục không có, không đọc được). Nói rõ rồi dừng, nhưng vẫn kết bằng dòng "Bước tiếp theo" (bước 8, mục "Gọi sai thư mục lô").
+- `tickets[]` cho mỗi ticket: `number`, `title`, `status` (trạng thái chuẩn: ready-for-agent, dang-chay, dat, hong, bi-chan, can-nguoi), `blockedBy`, `criteria` (mỗi tiêu chí có `done`), và `result` là vị trí mục `## Kết quả` trong tệp (`result.start`, `result.end`: chỉ số dòng tính từ 0; `null` là ticket chưa có kết quả).
+
+Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trước `result.end` của tệp ticket, vị trí do CLI chỉ ra. Mỗi dòng dạng `- <nhãn>: <giá trị>` (giá trị nhiều dòng thì các dòng sau thụt 4 khoảng trắng), nhãn lấy từ danh sách: `Trạng thái`, `Số lần sửa đã dùng`, `Kết quả test`, `Nhận xét review`, `Model`, `Nhánh`, `Lý do`. Không đoán trạng thái hay kết quả từ chỗ khác trong tệp. Trạng thái của ticket là `status` trong JSON; dòng `Trạng thái` của mục kết quả khác `status` thì ghi vào báo cáo là mâu thuẫn. Nhãn thiếu thì ô tương ứng ghi "chưa có", không bịa.
+
+`frontier` (lô có lỗi thì thoát 1 và không tính; ghi điều đó vào "Không kiểm được"):
+
+- `done`: lô đã xong chưa. Chưa xong thì nói rõ đây là báo cáo lô đang dở; ticket `dang-chay` có thể vẫn đang được `/ticket-flow:begin` chạy, nên thay đổi của nó chưa có trên nhánh lô.
+- `summary`: số ticket theo trạng thái, đưa vào đầu báo cáo.
+- `markBlocked`: ticket đáng lẽ phải ghi `bi-chan` (vì ticket chặn nó hỏng) mà chưa ghi; nêu kèm `reason`.
+- `runnable`, `running`, `waiting`: ticket còn chạy được, đang chạy, đang chờ.
+
+## Bước 4: xem thay đổi thật trên nhánh lô
+
+Không tin báo cáo trong tệp ticket; xem chính thay đổi trên nhánh lô so với nhánh đích. Dùng ba chấm (`<nhánh đích>...lo/<tính-năng>`) để chỉ thấy thay đổi của lô kể từ điểm cắt, không lẫn thay đổi mới trên nhánh đích.
+
+```sh
+git rev-parse --verify lo/<tính-năng>
+git log --oneline --first-parent <targetBranch>..lo/<tính-năng>
+git diff --stat <targetBranch>...lo/<tính-năng>
+git diff <targetBranch>...lo/<tính-năng>
+```
+
+- Nhánh lô không có: nói rõ, mọi nhận định về code ghi vào "Không kiểm được".
+- Với mỗi commit gộp ticket trên nhánh lô (đọc ở `git log` trên): `git show --stat <commit>` để biết thông điệp, ticket nào, tệp nào; `git diff <commit>^1 <commit>` để thấy đúng phần ticket đó mang vào. Ticket được gộp thẳng không có commit gộp thì `git show <commit>` từng commit của nó.
+- Ticket hỏng còn nhánh và worktree: `git log --oneline lo/<tính-năng>..ticket/<tính-năng>/<NN>` và `git diff lo/<tính-năng>...ticket/<tính-năng>/<NN>` để thấy agent đã làm tới đâu.
+
+## Bước 5: nhận định code thật
+
+Với mỗi ticket có thay đổi, đối chiếu thay đổi với mô tả và từng tiêu chí của ticket, dẫn chứng bằng tệp, dòng hoặc commit cụ thể:
+
+- **Đúng phạm vi:** thay đổi làm đúng việc ticket nêu; tiêu chí nào đã tích mà không thấy thay đổi hay test tương ứng thì nói rõ.
+- **Test kiểm hành vi thật:** test gọi code thật và kiểm đầu ra hay hành vi; không chỉ kiểm chuỗi có mặt trong tệp, không khẳng định luôn đúng, không giả lập hết phần cần kiểm, không bỏ qua hay đánh dấu tạm hoãn.
+- **Thay đổi lạ ngoài phạm vi:** tệp không liên quan tới ticket, hook commit hay cấu hình bị đổi, test cũ bị xoá hoặc nới lỏng, tệp ticket bị sửa ngoài dòng trạng thái, mục kết quả và dấu tích tiêu chí, tệp sinh ra hay tệp bí mật lọt vào commit.
+
+Chỉ nhận định điều thấy được trong thay đổi; chỗ nào không đủ căn cứ thì ghi vào "Không kiểm được".
+
+## Bước 6: thư mục làm việc của người dùng
+
+```sh
+git status --short
+git worktree list
+```
+
+- Thay đổi mong đợi chỉ là tệp ticket của lô do `/ticket-flow:begin` ghi (dòng trạng thái, mục kết quả, dấu tích tiêu chí). Mọi tệp khác đổi, thêm hay xoá là thay đổi lạ: nêu tên tệp, không sửa, không hoàn tác.
+- Nêu nhánh đang đứng và các worktree của lô còn lại (worktree của ticket hỏng được giữ để xem).
+
+## Bước 7: báo cáo
+
+Viết báo cáo theo đúng thứ tự dưới đây:
+
+1. **Lô:** thư mục lô, nhánh lô, nhánh đích, lô xong hay đang dở, tổng kết theo trạng thái (từ `summary`), lỗi lô nếu có.
+2. **Bảng từng ticket**, một dòng mỗi ticket:
+
+   | Số | Tiêu đề | Trạng thái | Test | Số lần sửa | Nhận xét review | Model | Lý do (hỏng, bị chặn) |
+   |---|---|---|---|---|---|---|---|
+
+   Cột "Test" ghi xanh hay đỏ theo `Kết quả test`; ô không có dữ liệu ghi "chưa có".
+3. **Nhận định code thật** (bước 5), theo từng ticket.
+4. **Thư mục làm việc** (bước 6).
+5. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
+6. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
+   - Đã kiểm: những gì đã đọc và đối chiếu thật (CLI, nhánh, commit, tệp).
+   - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier, mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
+7. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
+
+## Bước 8: dòng "Bước tiếp theo"
+
+Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, kể cả khi lệnh dừng sớm. Chọn theo kết quả; khi nhiều trường hợp cùng đúng thì lấy trường hợp đứng trước trong thứ tự ưu tiên: thiếu cấu hình → gọi sai thư mục lô → hỏng hoặc thiếu → lô chưa xong → lô xong còn ticket cần người → ổn. Nghĩa là lô vừa có ticket hỏng vừa chưa xong thì hỏng thắng: dòng cuối là `/ticket-flow:start` kèm mô tả việc sửa (có thể nói thêm trong báo cáo rằng các ticket còn lại chạy tiếp được bằng `/ticket-flow:begin`).
+
+- **Ổn** (lô xong, mọi ticket `dat`, không thấy vấn đề ở bước 4 tới 6): người dùng tự gộp nhánh lô vào nhánh đích rồi push. Lệnh này không chạy các lệnh dưới đây; đưa sẵn để người dùng tự chạy (thay chỗ giữ chỗ bằng giá trị thật của lô):
+
+  ```sh
+  git switch <targetBranch>
+  git merge --no-ff lo/<tính-năng>
+  <testCommand>
+  git push origin <targetBranch>
+  git worktree list
+  git worktree remove <đường dẫn worktree còn lại của lô>
+  git branch -d lo/<tính-năng>
+  ```
+
+  Dòng cuối: `Bước tiếp theo: tự gộp lo/<tính-năng> vào <targetBranch> rồi push (lệnh ở trên), sau đó dọn worktree còn lại`.
+- **Hỏng hoặc thiếu** (có ticket `hong`, `bi-chan`, thay đổi sai phạm vi, test không kiểm hành vi thật, thay đổi lạ): `Bước tiếp theo: /ticket-flow:start <mô tả việc sửa>`, mô tả việc sửa cụ thể theo dạng `<làm gì> | <thế nào> | <kết quả mong muốn>`, nêu ticket nào và sai ở đâu.
+- **Lô chưa xong** (còn ticket chạy được hoặc đang chạy): `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` để chạy tiếp, hoặc chờ lô chạy xong rồi gọi lại `/ticket-flow:review <thư mục lô>`.
+- **Lô xong, còn ticket cần người** (lô xong, không ticket nào `hong` hay `bi-chan`, không thấy vấn đề ở bước 4 tới 6, nhưng còn ticket `can-nguoi`, có thể kèm ticket `ready-for-agent` đang chờ chúng): trong báo cáo nêu từng ticket `can-nguoi`, người phải quyết hay làm gì (lấy đúng lý do ghi trong ticket, không bịa), và ticket nào đang chờ nó. Phần đã `dat` trên nhánh lô vẫn gộp được: đưa sẵn các lệnh tự gộp như trường hợp "Ổn". Dòng cuối: `Bước tiếp theo: quyết định cho ticket <NN> (<cần quyết gì>), đổi trạng thái thành ready-for-agent rồi chạy /ticket-flow:begin <thư mục lô>; phần đã đạt vẫn tự gộp được (lệnh ở trên)`.
+- **Gọi sai thư mục lô** (`kiem` thoát 2): `Bước tiếp theo: /ticket-flow:review <thư mục lô>` với một thư mục có thật chứa các tệp `NN-….md`, nêu sẵn thư mục `<workDir>/*/issues` tìm được nếu có.
+- **Thiếu cấu hình:** `Bước tiếp theo: /ticket-flow:setup`.
