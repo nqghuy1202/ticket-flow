@@ -127,9 +127,7 @@ test('lệnh đọc cấu hình bằng CLI của gói; thiếu cấu hình thì 
   assert.match(s2, /`testCommand` trống.*cổng kiểm của mỗi ticket chỉ còn bước review/);
 });
 
-// Tiêu chí 5: mọi lệnh được nhắc trong dòng "Bước tiếp theo" tồn tại trong gói.
-// nợ: bỏ khi ticket 07, 08 gộp — begin và review là lệnh dự kiến, chưa có trong gói.
-const PLANNED = new Set(['begin', 'review']);
+// Tiêu chí 5: mọi lệnh được nhắc trong dòng "Bước tiếp theo" tồn tại trong gói, không ngoại lệ.
 
 /** Lệnh `/ticket-flow:<tên>` có trong gói khi là lệnh ở commands/ hoặc skill ở skills/. */
 const existsInPackage = (name) => ctx.files.includes(`commands/${name}.md`) || ctx.files.includes(`skills/${name}/SKILL.md`);
@@ -140,7 +138,7 @@ test('mọi lệnh trong dòng "Bước tiếp theo" (và mọi lệnh có tiề
   assert.ok(next.length >= 5, `quá ít dòng "Bước tiếp theo": ${next}`);
   const all = new Set([...text.matchAll(/\/ticket-flow:([a-z0-9-]+)/g)].map((m) => m[1]));
   for (const name of all) {
-    assert.ok(existsInPackage(name) || PLANNED.has(name), `${PREFIX}${name} không có trong gói`);
+    assert.ok(existsInPackage(name), `${PREFIX}${name} không có trong gói`);
   }
   // Lệnh không tiền tố dễ gõ sai: không được nhắc dạng trần.
   for (const name of ['setup', 'to-spec', 'to-tickets', 'begin', 'review']) {

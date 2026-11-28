@@ -10,6 +10,7 @@ import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { TICKET_STATUSES } from '../lib/tickets/index.mjs';
+import { RESULT_FIELDS } from '../lib/tickets/write.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const FILE = 'commands/begin.md';
@@ -363,10 +364,143 @@ test('tên agent mà lệnh giao việc khớp name của tệp agent trong gói
   assert.deepEqual(agentRefs('`/ticket-flow:setup`'), []);
 });
 
-// nợ: bỏ khi ticket 08 gộp — review là lệnh dự kiến, chưa có trong gói.
-const PLANNED = new Set(['review']);
-
 test('mọi lệnh /ticket-flow:<tên> nhắc trong lệnh có trong gói', () => {
   const exists = (n) => ctx.files.includes(`commands/${n}.md`) || ctx.files.includes(`skills/${n}/SKILL.md`);
-  for (const name of commandRefs(body())) assert.ok(exists(name) || PLANNED.has(name), `/${PREFIX}${name} không có trong gói`);
+  for (const name of commandRefs(body())) assert.ok(exists(name), `/${PREFIX}${name} không có trong gói`);
+});
+
+// ---------- Dọn nợ sau review các ticket trước ----------
+
+/** Các đoạn code trong dòng bắt đầu bằng `git -C "<worktree-lô>"` của lệnh. */
+const lotCommands = (text) => [...text.matchAll(/`(git -C "<worktree-lô>" [^`]+)`/g)].map((m) => m[1]);
+
+/** Lấy đúng một lệnh git của worktree lô khớp mẫu. */
+function lotCommand(re) {
+  const found = [...new Set(lotCommands(body()).filter((c) => re.test(c)))];
+  assert.equal(found.length, 1, `mong đúng một lệnh khớp ${re}, được: ${found.join(' | ')}`);
+  return found[0];
+}
+
+/** Repo git tạm, tách khỏi cấu hình git của máy (không hook toàn cục, không cấu hình người dùng). */
+function gitSandbox(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-gop-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const gitEnv = {
+    ...env(),
+    GIT_CONFIG_GLOBAL: path.join(dir, 'khong-co-gitconfig'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Kiem',
+    GIT_AUTHOR_EMAIL: 'kiem@example.invalid',
+    GIT_COMMITTER_NAME: 'Kiem',
+    GIT_COMMITTER_EMAIL: 'kiem@example.invalid',
+  };
+  const repo = path.join(dir, 'repo');
+  const lot = path.join(dir, 'repo-worktrees', 'feat', 'lo');
+  /** Chạy một dòng lệnh shell ở checkout chính; trả { status, out }. */
+  const sh = (cmd, cwd = repo) => {
+    const r = spawnSync('sh', ['-c', cmd], { cwd, env: gitEnv, encoding: 'utf8' });
+    return { status: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+  const ok = (cmd, cwd) => {
+    const r = sh(cmd, cwd);
+    assert.equal(r.status, 0, `${cmd}\n${r.out}`);
+    return r.out.trim();
+  };
+  fs.mkdirSync(repo);
+  ok('git init -q -b main . && echo a > a.txt && git add a.txt && git commit -q -m init');
+  ok(`git branch lo/feat main && git worktree add -q "${lot}" lo/feat`);
+  /** Thay chỗ giữ chỗ của lệnh bằng giá trị thật của repo tạm (ticket 01). */
+  const fill = (cmd) =>
+    cmd.replaceAll('<worktree-lô>', lot).replaceAll('<f>', 'feat').replaceAll('<NN>', '01').replaceAll('<tiêu đề>', 'Tiêu đề mẫu');
+  /** Tạo nhánh ticket từ đầu nhánh lô (như bước 3), commit `n` lần trong worktree của nó rồi dọn worktree. */
+  const ticketBranch = (commits) => {
+    const wt = path.join(dir, 'repo-worktrees', 'feat', '01');
+    ok(`git worktree add -q -b ticket/feat/01 "${wt}" lo/feat`);
+    for (let i = 0; i < commits; i++) ok(`echo ${i} > t${i}.txt && git add t${i}.txt && git commit -q -m t${i}`, wt);
+    ok(`git worktree remove "${wt}"`);
+  };
+  return { repo, lot, sh, ok, fill, ticketBranch };
+}
+
+test('nợ (a): xoá nhánh ticket sau gộp chạy trong worktree lô; chạy ở checkout chính thì git từ chối (chạy thật trên repo tạm)', (t) => {
+  const s5 = section(body(), 'Bước 5');
+  // Mọi lệnh xoá nhánh ticket trong lệnh đều chạy trong worktree lô, không dùng -D.
+  const deletes = [...body().matchAll(/`([^`]*git [^`]*branch -[dD][^`]*)`/g)].map((m) => m[1]);
+  assert.ok(deletes.length > 0);
+  for (const d of deletes) assert.match(d, /^git -C "<worktree-lô>" branch -d "ticket\/<f>\/<NN>"$/, `xoá nhánh sai chỗ: ${d}`);
+  assert.ok(s5.indexOf('git worktree remove') < s5.indexOf('branch -d'), 'dọn worktree trước khi xoá nhánh');
+
+  const g = gitSandbox(t);
+  g.ticketBranch(1);
+  g.ok(g.fill(lotCommand(/ merge --no-ff /)));
+  // Checkout chính đứng ở main: nhánh ticket chưa gộp vào main nên `git branch -d` bị từ chối.
+  const wrong = g.sh('git branch -d ticket/feat/01');
+  assert.notEqual(wrong.status, 0, 'chạy ở checkout chính lẽ ra phải bị từ chối');
+  assert.match(wrong.out, /not fully merged/);
+  // Lệnh của tài liệu (trong worktree lô) xoá được.
+  g.ok(g.fill(lotCommand(/ branch -d /)));
+  assert.equal(g.sh('git rev-parse --verify --quiet refs/heads/ticket/feat/01').status, 1);
+});
+
+test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm trọn trong nhánh lô thì coi là đã gộp, không giao lại, không ghi hong', (t) => {
+  const s3 = section(body(), 'Bước 3');
+  const item = s3.slice(s3.indexOf('4. Ticket `dang-chay`'), s3.indexOf('5. Với mỗi ticket'));
+  assert.match(item, /merge-base --is-ancestor/);
+  assert.match(item, /KHÔNG giao lại, KHÔNG ghi `hong`/);
+  assert.match(item, /Chạy lệnh test trên nhánh lô.*Xanh thì ghi `dat`/);
+  assert.match(item, /Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới/);
+  // Điều kiện kiểm đứng trước nhánh "chưa gộp".
+  assert.ok(item.indexOf('merge-base --is-ancestor') < item.indexOf('Chưa gộp'));
+
+  const g = gitSandbox(t);
+  const ancestor = g.fill(lotCommand(/merge-base --is-ancestor/));
+  const mergedLog = g.fill(lotCommand(/log --merges/));
+  /** Điều kiện "đã gộp" đúng như tài liệu: cả hai lệnh cùng đúng. */
+  const merged = () => g.sh(ancestor).status === 0 && g.sh(mergedLog).out.trim() !== '';
+
+  // Nhánh ticket vừa cắt, chưa commit: nằm trong nhánh lô nhưng KHÔNG được coi là đã gộp.
+  g.ticketBranch(0);
+  assert.equal(g.sh(ancestor).status, 0, 'nhánh rỗng nằm trong nhánh lô (vì vậy cần điều kiện thứ hai)');
+  assert.equal(merged(), false);
+  // Có commit nhưng chưa gộp.
+  g.ok('git branch -D ticket/feat/01');
+  g.ticketBranch(2);
+  assert.equal(merged(), false);
+  // Gộp bằng đúng lệnh gộp của tài liệu (bị ngắt trước khi ghi dat): coi là đã gộp.
+  g.ok(g.fill(lotCommand(/ merge --no-ff /)));
+  assert.equal(merged(), true);
+});
+
+test('nợ (c): gộp hỏng do hook (không xung đột) thì merge --abort, tính một lần trượt, đưa nguyên văn lỗi hook (chạy thật với hook chặn)', (t) => {
+  const s5 = section(body(), 'Bước 5');
+  assert.match(s5, /Gộp hỏng mà KHÔNG có xung đột/);
+  assert.match(s5, /MỘT lần trượt \(bước 6\) với lý do là NGUYÊN VĂN đầu ra lỗi của hook/);
+  assert.match(s5, /Không bỏ qua hook/);
+  const s6 = section(body(), 'Bước 6');
+  assert.match(s6, /gộp bị hook chặn/);
+  assert.match(s6, /nguyên văn đầu ra lỗi của hook/);
+
+  const g = gitSandbox(t);
+  g.ticketBranch(1);
+  const hook = path.join(g.repo, '.git', 'hooks', 'pre-merge-commit');
+  fs.writeFileSync(hook, '#!/bin/sh\necho "HOOK-CHAN: thiếu tài liệu ghép" >&2\nexit 1\n', { mode: 0o755 });
+  const before = g.ok(`git -C "${g.lot}" rev-parse HEAD`);
+  const merge = g.sh(g.fill(lotCommand(/ merge --no-ff /)));
+  assert.notEqual(merge.status, 0, 'hook phải chặn commit gộp');
+  assert.match(merge.out, /HOOK-CHAN: thiếu tài liệu ghép/, 'đầu ra lệnh gộp chứa nguyên văn lỗi hook');
+  // Không có tệp xung đột: lệnh phân biệt của tài liệu trả rỗng.
+  assert.equal(g.ok(g.fill(lotCommand(/--diff-filter=U/))), '');
+  // Huỷ gộp bằng lệnh của tài liệu: nhánh lô về đúng đầu cũ, cây sạch.
+  g.ok(g.fill(lotCommand(/ merge --abort/)));
+  assert.equal(g.ok(`git -C "${g.lot}" rev-parse HEAD`), before);
+  assert.equal(g.ok(`git -C "${g.lot}" status --porcelain`), '');
+});
+
+test('nợ (d): tổng kết cuối lô đọc kiem --json và mục kết quả để có số lần sửa và model', () => {
+  const s8 = section(body(), 'Bước 8');
+  assert.ok(s8.includes('node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem "<lô>" --json'), 'tổng kết phải đọc kiem --json');
+  assert.match(s8, /`result\.start`, `result\.end`/);
+  const labels = Object.fromEntries(RESULT_FIELDS);
+  for (const key of ['fixAttempts', 'model']) assert.ok(s8.includes(`\`${labels[key]}\``), `tổng kết phải đọc dòng ${labels[key]}`);
+  assert.match(s8, /không đoán/);
 });

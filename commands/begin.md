@@ -88,7 +88,10 @@ Lặp tới khi lô xong:
 
    rồi hỏi frontier lại. Phải ghi `bi-chan` cho mọi mục `markBlocked` TRƯỚC khi tin cờ `done` (cờ `done` không tính các ticket chưa ghi `bi-chan`). Ticket không phụ thuộc ticket hỏng vẫn chạy tiếp bình thường.
 3. Có cờ `done` (sau khi đã ghi hết `bi-chan`) và không còn agent nào đang chạy: sang bước 8.
-4. Ticket `dang-chay` còn sót từ lần chạy trước bị ngắt (không có agent nào của phiên này đang làm): worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); không còn thì tạo lại như dưới.
+4. Ticket `dang-chay` còn sót từ lần chạy trước bị ngắt (không có agent nào của phiên này đang làm): trước hết kiểm nó đã được gộp chưa (lần trước có thể bị ngắt sau khi gộp mà chưa kịp ghi `dat`).
+   - Đã gộp khi CẢ HAI đúng: nhánh ticket nằm trọn trong nhánh lô (`git -C "<worktree-lô>" merge-base --is-ancestor "ticket/<f>/<NN>" "lo/<f>"` thoát 0) và nhánh lô có commit gộp của ticket đó (`git -C "<worktree-lô>" log --merges --oneline --grep "^merge: ticket <NN> " "lo/<f>"` có dòng; điều kiện này loại ca nhánh ticket vừa cắt, chưa có commit nào, cũng nằm trong nhánh lô).
+   - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`. Chạy lệnh test trên nhánh lô (`cd "<worktree-lô>" && <testCommand>`). Xanh thì ghi `dat` như bước 5 mục 5, bỏ `--sua` (không biết số lần sửa của lần trước), `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--model` ghi model không rõ nếu không biết; rồi dọn như bước 5 mục 6. Đỏ thì không ghi gì, không giao ticket mới, dừng lô và báo người dùng kèm phần lỗi của đầu ra (không tự quay nhánh lô, vì có thể ticket khác đã gộp sau).
+   - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); không còn thì tạo lại như dưới.
 5. Với mỗi ticket trong `frontier`:
    1. Tạo worktree và nhánh ticket cắt từ ĐẦU NHÁNH LÔ hiện tại (để thấy code của các ticket đã gộp):
 
@@ -138,6 +141,7 @@ Khi agent thực hiện báo xong:
 1. Trong worktree lô, nhớ đầu nhánh lô trước khi gộp: `git -C "<worktree-lô>" rev-parse HEAD`.
 2. Gộp: `git -C "<worktree-lô>" merge --no-ff "ticket/<f>/<NN>" -m "merge: ticket <NN> <tiêu đề>"` (để hook chạy bình thường).
 3. Xung đột khi gộp: huỷ gộp `git -C "<worktree-lô>" merge --abort`, rồi xử lý như một lần trượt (bước 6) với lý do là danh sách tệp xung đột.
+   Gộp hỏng mà KHÔNG có xung đột (`git -C "<worktree-lô>" diff --name-only --diff-filter=U` trống; thường là hook commit chặn commit gộp): giữ nguyên đầu ra lỗi của lệnh gộp, huỷ gộp `git -C "<worktree-lô>" merge --abort` (nếu gộp còn dở), rồi xử lý như MỘT lần trượt (bước 6) với lý do là NGUYÊN VĂN đầu ra lỗi của hook. Không bỏ qua hook, không sửa hook để gộp cho qua.
 4. Gộp được thì chạy lại lệnh test trên nhánh lô sau gộp: `cd "<worktree-lô>" && <testCommand>`. Đỏ thì quay nhánh lô về đầu đã nhớ (`git -C "<worktree-lô>" reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô, không bao giờ trên nhánh đích) và xử lý như một lần trượt (bước 6).
 5. Test xanh: ghi kết quả đạt, tích mọi tiêu chí, ghi cả "Ghi chú không chặn" của review vào `--review` để `/ticket-flow:review` cuối lô tổng hợp:
 
@@ -145,14 +149,15 @@ Khi agent thực hiện báo xong:
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<lệnh test: xanh, số test>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het
    ```
 
-6. Dọn: `git worktree remove "<worktree>"` rồi `git branch -d "ticket/<f>/<NN>"`. Quay lại bước 3.
+6. Dọn: `git worktree remove "<worktree>"` rồi xoá nhánh ticket TRONG worktree lô: `git -C "<worktree-lô>" branch -d "ticket/<f>/<NN>"`. Nhánh ticket gộp vào `lo/<f>`, không vào nhánh đang đứng ở checkout chính, nên xoá nhánh từ checkout chính sẽ bị git từ chối là "chưa gộp"; chạy trong worktree lô (đang đứng ở `lo/<f>`) thì `-d` kiểm đúng nhánh lô. Không dùng `-D`. Quay lại bước 3.
 
 ## Bước 6: trượt — sửa lại, tối đa theo cấu hình
 
-Trượt là một trong: thiếu commit, test đỏ, review `TRƯỢT`, xung đột khi gộp, hoặc test đỏ sau gộp.
+Trượt là một trong: thiếu commit, test đỏ, review `TRƯỢT`, xung đột khi gộp, gộp bị hook chặn, hoặc test đỏ sau gộp.
 
 1. Đếm số lần sửa của ticket. Số lần sửa đã bằng `maxFixAttempts` của cấu hình (mặc định 2) mà vẫn trượt thì sang mục "Hết lượt".
-2. Gửi lại lý do CỤ THỂ cho CHÍNH agent thực hiện đó (tiếp tục agent cũ bằng công cụ nhắn tin để giữ ngữ cảnh; nền tảng không cho tiếp tục thì giao agent thực hiện mới kèm ticket và toàn bộ lý do trượt): đoạn lỗi test, mục "Lỗi phải sửa" của review, hoặc danh sách tệp xung đột. Yêu cầu tạo commit MỚI trên nhánh ticket.
+2. Gửi lại lý do CỤ THỂ cho CHÍNH agent thực hiện đó (tiếp tục agent cũ bằng công cụ nhắn tin để giữ ngữ cảnh; nền tảng không cho tiếp tục thì giao agent thực hiện mới kèm ticket và toàn bộ lý do trượt): đoạn lỗi test, mục "Lỗi phải sửa" của review, danh sách tệp xung đột, hoặc nguyên văn đầu ra lỗi của hook. Yêu cầu tạo commit MỚI trên nhánh ticket.
+   - Gộp bị hook chặn: đưa nguyên văn lỗi hook, yêu cầu agent sửa nguyên nhân trên nhánh ticket (vd tài liệu ghép còn thiếu, định dạng thông điệp), không sửa hay bỏ qua hook.
    - Xung đột hoặc test đỏ sau gộp: yêu cầu agent cập nhật nhánh ticket theo nhánh lô (gộp `lo/<f>` vào nhánh ticket trong worktree của nó), giải xung đột, sửa, chạy lại test, commit.
 3. Tăng số lần sửa thêm 1, rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
 
@@ -172,7 +177,10 @@ Ticket phụ thuộc (trực tiếp hoặc qua chuỗi) vào một ticket hỏng
 
 Khi frontier báo `done` và không còn agent nào chạy:
 
-1. In tổng kết từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --song-song <N>`: mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model), số ticket đạt / hỏng / bị chặn / cần người.
+1. In tổng kết, mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model) và số ticket đạt / hỏng / bị chặn / cần người:
+   - `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem "<lô>" --json` cho số, tiêu đề, trạng thái và vị trí mục kết quả (`result.start`, `result.end`) của từng ticket;
+   - số lần sửa và model đọc ở dòng `Số lần sửa đã dùng` và `Model` trong mục kết quả của tệp ticket (đúng các dòng CLI chỉ ra); ticket không có dòng đó thì ghi "chưa có", không đoán;
+   - số ticket theo trạng thái lấy từ `summary` của `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --song-song <N> --json`.
 2. Nêu nhánh lô `lo/<f>` và worktree lô; liệt kê worktree giữ lại của ticket hỏng và lý do.
 3. Nhắc: nhánh đích chưa bị đụng, chưa push gì; gộp nhánh lô vào nhánh đích và push là quyết định của người dùng.
 4. Dòng cuối: `Bước tiếp theo: /ticket-flow:review <thư mục lô>`.

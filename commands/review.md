@@ -62,7 +62,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
 `kiem`:
 
 - Mã thoát 1: lô có lỗi. Nêu từng lỗi trong `errors` (tệp, mã lỗi, thông báo) ở đầu báo cáo; vẫn báo phần đọc được.
-- Mã thoát 2: gọi sai (thư mục không có, không đọc được). Nói rõ rồi dừng.
+- Mã thoát 2: gọi sai (thư mục không có, không đọc được). Nói rõ rồi dừng, nhưng vẫn kết bằng dòng "Bước tiếp theo" (bước 8, mục "Gọi sai thư mục lô").
 - `tickets[]` cho mỗi ticket: `number`, `title`, `status` (trạng thái chuẩn: ready-for-agent, dang-chay, dat, hong, bi-chan, can-nguoi), `blockedBy`, `criteria` (mỗi tiêu chí có `done`), và `result` là vị trí mục `## Kết quả` trong tệp (`result.start`, `result.end`: chỉ số dòng tính từ 0; `null` là ticket chưa có kết quả).
 
 Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trước `result.end` của tệp ticket, vị trí do CLI chỉ ra. Mỗi dòng dạng `- <nhãn>: <giá trị>` (giá trị nhiều dòng thì các dòng sau thụt 4 khoảng trắng), nhãn lấy từ danh sách: `Trạng thái`, `Số lần sửa đã dùng`, `Kết quả test`, `Nhận xét review`, `Model`, `Nhánh`, `Lý do`. Không đoán trạng thái hay kết quả từ chỗ khác trong tệp. Trạng thái của ticket là `status` trong JSON; dòng `Trạng thái` của mục kết quả khác `status` thì ghi vào báo cáo là mâu thuẫn. Nhãn thiếu thì ô tương ứng ghi "chưa có", không bịa.
@@ -130,7 +130,7 @@ Viết báo cáo theo đúng thứ tự dưới đây:
 
 ## Bước 8: dòng "Bước tiếp theo"
 
-Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, chọn theo kết quả:
+Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, kể cả khi lệnh dừng sớm. Chọn theo kết quả; khi nhiều trường hợp cùng đúng thì lấy trường hợp đứng trước trong thứ tự ưu tiên: thiếu cấu hình → gọi sai thư mục lô → hỏng hoặc thiếu → lô chưa xong → lô xong còn ticket cần người → ổn. Nghĩa là lô vừa có ticket hỏng vừa chưa xong thì hỏng thắng: dòng cuối là `/ticket-flow:start` kèm mô tả việc sửa (có thể nói thêm trong báo cáo rằng các ticket còn lại chạy tiếp được bằng `/ticket-flow:begin`).
 
 - **Ổn** (lô xong, mọi ticket `dat`, không thấy vấn đề ở bước 4 tới 6): người dùng tự gộp nhánh lô vào nhánh đích rồi push. Lệnh này không chạy các lệnh dưới đây; đưa sẵn để người dùng tự chạy (thay chỗ giữ chỗ bằng giá trị thật của lô):
 
@@ -147,4 +147,6 @@ Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, ch�
   Dòng cuối: `Bước tiếp theo: tự gộp lo/<tính-năng> vào <targetBranch> rồi push (lệnh ở trên), sau đó dọn worktree còn lại`.
 - **Hỏng hoặc thiếu** (có ticket `hong`, `bi-chan`, thay đổi sai phạm vi, test không kiểm hành vi thật, thay đổi lạ): `Bước tiếp theo: /ticket-flow:start <mô tả việc sửa>`, mô tả việc sửa cụ thể theo dạng `<làm gì> | <thế nào> | <kết quả mong muốn>`, nêu ticket nào và sai ở đâu.
 - **Lô chưa xong** (còn ticket chạy được hoặc đang chạy): `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` để chạy tiếp, hoặc chờ lô chạy xong rồi gọi lại `/ticket-flow:review <thư mục lô>`.
+- **Lô xong, còn ticket cần người** (lô xong, không ticket nào `hong` hay `bi-chan`, không thấy vấn đề ở bước 4 tới 6, nhưng còn ticket `can-nguoi`, có thể kèm ticket `ready-for-agent` đang chờ chúng): trong báo cáo nêu từng ticket `can-nguoi`, người phải quyết hay làm gì (lấy đúng lý do ghi trong ticket, không bịa), và ticket nào đang chờ nó. Phần đã `dat` trên nhánh lô vẫn gộp được: đưa sẵn các lệnh tự gộp như trường hợp "Ổn". Dòng cuối: `Bước tiếp theo: quyết định cho ticket <NN> (<cần quyết gì>), đổi trạng thái thành ready-for-agent rồi chạy /ticket-flow:begin <thư mục lô>; phần đã đạt vẫn tự gộp được (lệnh ở trên)`.
+- **Gọi sai thư mục lô** (`kiem` thoát 2): `Bước tiếp theo: /ticket-flow:review <thư mục lô>` với một thư mục có thật chứa các tệp `NN-….md`, nêu sẵn thư mục `<workDir>/*/issues` tìm được nếu có.
 - **Thiếu cấu hình:** `Bước tiếp theo: /ticket-flow:setup`.
