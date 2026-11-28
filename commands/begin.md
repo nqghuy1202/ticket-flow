@@ -89,7 +89,11 @@ Lặp tới khi lô xong:
    rồi hỏi frontier lại. Phải ghi `bi-chan` cho mọi mục `markBlocked` TRƯỚC khi tin cờ `done` (cờ `done` không tính các ticket chưa ghi `bi-chan`). Ticket không phụ thuộc ticket hỏng vẫn chạy tiếp bình thường.
 3. Có cờ `done` (sau khi đã ghi hết `bi-chan`) và không còn agent nào đang chạy: sang bước 8.
 4. Ticket `dang-chay` còn sót từ lần chạy trước bị ngắt (không có agent nào của phiên này đang làm): trước hết kiểm nó đã được gộp chưa (lần trước có thể bị ngắt sau khi gộp mà chưa kịp ghi `dat`).
-   - Đã gộp khi CẢ HAI đúng: nhánh ticket nằm trọn trong nhánh lô (`git -C "<worktree-lô>" merge-base --is-ancestor "ticket/<f>/<NN>" "lo/<f>"` thoát 0) và nhánh lô có commit gộp của ticket đó (`git -C "<worktree-lô>" log --merges --oneline --grep "^merge: ticket <NN> " "lo/<f>"` có dòng; điều kiện này loại ca nhánh ticket vừa cắt, chưa có commit nào, cũng nằm trong nhánh lô).
+   - Đã gộp khi CẢ BA đúng. Không dựa vào thông điệp commit: từ lô thứ hai, lịch sử nhánh đích đã chứa các commit "merge: ticket <NN> …" của lô cũ.
+     1. Nhánh ticket nằm trọn trong nhánh lô: `git -C "<worktree-lô>" merge-base --is-ancestor "ticket/<f>/<NN>" "lo/<f>"` thoát 0.
+     2. Trong RIÊNG phần của lô này có một commit gộp `<m>` mà cha thứ hai đúng bằng đầu nhánh ticket: so cột thứ ba của `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"` với `git -C "<worktree-lô>" rev-parse "ticket/<f>/<NN>"`.
+     3. Nhánh ticket có ít nhất một commit riêng so với nhánh lô lúc gộp: `git -C "<worktree-lô>" rev-list --count "<m>^1..ticket/<f>/<NN>"` lớn hơn 0.
+     Nhánh ticket vừa cắt, chưa có commit nào, cũng nằm trong nhánh lô, nhưng không commit gộp nào của lô nhận nó làm cha thứ hai, nên ra "chưa gộp".
    - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`. Chạy lệnh test trên nhánh lô (`cd "<worktree-lô>" && <testCommand>`). Xanh thì ghi `dat` như bước 5 mục 5, bỏ `--sua` (không biết số lần sửa của lần trước), `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--model` ghi model không rõ nếu không biết; rồi dọn như bước 5 mục 6. Đỏ thì không ghi gì, không giao ticket mới, dừng lô và báo người dùng kèm phần lỗi của đầu ra (không tự quay nhánh lô, vì có thể ticket khác đã gộp sau).
    - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); không còn thì tạo lại như dưới.
 5. Với mỗi ticket trong `frontier`:

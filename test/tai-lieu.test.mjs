@@ -143,7 +143,22 @@ test('README nêu cách cài từ chợ plugin, kể cả repo riêng tư', () =
   assert.match(readme, /\/plugin marketplace add <chủ>\/<repo>/);
   assert.ok(readme.includes(`/plugin install ${plugin}@${market}`), 'lệnh cài phải dùng đúng tên gói và tên chợ');
   assert.match(readme, /riêng tư/);
-  assert.match(readme, /`gh auth login`/);
+  // Claude Code chạy git không có lời nhắc tương tác: thông tin đăng nhập phải dùng được không cần gõ.
+  assert.match(readme, /không có lời nhắc tương tác/);
+  assert.match(readme, /`gh auth login` rồi `gh auth setup-git`/);
+  assert.match(readme, /không đòi passphrase \(hoặc đã nạp vào `ssh-agent`\)/);
+  assert.match(readme, /`known_hosts`/);
+  // Câu sai cũ: clone được ở terminal (có thể hỏi mật khẩu) không chứng minh Claude Code tải được.
+  assert.doesNotMatch(readme, /clone được thì Claude Code cũng tải được/);
+});
+
+test('README nói người phát hành phải tăng version mỗi lần phát hành và người dùng cập nhật thế nào', () => {
+  const readme = read(README);
+  const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/, 'giữ trường version để phát hành theo version');
+  assert.match(readme, /mỗi lần phát hành phải \*\*tăng `version`\*\* trong `\.claude-plugin\/plugin\.json`/);
+  assert.match(readme, /chỉ đưa bản mới cho người dùng khi `version` đổi/);
+  assert.match(readme, /`\/plugin marketplace update ticket-flow`, rồi `\/reload-plugins` hoặc mở phiên mới/);
 });
 
 // ---------- Tiêu chí 3: bảng model ----------
@@ -223,6 +238,12 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
   }
   assert.match(guide, new RegExp(`\`parallel\` của cấu hình, mặc định ${DEFAULTS.parallel}`));
   assert.match(guide, new RegExp(`\`maxFixAttempts\` lần sửa \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
+  // Chạy lại sau khi ngắt: điều kiện "đã gộp" chỉ xét commit gộp của riêng lô, không dựa vào thông điệp.
+  const resume = guide.slice(guide.indexOf('**Chạy lại sau khi bị ngắt.**'), guide.indexOf('**Tổng kết.**'));
+  assert.match(resume, /`<đích>\.\.lo\/<f>`/);
+  assert.match(resume, /cha thứ hai/);
+  assert.match(resume, /ít nhất một commit riêng/);
+  assert.match(resume, /Không dựa vào thông điệp commit/);
   // Cổng kiểm: test trước, review sau.
   assert.ok(guide.indexOf('**tự chạy** lệnh test') < guide.indexOf('`ticket-flow:reviewer`'), 'test trước review');
   // Trạng thái và nhãn mục kết quả lấy đúng từ module ticket.

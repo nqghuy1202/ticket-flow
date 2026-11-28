@@ -14,8 +14,12 @@ Gói nằm trong một repo GitHub có sẵn bản kê chợ plugin, nên cài b
 ```
 
 - `<chủ>/<repo>` là repo GitHub chứa gói (chủ sở hữu và tên repo).
-- Repo riêng tư: Claude Code tải chợ plugin bằng git, dùng thông tin đăng nhập git sẵn có trên máy. Đăng nhập trước, ví dụ `gh auth login` (chọn HTTPS và đồng ý cho git dùng thông tin đăng nhập GitHub) hoặc dùng khoá SSH đã thêm vào GitHub. Kiểm bằng cách `git clone` repo đó ở terminal: clone được thì Claude Code cũng tải được.
-- Cập nhật gói một chỗ cho mọi dự án: `/plugin marketplace update ticket-flow` rồi khởi động lại phiên.
+- Repo riêng tư: Claude Code tải chợ plugin bằng git, dùng thông tin đăng nhập git sẵn có trên máy, và chạy git **không có lời nhắc tương tác** (không hỏi mật khẩu, không hỏi passphrase). Vì vậy thông tin đăng nhập phải dùng được mà không cần gõ gì:
+  - HTTPS: chạy `gh auth login` rồi `gh auth setup-git` để git dùng thông tin đăng nhập của GitHub CLI.
+  - SSH: khoá SSH đã thêm vào GitHub, không đòi passphrase (hoặc đã nạp vào `ssh-agent`), và `github.com` đã có trong `known_hosts`.
+- Cập nhật gói một chỗ cho mọi dự án:
+  - Người phát hành: mỗi lần phát hành phải **tăng `version`** trong `.claude-plugin/plugin.json` (vd `0.1.0` → `0.1.1`). Claude Code chỉ đưa bản mới cho người dùng khi `version` đổi; đẩy commit mới mà giữ nguyên `version` thì người dùng vẫn ở bản cũ.
+  - Người dùng: `/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới.
 
 Lệnh của gói luôn gọi kèm tiền tố tên gói: `/ticket-flow:<lệnh>`.
 

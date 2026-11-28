@@ -343,7 +343,12 @@ test('lệnh có giới hạn cứng: không đụng nhánh đích, không push,
   // Không lệnh nào trong lời nhắc push hay ghi vào nhánh đích.
   assert.doesNotMatch(text, /git push/);
   for (const line of text.split('\n').filter((l) => /git .*<đích>/.test(l))) {
-    assert.match(line, /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"/, `lệnh git đụng nhánh đích: ${line}`);
+    // Chỉ ba cách dùng nhánh đích, đều chỉ đọc hoặc tạo nhánh lô: kiểm tồn tại, cắt nhánh lô, đọc commit gộp của riêng lô.
+    assert.match(
+      line,
+      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>\.\.lo\/<f>"/,
+      `lệnh git đụng nhánh đích: ${line}`,
+    );
   }
   for (const line of text.split('\n').filter((l) => l.includes('--no-verify'))) assert.match(line, /[Kk]hông bỏ qua hook/);
   // Gộp chỉ làm trong worktree lô.
@@ -382,7 +387,7 @@ function lotCommand(re) {
 }
 
 /** Repo git tạm, tách khỏi cấu hình git của máy (không hook toàn cục, không cấu hình người dùng). */
-function gitSandbox(t) {
+function gitSandbox(t, { previousBatch = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-gop-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const gitEnv = {
@@ -408,15 +413,27 @@ function gitSandbox(t) {
   };
   fs.mkdirSync(repo);
   ok('git init -q -b main . && echo a > a.txt && git add a.txt && git commit -q -m init');
+  if (previousBatch) {
+    // Lô cũ đã chạy xong và người dùng đã tự gộp vào nhánh đích (mục 7 của hướng dẫn):
+    // lịch sử nhánh đích giờ có commit "merge: ticket 01 …" của lô cũ.
+    ok('git switch -q -c ticket/cu/01 main && echo cu > cu.txt && git add cu.txt && git commit -q -m cu');
+    ok('git switch -q -c lo/cu main && git merge -q --no-ff ticket/cu/01 -m "merge: ticket 01 Lô cũ"');
+    ok('git switch -q main && git merge -q --no-ff lo/cu -m "gộp lô cũ" && git branch -D ticket/cu/01 lo/cu');
+  }
   ok(`git branch lo/feat main && git worktree add -q "${lot}" lo/feat`);
-  /** Thay chỗ giữ chỗ của lệnh bằng giá trị thật của repo tạm (ticket 01). */
-  const fill = (cmd) =>
-    cmd.replaceAll('<worktree-lô>', lot).replaceAll('<f>', 'feat').replaceAll('<NN>', '01').replaceAll('<tiêu đề>', 'Tiêu đề mẫu');
+  /** Thay chỗ giữ chỗ của lệnh bằng giá trị thật của repo tạm (mặc định ticket 01). */
+  const fill = (cmd, nn = '01') =>
+    cmd
+      .replaceAll('<worktree-lô>', lot)
+      .replaceAll('<đích>', 'main')
+      .replaceAll('<f>', 'feat')
+      .replaceAll('<NN>', nn)
+      .replaceAll('<tiêu đề>', 'Tiêu đề mẫu');
   /** Tạo nhánh ticket từ đầu nhánh lô (như bước 3), commit `n` lần trong worktree của nó rồi dọn worktree. */
-  const ticketBranch = (commits) => {
-    const wt = path.join(dir, 'repo-worktrees', 'feat', '01');
-    ok(`git worktree add -q -b ticket/feat/01 "${wt}" lo/feat`);
-    for (let i = 0; i < commits; i++) ok(`echo ${i} > t${i}.txt && git add t${i}.txt && git commit -q -m t${i}`, wt);
+  const ticketBranch = (commits, nn = '01') => {
+    const wt = path.join(dir, 'repo-worktrees', 'feat', nn);
+    ok(`git worktree add -q -b ticket/feat/${nn} "${wt}" lo/feat`);
+    for (let i = 0; i < commits; i++) ok(`echo ${i} > t${nn}-${i}.txt && git add t${nn}-${i}.txt && git commit -q -m t${nn}-${i}`, wt);
     ok(`git worktree remove "${wt}"`);
   };
   return { repo, lot, sh, ok, fill, ticketBranch };
@@ -442,6 +459,24 @@ test('nợ (a): xoá nhánh ticket sau gộp chạy trong worktree lô; chạy �
   assert.equal(g.sh('git rev-parse --verify --quiet refs/heads/ticket/feat/01').status, 1);
 });
 
+/**
+ * Điều kiện "đã gộp" khi chạy lại, chạy đúng các lệnh của tài liệu: (1) nhánh ticket nằm trong nhánh lô,
+ * (2) một commit gộp trong riêng phần của lô có cha thứ hai là đầu nhánh ticket, (3) nhánh ticket có commit riêng.
+ */
+function mergedCheck(g) {
+  const ancestor = lotCommand(/merge-base --is-ancestor/);
+  const merges = lotCommand(/log --merges/);
+  const tip = lotCommand(/rev-parse "ticket/);
+  const own = lotCommand(/rev-list --count/);
+  return (nn = '01') => {
+    if (g.sh(g.fill(ancestor, nn)).status !== 0) return false;
+    const head = g.ok(g.fill(tip, nn));
+    const line = g.ok(g.fill(merges, nn)).split('\n').find((l) => l.split(' ')[2] === head);
+    if (!line) return false;
+    return Number(g.ok(g.fill(own, nn).replaceAll('<m>', line.split(' ')[0]))) > 0;
+  };
+}
+
 test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm trọn trong nhánh lô thì coi là đã gộp, không giao lại, không ghi hong', (t) => {
   const s3 = section(body(), 'Bước 3');
   const item = s3.slice(s3.indexOf('4. Ticket `dang-chay`'), s3.indexOf('5. Với mỗi ticket'));
@@ -449,24 +484,41 @@ test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm tr�
   assert.match(item, /KHÔNG giao lại, KHÔNG ghi `hong`/);
   assert.match(item, /Chạy lệnh test trên nhánh lô.*Xanh thì ghi `dat`/);
   assert.match(item, /Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới/);
-  // Điều kiện kiểm đứng trước nhánh "chưa gộp".
+  // Điều kiện kiểm đứng trước nhánh "chưa gộp"; không dựa vào thông điệp commit gộp.
   assert.ok(item.indexOf('merge-base --is-ancestor') < item.indexOf('Chưa gộp'));
+  assert.doesNotMatch(item, /--grep/);
+  assert.match(item, /"<đích>\.\.lo\/<f>"/, 'chỉ xét commit gộp của riêng lô này');
 
   const g = gitSandbox(t);
-  const ancestor = g.fill(lotCommand(/merge-base --is-ancestor/));
-  const mergedLog = g.fill(lotCommand(/log --merges/));
-  /** Điều kiện "đã gộp" đúng như tài liệu: cả hai lệnh cùng đúng. */
-  const merged = () => g.sh(ancestor).status === 0 && g.sh(mergedLog).out.trim() !== '';
-
+  const merged = mergedCheck(g);
   // Nhánh ticket vừa cắt, chưa commit: nằm trong nhánh lô nhưng KHÔNG được coi là đã gộp.
   g.ticketBranch(0);
-  assert.equal(g.sh(ancestor).status, 0, 'nhánh rỗng nằm trong nhánh lô (vì vậy cần điều kiện thứ hai)');
+  assert.equal(g.sh(g.fill(lotCommand(/merge-base --is-ancestor/))).status, 0, 'nhánh rỗng nằm trong nhánh lô');
   assert.equal(merged(), false);
   // Có commit nhưng chưa gộp.
   g.ok('git branch -D ticket/feat/01');
   g.ticketBranch(2);
   assert.equal(merged(), false);
   // Gộp bằng đúng lệnh gộp của tài liệu (bị ngắt trước khi ghi dat): coi là đã gộp.
+  g.ok(g.fill(lotCommand(/ merge --no-ff /)));
+  assert.equal(merged(), true);
+  // Ticket 02 cắt sau khi 01 đã gộp, chưa commit: đầu nhánh của nó là commit gộp của 01, vẫn "chưa gộp".
+  g.ticketBranch(0, '02');
+  assert.equal(merged('02'), false);
+});
+
+test('nợ (b): từ lô thứ hai — nhánh đích đã có commit "merge: ticket 01" của lô cũ, ticket 01 lô mới chưa commit thì vẫn "chưa gộp"', (t) => {
+  const g = gitSandbox(t, { previousBatch: true });
+  const merged = mergedCheck(g);
+  g.ticketBranch(0);
+  // Bẫy của cách kiểm cũ: tìm theo thông điệp trong cả lịch sử nhánh lô thì thấy commit gộp của lô cũ.
+  assert.notEqual(g.ok('git log --merges --oneline --grep "^merge: ticket 01 " lo/feat'), '');
+  assert.equal(g.sh(g.fill(lotCommand(/merge-base --is-ancestor/))).status, 0);
+  assert.equal(merged(), false, 'ticket chưa làm gì không được coi là đã gộp');
+  // Ticket 01 của lô mới làm thật và gộp thật: vẫn ra "đã gộp".
+  g.ok('git branch -D ticket/feat/01');
+  g.ticketBranch(1);
+  assert.equal(merged(), false);
   g.ok(g.fill(lotCommand(/ merge --no-ff /)));
   assert.equal(merged(), true);
 });
