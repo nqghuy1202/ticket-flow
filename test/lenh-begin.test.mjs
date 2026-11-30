@@ -292,7 +292,7 @@ test('người điều phối tự chạy lệnh test trong worktree, rồi revi
   assert.match(s4, /`ticket-flow:reviewer`/);
   assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
   assert.match(s4, /diff BA CHẤM `git -C "<worktree>" diff "lo\/<f>\.\.\.ticket\/<f>\/<NN>"`/);
-  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'chạy test trước khi review');
+  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'mục chạy test đứng trước mục gọi review trong văn bản (hai việc chạy cùng lúc, xem lenh-begin-toc-do.test.mjs)');
   assert.match(s4, /`KẾT LUẬN: ĐẠT \| TRƯỢT` \/ `Tiêu chí:` \/ `Lỗi phải sửa:` \/ `Ghi chú không chặn:`/);
 });
 
