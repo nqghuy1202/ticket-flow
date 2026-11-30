@@ -82,6 +82,7 @@ Bộ kiểm soát toàn bộ gói theo quy tắc chung (mỗi quy tắc một t�
 - `lien-ket-noi-bo`: liên kết nội bộ trong tài liệu trỏ tới tệp có thật;
 - `khong-mang-khong-thu-vien`: mã chỉ dùng mô-đun có sẵn của Node, không dùng mạng, lệnh test là `node --test`;
 - `skill-chep-ngoai`: skill chép từ ngoài còn tệp `LICENSE` và dòng ghi nguồn kèm commit.
+- `quy-tac-giao-dien`: tài liệu [bộ quy tắc giao diện](docs/quy-tac-giao-dien.md) đủ mã GD-1 đến GD-5, câu phạm vi máy tính và câu repo đích thắng khi mâu thuẫn.
 
 Ngoài các quy tắc chung, mỗi phần có test riêng trong `test/` (lệnh, agent, CLI, cấu hình, tài liệu). Thư mục làm việc `.scratch/` (spec, ticket) và `node_modules/` nằm ngoài phạm vi soát.
 
