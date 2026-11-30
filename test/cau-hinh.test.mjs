@@ -37,7 +37,7 @@ test('cấu hình chỉ có nhánh đích nhận đủ mặc định: song song 
   assert.equal(r.config.testCommand, '');
   assert.equal(r.config.workDir, '.scratch');
   assert.deepEqual(r.config.language, { conversation: 'vi', docs: 'vi', commit: 'en' });
-  assert.deepEqual(r.config.repo, { commitHook: false, docCoupling: false, glossary: null, adrDir: null });
+  assert.deepEqual(r.config.repo, { commitHook: false, docCoupling: false, glossary: null, adrDir: null, webUi: false, astryx: false, docCouplingRule: '', hookChecks: [] });
 });
 
 test('thiếu một phần trong đối tượng lồng nhau thì phần còn lại lấy mặc định, phần đã ghi giữ nguyên', () => {

@@ -17,7 +17,7 @@ Ngoài ra skill `/ticket-flow:grilling` gọi riêng được khi chỉ muốn h
 
 Mở Claude Code ở gốc repo đích rồi gõ `/ticket-flow:setup`. Lệnh:
 
-- tự dò những gì đọc được từ repo: nhánh mặc định (nhánh đích), lệnh test khai trong repo, hook commit, cơ chế ghép code với tài liệu (tệp `.md` có trường `covers:` ở phần đầu tệp), tệp thuật ngữ, thư mục ADR;
+- tự dò những gì đọc được từ repo: nhánh mặc định (nhánh đích), lệnh test khai trong repo, hook commit và lệnh kiểm trong hook, cơ chế ghép code với tài liệu (tệp `.md` có trường `covers:` ở phần đầu tệp), repo có giao diện web và Astryx không, tệp thuật ngữ, thư mục ADR (dò không chắc thì hỏi lại, không đoán);
 - chỉ hỏi phần là quyết định (nhánh đích, lệnh test, ngôn ngữ, giữ hay đổi các giá trị khác), mỗi câu có đề xuất sẵn;
 - trình bản cấu hình đầy đủ để bạn duyệt, chỉ ghi `.claude/ticket-flow.json` sau khi bạn đồng ý; không commit.
 
@@ -34,7 +34,11 @@ Các trường của `.claude/ticket-flow.json`:
 | `parallel` | Số agent chạy cùng lúc của `/ticket-flow:begin`. | 3 |
 | `maxFixAttempts` | Số lần sửa tối đa của một ticket trượt cổng kiểm. | 2 |
 | `stages.thinking`, `stages.implementer`, `stages.reviewer` | Model và mức suy luận từng chặng (bảng ở README). | xem README |
+| `maxCriteria` | Số tiêu chí tối đa của một ticket. | 5 |
 | `repo.commitHook`, `repo.docCoupling`, `repo.glossary`, `repo.adrDir` | Đặc điểm dò được của repo. | dò từ repo |
+| `repo.webUi`, `repo.astryx` | Repo có giao diện web không; repo có Astryx không. Dò từ danh sách tệp và phụ thuộc; không chắc thì hỏi bạn. | `false`, `false` |
+| `repo.docCouplingRule` | Mô tả cách tìm tài liệu ghép với một tệp code (văn bản). Bạn xác nhận khi thiết lập. | trống |
+| `repo.hookChecks` | Danh sách lệnh kiểm mà hook commit chạy, dò từ nội dung hook. | `[]` |
 
 ## 2. Chặng suy nghĩ: start, to-spec, to-tickets
 
