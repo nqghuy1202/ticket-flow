@@ -197,7 +197,7 @@ test('trang hướng dẫn có danh sách kiểm trước lô đầu đủ các 
   assert.ok(items.length >= 9, `quá ít mục: ${items.length}`);
   const has = (re) => items.some((l) => re.test(l));
   for (const [what, re] of [
-    ['test xanh trên nhánh đích trước khi giao', /test chạy xanh trên nhánh đích trước khi giao/],
+    ['đã khai lệnh kiểm của hook và cách tìm tài liệu ghép', /đã khai lệnh kiểm của hook.*cách tìm tài liệu ghép/i],
     ['bỏ qua test cần mạng và nhạy thời gian', /bỏ qua test cần mạng và test nhạy thời gian/],
     ['thư mục phụ thuộc được git bỏ qua', /Thư mục phụ thuộc .*git bỏ qua/],
     ['worktree mới có phụ thuộc để chạy test', /worktree mới/],
@@ -244,7 +244,7 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
   assert.match(resume, /cha thứ hai/);
   assert.match(resume, /ít nhất một commit riêng/);
   assert.match(resume, /Không dựa vào thông điệp commit/);
-  // Cổng kiểm: test trước, review sau.
+  // Cổng kiểm: lệnh test được nêu trước agent review (hai việc chạy cùng lúc, thứ tự chỉ là thứ tự trình bày).
   assert.ok(guide.indexOf('**tự chạy** lệnh test') < guide.indexOf('`ticket-flow:reviewer`'), 'test trước review');
   // Trạng thái và nhãn mục kết quả lấy đúng từ module ticket.
   for (const s of TICKET_STATUSES) assert.ok(guide.includes(`\`${s}\``), `thiếu trạng thái ${s}`);
