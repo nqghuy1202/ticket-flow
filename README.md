@@ -1,6 +1,6 @@
 # ticket-flow
 
-Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm (test rồi review độc lập), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
+Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm (test và review độc lập chạy cùng lúc), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
 Hướng dẫn chi tiết (thiết lập, định dạng ticket, `/ticket-flow:begin` làm gì, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, an toàn, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
