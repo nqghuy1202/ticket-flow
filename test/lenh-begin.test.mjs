@@ -292,7 +292,7 @@ test('người điều phối tự chạy lệnh test trong worktree, rồi revi
   assert.match(s4, /`ticket-flow:reviewer`/);
   assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
   assert.match(s4, /diff BA CHẤM `git -C "<worktree>" diff "lo\/<f>\.\.\.ticket\/<f>\/<NN>"`/);
-  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'chạy test trước khi review');
+  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'mục chạy test đứng trước mục gọi review trong văn bản (hai việc chạy cùng lúc, xem lenh-begin-toc-do.test.mjs)');
   assert.match(s4, /`KẾT LUẬN: ĐẠT \| TRƯỢT` \/ `Tiêu chí:` \/ `Lỗi phải sửa:` \/ `Ghi chú không chặn:`/);
 });
 
@@ -343,10 +343,11 @@ test('lệnh có giới hạn cứng: không đụng nhánh đích, không push,
   // Không lệnh nào trong lời nhắc push hay ghi vào nhánh đích.
   assert.doesNotMatch(text, /git push/);
   for (const line of text.split('\n').filter((l) => /git .*<đích>/.test(l))) {
-    // Chỉ ba cách dùng nhánh đích, đều chỉ đọc hoặc tạo nhánh lô: kiểm tồn tại, cắt nhánh lô, đọc commit gộp của riêng lô.
+    // Chỉ bốn cách dùng nhánh đích, đều chỉ đọc nhánh đích và chỉ ghi vào nhánh lô: kiểm tồn tại, cắt nhánh lô,
+    // đọc commit gộp của riêng lô, đưa nhánh lô lên đầu nhánh đích bằng tiến thẳng trong worktree lô.
     assert.match(
       line,
-      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>\.\.lo\/<f>"/,
+      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>\.\.lo\/<f>"|git -C "<worktree-lô>" merge --ff-only "<đích>"/,
       `lệnh git đụng nhánh đích: ${line}`,
     );
   }

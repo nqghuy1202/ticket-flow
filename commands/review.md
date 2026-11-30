@@ -16,6 +16,7 @@ Luật chung cho cả lệnh:
 - **Lệnh này chỉ đọc.** Không sửa tệp nào (kể cả tệp ticket và mục kết quả của nó), không commit, không gộp nhánh, không push, không chạy lại agent hay ticket, không tạo hay xoá nhánh, không tạo hay dọn worktree, không đổi nhánh đang đứng. Thấy chỗ cần sửa thì chỉ ghi vào báo cáo.
 - Không chạy lệnh test của repo: kết quả test lấy từ mục kết quả của ticket; việc chạy lại test thuộc phần "Không kiểm được".
 - Trạng thái và mục kết quả của ticket đọc bằng lệnh dòng lệnh của gói (bước 3), không tự suy diễn từ markdown.
+- Số đo (thời gian từng chặng, lần trượt, phần tổng hợp của lô) lấy nguyên từ lệnh dòng lệnh của gói (bước 3), không tự cộng, không tự tính trung bình, trung vị hay tỉ lệ, không đoán số thiếu.
 - Lệnh git chỉ dùng loại đọc: `git log`, `git diff`, `git show`, `git status`, `git rev-parse`, `git worktree list`.
 - Hội thoại bằng ngôn ngữ hội thoại của cấu hình (`language.conversation`).
 - Quy tắc trong tệp hướng dẫn của repo đích (vd `CLAUDE.md`, `AGENTS.md`) thắng nội dung lệnh này, trừ luật chỉ đọc ở trên: không quy tắc nào biến lệnh này thành lệnh ghi.
@@ -43,7 +44,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" show --json
 ## Bước 2: chọn lô
 
 - Tham số là thư mục: đó là thư mục lô (thư mục chứa các tệp ticket `NN-….md`, thường là `<workDir>/<tính-năng>/issues`).
-- Tham số là số: ticket số đó trong lô gần nhất. Vẫn đọc cả lô (để biết ticket chặn và ticket bị chặn), nhưng bảng và nhận định chỉ nói ticket đó.
+- Tham số là số: ticket số đó trong lô gần nhất. Vẫn đọc cả lô (để biết ticket chặn và ticket bị chặn), nhưng bảng và nhận định chỉ nói ticket đó; riêng phần tổng hợp của lô vẫn là của cả lô (ghi rõ điều đó), không tính lại cho riêng ticket đó.
 - Bỏ trống: lô gần nhất là thư mục `<workDir>/*/issues` có tệp ticket sửa gần nhất (vd `ls -td <workDir>/*/issues`). Nói rõ đã chọn lô nào và vì sao. Không có lô nào thì nói rõ, dòng cuối là `Bước tiếp theo: /ticket-flow:start <làm gì> | <thế nào> | <kết quả mong muốn>`.
 
 Từ thư mục lô suy ra theo quy ước của `/ticket-flow:begin`:
@@ -57,6 +58,7 @@ Từ thư mục lô suy ra theo quy ước của `/ticket-flow:begin`:
 ```sh
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop <thư mục lô> --json
 ```
 
 `kiem`:
@@ -65,7 +67,14 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
 - Mã thoát 2: gọi sai (thư mục không có, không đọc được). Nói rõ rồi dừng, nhưng vẫn kết bằng dòng "Bước tiếp theo" (bước 8, mục "Gọi sai thư mục lô").
 - `tickets[]` cho mỗi ticket: `number`, `title`, `status` (trạng thái chuẩn: ready-for-agent, dang-chay, dat, hong, bi-chan, can-nguoi), `blockedBy`, `criteria` (mỗi tiêu chí có `done`), và `result` là vị trí mục `## Kết quả` trong tệp (`result.start`, `result.end`: chỉ số dòng tính từ 0; `null` là ticket chưa có kết quả).
 
-Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trước `result.end` của tệp ticket, vị trí do CLI chỉ ra. Mỗi dòng dạng `- <nhãn>: <giá trị>` (giá trị nhiều dòng thì các dòng sau thụt 4 khoảng trắng), nhãn lấy từ danh sách: `Trạng thái`, `Số lần sửa đã dùng`, `Kết quả test`, `Nhận xét review`, `Model`, `Nhánh`, `Lý do`. Không đoán trạng thái hay kết quả từ chỗ khác trong tệp. Trạng thái của ticket là `status` trong JSON; dòng `Trạng thái` của mục kết quả khác `status` thì ghi vào báo cáo là mâu thuẫn. Nhãn thiếu thì ô tương ứng ghi "chưa có", không bịa.
+Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trước `result.end` của tệp ticket, vị trí do CLI chỉ ra. Mỗi dòng dạng `- <nhãn>: <giá trị>` (giá trị nhiều dòng thì các dòng sau thụt 4 khoảng trắng), nhãn lấy từ danh sách: `Trạng thái`, `Số lần sửa đã dùng`, `Kết quả test`, `Nhận xét review`, `Model`, `Nhánh`, `Lý do`. Không đoán trạng thái hay kết quả từ chỗ khác trong tệp. Trạng thái của ticket là `status` trong JSON; dòng `Trạng thái` của mục kết quả khác `status` thì ghi vào báo cáo là mâu thuẫn. Nhãn thiếu thì ô tương ứng ghi "chưa có", không bịa. Hai dòng số đo trong mục này (`Thời gian (giây)` và `Các lần trượt`) không đọc ở đây: số đo lấy từ `tong-hop` bên dưới.
+
+`tong-hop` (chỉ đọc; lô có lỗi thì thoát 1 và không tính, ghi điều đó vào "Không kiểm được"): nguồn duy nhất của mọi số đo trong báo cáo. Lệnh này không đọc dòng số đo trong tệp ticket, không tự tính lại. Đầu ra JSON:
+
+- `tickets[]`: mỗi ticket có `number`, `file`, `status`, `timing` (`implement`, `test`, `review`, `merge`, `fix` và `total`, đều là số GIÂY; chặng nào không ghi thì không có khoá đó; `null` là ticket không có số đo thời gian) và `failures` (danh sách loại lý do của từng lần trượt: `hook`, `test`, `review`, `conflict`, `no-commit`; danh sách rỗng là không trượt lần nào; `null` là không có số đo).
+- `summary`: `finished` (ticket đã xong, tức đạt hoặc hỏng), `measured` (đã xong và có số đo), `unmeasured` (số các ticket đã xong mà thiếu số đo), `timed`, `meanSeconds`, `medianSeconds`, `firstPass`, `firstPassRate`, `failuresByKind` và `failureTotal`. `meanSeconds`, `medianSeconds` và `firstPassRate` là `null` khi chưa có dữ liệu; `firstPassRate` là phân số từ 0 đến 1.
+
+Thiếu số đo thì ghi "chưa có", không đoán: ticket có `timing` là `null`, chặng không có khoá, `failures` là `null`, hay số ticket nằm trong `unmeasured` thì ô tương ứng trong báo cáo ghi "chưa có". Không điền 0 hay số ước lượng thay vào, không đưa ticket thiếu số đo vào bất kỳ phép tính nào.
 
 `frontier` (lô có lỗi thì thoát 1 và không tính; ghi điều đó vào "Không kiểm được"):
 
@@ -120,13 +129,23 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    |---|---|---|---|---|---|---|---|
 
    Cột "Test" ghi xanh hay đỏ theo `Kết quả test`; ô không có dữ liệu ghi "chưa có".
-3. **Nhận định code thật** (bước 5), theo từng ticket.
-4. **Thư mục làm việc** (bước 6).
-5. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
-6. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
+3. **Bảng thời gian từng ticket**, một dòng mỗi ticket, số lấy nguyên từ `tong-hop` (giây):
+
+   | Số | Thực hiện | Test | Review | Gộp | Sửa lại | Tổng | Số lần trượt (loại) |
+   |---|---|---|---|---|---|---|---|
+
+   Cột chặng ghi số giây của chặng đó (`implement`, `test`, `review`, `merge`, `fix`), cột "Tổng" ghi `total`, cột cuối ghi số lần trượt kèm loại lý do (vd `2 (hook, test)`; không trượt lần nào ghi `0`). Ô thiếu số đo ghi "chưa có", không đoán.
+4. **Tổng hợp của lô** (từ `summary` của `tong-hop`, không tự tính): thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại (hook, test, review, xung đột, thiếu commit), và các ticket chưa có số đo (`unmeasured`). Phần này luôn được **so với mục tiêu: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (300 đến 420 giây)**:
+   - trung bình và trung vị mỗi ticket: dưới 300 là nhanh hơn mục tiêu, từ 300 đến 420 là nằm trong mục tiêu, trên 420 là chậm hơn mục tiêu; nêu cả hai số và kết luận cho từng số;
+   - tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất cho biết chậm vì sửa lại ở đâu; chặng nào dài nhất trong bảng thời gian thì nêu tên chặng đó;
+   - `meanSeconds`, `medianSeconds` hay `firstPassRate` là `null` thì ghi "chưa có" và không so sánh; không kết luận đạt hay trượt mục tiêu khi chưa có số.
+5. **Nhận định code thật** (bước 5), theo từng ticket.
+6. **Thư mục làm việc** (bước 6).
+7. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
+8. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
    - Đã kiểm: những gì đã đọc và đối chiếu thật (CLI, nhánh, commit, tệp).
-   - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier, mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
-7. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
+   - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier và `tong-hop`, mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
+9. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
 
 ## Bước 8: dòng "Bước tiếp theo"
 

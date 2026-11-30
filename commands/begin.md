@@ -11,7 +11,7 @@ Dạng: `[thư mục lô] [số song song]`, cả hai đều bỏ trống đư�
 
 ## Giới hạn cứng
 
-- Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích. Nhánh đích chỉ được đọc để cắt nhánh lô.
+- Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích. Nhánh đích chỉ được đọc, để cắt nhánh lô hoặc đưa nhánh lô lên đầu nó.
 - Không push, không mở PR, không deploy, không ghi dữ liệu thật.
 - Không sửa tệp trong thư mục làm việc chính của người dùng (checkout chính, có thể đang có việc dở) ngoài các tệp ticket của lô. Mọi việc git làm trong worktree riêng. Tệp ticket không commit.
 - Không bỏ qua hook (`--no-verify`, biến môi trường tắt hook) và không sửa hook, kể cả khi gộp.
@@ -41,6 +41,26 @@ Chỗ giữ chỗ dùng trong lệnh này:
 - Nếu cấu hình dự án đổi `stages.implementer` hoặc `stages.reviewer` khác giá trị trong tệp agent: khi gọi agent, truyền model và mức suy luận của cấu hình nếu công cụ giao việc cho phép (có công cụ chỉ nhận tên rút gọn như `sonnet`, khi đó truyền tên rút gọn tương ứng). Không truyền được thì nói rõ với người dùng rằng agent chạy model khai trong tệp agent.
 - Mỗi kết quả ghi model thật đã dùng (`--model`) cho cả hai agent.
 
+## Đo thời gian và loại lý do trượt
+
+Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu 5 đến 7 phút. Phần code của gói không xem đồng hồ; người điều phối tự ghi mốc:
+
+- Mốc: ở đầu và cuối mỗi chặng chạy `date +%s` bằng lệnh shell, lấy hiệu hai mốc làm số giây (số nguyên không âm). Giữ một bảng ghi chú riêng cho từng ticket (số giây từng chặng, danh sách loại lý do trượt) và cộng dồn qua mọi lần làm lại.
+- Năm chặng, mỗi chặng ứng với một tham số của `tf-lo ghi`:
+  - `--tg-thuc-hien`: từ lúc giao agent thực hiện lần đầu tới lúc nó báo xong.
+  - `--tg-test`: mọi lần chạy lệnh test của ticket (ở cổng kiểm và sau gộp; lượt sau gộp được bỏ thì không cộng).
+  - `--tg-review`: mọi lần review, từ lúc gọi agent review tới lúc nhận kết luận (hoặc tới lúc bỏ kết luận vì test đỏ).
+  - `--tg-gop`: mọi lần gộp vào nhánh lô, kể cả huỷ gộp và quay nhánh lô về đầu cũ.
+  - `--tg-sua-lai`: mọi lần sửa lại, từ lúc gửi lý do trượt cho agent tới lúc nó báo xong.
+  - Chặng không xảy ra thì truyền 0. Ở cổng kiểm, test và review chạy cùng lúc nhưng vẫn đo riêng từng chặng; tổng (tự cộng) vì thế có thể lớn hơn thời gian thật.
+- `--truot`: danh sách loại lý do của MỖI lần trượt, cách nhau dấu phẩy, mỗi lần trượt một loại (một loại có thể lặp). Không trượt lần nào thì truyền `--truot ""`. Loại lý do:
+  - thiếu commit hoặc còn thay đổi chưa commit: `thieu-commit`;
+  - test đỏ (ở cổng kiểm hoặc sau gộp): `test`;
+  - review `TRƯỢT`: `review`;
+  - xung đột khi gộp: `xung-dot`;
+  - gộp bị hook chặn: `hook`.
+- Mỗi lần `ghi` thay trọn mục kết quả của ticket, lần ghi nào không truyền số đo thì số đo cũ mất. Vì vậy lần ghi cuối (`dat` hoặc `hong`) phải truyền ĐỦ năm `--tg-*` và `--truot`. Lần ghi `dang-chay` và `bi-chan` không cần số đo.
+
 ## Bước 1: đọc cấu hình và kiểm lô
 
 1. Đọc tham số: số nguyên dương đứng riêng là `<N>`, phần còn lại là `<lô>`. Thiếu `<N>` thì dùng `parallel` của cấu hình (mặc định 3). Thiếu `<lô>` thì lấy lô mới nhất: thư mục `<workDir>/*/issues` có tệp ticket sửa gần nhất; nói rõ đã chọn lô nào.
@@ -69,6 +89,12 @@ Chỗ giữ chỗ dùng trong lệnh này:
 1. Có nhánh `lo/<f>` chưa: `git rev-parse --verify --quiet "refs/heads/lo/<f>"`. Chưa có thì tạo từ nhánh đích mà không checkout: `git branch "lo/<f>" "<đích>"`. Đã có (chạy lại sau khi ngắt) thì dùng tiếp, không tạo lại, không cắt lại.
 2. Worktree của nhánh lô: có trong `git worktree list` thì dùng tiếp; chưa có thì `git worktree add "<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo" "lo/<f>"`. Mọi việc gộp làm trong worktree này, KHÔNG làm trên checkout chính của người dùng.
 3. Dựng thư mục phụ thuộc cho worktree lô như ở bước 3 (để chạy được test sau khi gộp).
+4. Kiểm nhánh đích trước khi giao ticket nào. Chỉ kiểm khi nhánh lô vừa được cắt, tức chưa có ticket nào gộp vào: lệnh `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"` không in dòng nào. Khi đó làm lần lượt, mọi lệnh chạy trong worktree lô (không checkout nhánh đích):
+   - Trước hết đưa nhánh lô lên đầu nhánh đích, vì nhánh lô cũ từ lần chạy trước (vd sau khi kiểm đỏ, người dùng sửa nhánh đích rồi chạy lại) có thể còn đứng ở commit cũ của nhánh đích: `git -C "<worktree-lô>" merge --ff-only "<đích>"`. Chỉ tiến thẳng, chỉ đổi nhánh lô và chỉ làm trong worktree lô; không tạo commit gộp, không ép buộc, không reset, không đổi nhánh đích. Nhánh lô vừa cắt hoặc đã ở đầu nhánh đích thì lệnh không đổi gì. Lệnh thoát khác 0 (nhánh lô chưa có ticket gộp nhưng không tiến thẳng được lên nhánh đích) thì dừng lô và nói rõ: nêu nhánh lô, nhánh đích và phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, không tự xoá, cắt lại hay reset nhánh lô, và bảo người dùng tự xử lý nhánh lô rồi chạy lại. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>`.
+   - Sau đó đầu nhánh lô chính là đầu nhánh đích, nên chạy trong worktree lô (không checkout nhánh đích): `testCommand` của cấu hình, rồi từng lệnh trong `repo.hookChecks` (lệnh kiểm của hook commit). Danh sách trống thì bỏ phần đó; cả hai trống thì bỏ phần kiểm và nói rõ "không có lệnh nào để kiểm nhánh đích".
+   - Có lệnh đỏ thì DỪNG LÔ: nêu lệnh nào đỏ kèm phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, và nói nhánh đích đang đỏ nên lỗi này có sẵn, không do lô. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` sau khi người dùng sửa nhánh đích. Nhánh lô chưa có ticket nào gộp nên lần chạy sau lại đưa nhánh lô lên đầu nhánh đích (đã sửa) rồi kiểm lại bước này.
+   - Mọi lệnh xanh thì sang bước 3.
+   - Lệnh kiểm commit gộp ở đầu mục này in ra dòng (nhánh lô đã có code của ticket, thường do chạy lại sau khi ngắt): bỏ qua việc kiểm nhánh đích và nói rõ đã bỏ qua vì sao; giữ nguyên nhánh lô, không đưa lên đầu nhánh đích. Test của từng ticket vẫn chạy ở cổng kiểm và sau gộp như thường.
 
 ## Bước 3: vòng điều phối
 
@@ -94,8 +120,8 @@ Lặp tới khi lô xong:
      2. Trong RIÊNG phần của lô này có một commit gộp `<m>` mà cha thứ hai đúng bằng đầu nhánh ticket: so cột thứ ba của `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"` với `git -C "<worktree-lô>" rev-parse "ticket/<f>/<NN>"`.
      3. Nhánh ticket có ít nhất một commit riêng so với nhánh lô lúc gộp: `git -C "<worktree-lô>" rev-list --count "<m>^1..ticket/<f>/<NN>"` lớn hơn 0.
      Nhánh ticket vừa cắt, chưa có commit nào, cũng nằm trong nhánh lô, nhưng không commit gộp nào của lô nhận nó làm cha thứ hai, nên ra "chưa gộp".
-   - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`. Chạy lệnh test trên nhánh lô (`cd "<worktree-lô>" && <testCommand>`). Xanh thì ghi `dat` như bước 5 mục 5, bỏ `--sua` (không biết số lần sửa của lần trước), `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--model` ghi model không rõ nếu không biết; rồi dọn như bước 5 mục 6. Đỏ thì không ghi gì, không giao ticket mới, dừng lô và báo người dùng kèm phần lỗi của đầu ra (không tự quay nhánh lô, vì có thể ticket khác đã gộp sau).
-   - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); không còn thì tạo lại như dưới.
+   - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`. Chạy lệnh test trên nhánh lô (`cd "<worktree-lô>" && <testCommand>`). Xanh thì ghi `dat` như bước 5 mục 5, bỏ `--sua` (không biết số lần sửa của lần trước), bỏ cả năm `--tg-*` và `--truot` (không đo được ở lần chạy bị ngắt; ticket sẽ hiện "chưa có" số đo, không bịa), `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--model` ghi model không rõ nếu không biết; rồi dọn như bước 5 mục 6. Đỏ thì không ghi gì, không giao ticket mới, dừng lô và báo người dùng kèm phần lỗi của đầu ra (không tự quay nhánh lô, vì có thể ticket khác đã gộp sau).
+   - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); số đo của ticket tính từ lần giao này; không còn thì tạo lại như dưới.
 5. Với mỗi ticket trong `frontier`:
    1. Tạo worktree và nhánh ticket cắt từ ĐẦU NHÁNH LÔ hiện tại (để thấy code của các ticket đã gộp):
 
@@ -122,6 +148,10 @@ Lời giao việc phải tự đủ (agent không thấy hội thoại này), g�
 - Nội dung đầy đủ của tệp ticket (mô tả và mọi tiêu chí `- [ ]`) và đường dẫn tuyệt đối của spec `<workDir>/<f>/spec.md` (chỉ đọc).
 - Ticket nào đang chạy song song, ở worktree nào, để tránh đụng tệp; khi có nhiều ticket chạy song song thì ưu tiên thêm tệp mới thay vì sửa tệp dùng chung (giảm xung đột khi gộp).
 - Lệnh test (`testCommand`), chạy ở gốc worktree; ngôn ngữ tài liệu (`language.docs`) và ngôn ngữ commit (`language.commit`).
+- Lệnh kiểm của hook: nguyên danh sách `repo.hookChecks`, mỗi lệnh một dòng; dặn agent chạy chúng ngay sau thay đổi đầu tiên và trước mỗi lần commit. Danh sách trống thì nói rõ "không có lệnh kiểm của hook".
+- Cách tìm tài liệu ghép: nguyên văn `repo.docCouplingRule` khi chuỗi này không trống; trống thì dặn agent tự tìm theo cách repo khai (bảng ghép, chỉ mục tài liệu, hook).
+- Cờ Astryx (`repo.astryx`): bật thì nói repo dùng Astryx, ticket đổi phần hiển thị chọn component và kiểu từ Astryx, không dựng thành phần mới và không thêm thư viện giao diện khác; tắt thì nói repo không dùng Astryx.
+- Bộ quy tắc giao diện: chỉ khi `repo.webUi` bật (repo có giao diện web), đưa đường dẫn tuyệt đối `${CLAUDE_PLUGIN_ROOT}/docs/quy-tac-giao-dien.md` ([bộ quy tắc giao diện](../docs/quy-tac-giao-dien.md), GD-1 đến GD-5) và dặn: ticket đổi phần hiển thị thì đọc rồi làm theo, hướng dẫn của repo đích thắng khi mâu thuẫn. `repo.webUi` tắt thì không nhắc bộ quy tắc.
 - Bước dựng thư mục phụ thuộc nếu worktree còn thiếu, không đổi tệp khoá.
 - Lời dặn theo cấu hình: không sửa hook và không bỏ qua hook (luôn dặn; nhấn mạnh khi `repo.commitHook` bật); khi `repo.docCoupling` bật thì với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit.
 - Commit trên nhánh ticket theo quy ước commit của repo (kể cả dòng đồng tác giả nếu repo dùng). Không push, không gộp, không đổi nhánh, không sửa thư mục làm việc chứa ticket.
@@ -129,46 +159,51 @@ Lời giao việc phải tự đủ (agent không thấy hội thoại này), g�
 
 ## Bước 4: cổng kiểm
 
-Khi agent thực hiện báo xong:
+Khi agent thực hiện báo xong (ghi mốc kết thúc chặng thực hiện hoặc sửa lại):
 
-1. Kiểm có commit mới và không còn thay đổi chưa commit: `git -C "<worktree>" log --oneline "lo/<f>..ticket/<f>/<NN>"` phải có dòng, `git -C "<worktree>" status --porcelain` phải trống. Không đạt thì coi như trượt (bước 6).
-2. Người điều phối TỰ chạy lệnh test trong worktree ticket (không tin báo cáo của agent): `cd "<worktree>" && <testCommand>`. Đỏ thì trượt (bước 6), kèm phần lỗi của đầu ra. `testCommand` trống thì bỏ bước này và ghi "không có lệnh test" vào kết quả.
-3. Test xanh thì gọi agent `ticket-flow:reviewer`. Review độc lập: chỉ đưa nội dung ticket, tiêu chí, đường dẫn worktree, tên nhánh lô và nhánh ticket, lệnh test; KHÔNG đưa hội thoại hay báo cáo của agent thực hiện. Lời giao review gồm:
+1. Kiểm có commit mới và không còn thay đổi chưa commit: `git -C "<worktree>" log --oneline "lo/<f>..ticket/<f>/<NN>"` phải có dòng, `git -C "<worktree>" status --porcelain` phải trống. Không đạt thì coi như trượt loại `thieu-commit` (bước 6).
+2. Người điều phối TỰ chạy lệnh test trong worktree ticket (không tin báo cáo của agent): `cd "<worktree>" && <testCommand>`, và gọi agent `ticket-flow:reviewer` CÙNG LÚC ở mục 3: phát cả hai trong cùng một lượt (chạy lệnh test ở nền, giao review chạy nền), đo thời gian riêng từng chặng. `testCommand` trống thì bỏ phần test, ghi "không có lệnh test" vào kết quả, và chỉ còn review.
+3. Review độc lập: chỉ đưa nội dung ticket, tiêu chí, đường dẫn worktree, tên nhánh lô và nhánh ticket; KHÔNG đưa hội thoại hay báo cáo của agent thực hiện. Lời giao review gồm:
    - Chỉ đọc; không sửa, không commit.
    - Xem thay đổi bằng diff BA CHẤM `git -C "<worktree>" diff "lo/<f>...ticket/<f>/<NN>"` (diff hai chấm sẽ hiện nhầm các ticket khác đã gộp vào nhánh lô như là bị xoá).
-   - Đối chiếu từng tiêu chí; kiểm test có đỏ khi hành vi sai không; được thử ca biên trên bản sao trong thư mục tạm, không trên worktree thật.
+   - Không chạy lại đủ bộ test: người điều phối đang chạy bộ test cùng lúc nên không đưa lệnh test đầy đủ cho agent review. Đối chiếu từng tiêu chí; kiểm test có đỏ khi hành vi sai không bằng cách đọc test; chỉ khi nghi một tiêu chí mới thử ca biên (chạy riêng test liên quan) trên bản sao trong thư mục tạm, không trên worktree thật.
    - Trả về đúng định dạng: `KẾT LUẬN: ĐẠT | TRƯỢT` / `Tiêu chí:` / `Lỗi phải sửa:` / `Ghi chú không chặn:`.
-4. `KẾT LUẬN: ĐẠT` thì sang bước 5; `TRƯỢT` thì bước 6 với "Lỗi phải sửa".
+4. Đợi cả hai xong rồi quyết:
+   - Test đỏ: BỎ kết luận của review lần đó (cả ĐẠT lẫn TRƯỢT, vì code sắp đổi), trượt loại `test` (bước 6), chỉ gửi phần lỗi của đầu ra test. Review chưa xong thì không chờ và không dùng kết luận của nó.
+   - Test xanh (hoặc không có lệnh test) và `KẾT LUẬN: ĐẠT`: sang bước 5.
+   - Test xanh và `TRƯỢT`: trượt loại `review` (bước 6) với "Lỗi phải sửa".
 
 ## Bước 5: đạt — gộp vào nhánh lô
 
 1. Trong worktree lô, nhớ đầu nhánh lô trước khi gộp: `git -C "<worktree-lô>" rev-parse HEAD`.
 2. Gộp: `git -C "<worktree-lô>" merge --no-ff "ticket/<f>/<NN>" -m "merge: ticket <NN> <tiêu đề>"` (để hook chạy bình thường).
-3. Xung đột khi gộp: huỷ gộp `git -C "<worktree-lô>" merge --abort`, rồi xử lý như một lần trượt (bước 6) với lý do là danh sách tệp xung đột.
-   Gộp hỏng mà KHÔNG có xung đột (`git -C "<worktree-lô>" diff --name-only --diff-filter=U` trống; thường là hook commit chặn commit gộp): giữ nguyên đầu ra lỗi của lệnh gộp, huỷ gộp `git -C "<worktree-lô>" merge --abort` (nếu gộp còn dở), rồi xử lý như MỘT lần trượt (bước 6) với lý do là NGUYÊN VĂN đầu ra lỗi của hook. Không bỏ qua hook, không sửa hook để gộp cho qua.
-4. Gộp được thì chạy lại lệnh test trên nhánh lô sau gộp: `cd "<worktree-lô>" && <testCommand>`. Đỏ thì quay nhánh lô về đầu đã nhớ (`git -C "<worktree-lô>" reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô, không bao giờ trên nhánh đích) và xử lý như một lần trượt (bước 6).
-5. Test xanh: ghi kết quả đạt, tích mọi tiêu chí, ghi cả "Ghi chú không chặn" của review vào `--review` để `/ticket-flow:review` cuối lô tổng hợp:
+3. Xung đột khi gộp: huỷ gộp `git -C "<worktree-lô>" merge --abort`, rồi xử lý như một lần trượt loại `xung-dot` (bước 6) với lý do là danh sách tệp xung đột.
+   Gộp hỏng mà KHÔNG có xung đột (`git -C "<worktree-lô>" diff --name-only --diff-filter=U` trống; thường là hook commit chặn commit gộp): giữ nguyên đầu ra lỗi của lệnh gộp, huỷ gộp `git -C "<worktree-lô>" merge --abort` (nếu gộp còn dở), rồi xử lý như MỘT lần trượt (bước 6) với lý do là NGUYÊN VĂN đầu ra lỗi của hook, loại `hook`. Không bỏ qua hook, không sửa hook để gộp cho qua.
+4. Gộp được thì quyết định có chạy lại test sau gộp. Chạy `git -C "<worktree>" merge-base --is-ancestor "<đầu-trước-gộp>" HEAD` (trong worktree ticket, chưa dọn):
+   - Thoát 0: đầu nhánh lô lúc gộp vẫn là điểm đã cắt nhánh ticket (hoặc nhánh ticket đã cập nhật theo nhánh lô ở một lần sửa), không ticket nào khác gộp vào giữa chừng. Cây sau gộp giống hệt cây nhánh ticket vừa xanh ở cổng kiểm, nên KHÔNG chạy lại test; ghi `--test` là "xanh ở cổng kiểm; bỏ lượt sau gộp vì nhánh lô chưa đổi từ điểm cắt".
+   - Thoát khác 0: nhánh lô đã có thêm code của ticket khác, nên chạy lại lệnh test trên nhánh lô sau gộp như cũ: `cd "<worktree-lô>" && <testCommand>`. Đỏ thì quay nhánh lô về đầu đã nhớ (`git -C "<worktree-lô>" reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô, không bao giờ trên nhánh đích) và xử lý như một lần trượt loại `test` (bước 6).
+5. Test xanh (hoặc được bỏ theo mục 4): ghi kết quả đạt, tích mọi tiêu chí, ghi cả "Ghi chú không chặn" của review vào `--review` để `/ticket-flow:review` cuối lô tổng hợp:
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<lệnh test: xanh, số test>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het
+   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<lệnh test: xanh, số test>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tg-thuc-hien <s-thực-hiện> --tg-test <s-test> --tg-review <s-review> --tg-gop <s-gộp> --tg-sua-lai <s-sửa-lại> --truot "<loại-lý-do-các-lần-trượt>" --tich-het
    ```
 
 6. Dọn: `git worktree remove "<worktree>"` rồi xoá nhánh ticket TRONG worktree lô: `git -C "<worktree-lô>" branch -d "ticket/<f>/<NN>"`. Nhánh ticket gộp vào `lo/<f>`, không vào nhánh đang đứng ở checkout chính, nên xoá nhánh từ checkout chính sẽ bị git từ chối là "chưa gộp"; chạy trong worktree lô (đang đứng ở `lo/<f>`) thì `-d` kiểm đúng nhánh lô. Không dùng `-D`. Quay lại bước 3.
 
 ## Bước 6: trượt — sửa lại, tối đa theo cấu hình
 
-Trượt là một trong: thiếu commit, test đỏ, review `TRƯỢT`, xung đột khi gộp, gộp bị hook chặn, hoặc test đỏ sau gộp.
+Trượt là một trong: thiếu commit (`thieu-commit`), test đỏ ở cổng kiểm hoặc sau gộp (`test`), review `TRƯỢT` (`review`), xung đột khi gộp (`xung-dot`), gộp bị hook chặn (`hook`). Mỗi lần trượt thêm đúng một loại vào danh sách của ticket (mục "Đo thời gian và loại lý do trượt").
 
 1. Đếm số lần sửa của ticket. Số lần sửa đã bằng `maxFixAttempts` của cấu hình (mặc định 2) mà vẫn trượt thì sang mục "Hết lượt".
 2. Gửi lại lý do CỤ THỂ cho CHÍNH agent thực hiện đó (tiếp tục agent cũ bằng công cụ nhắn tin để giữ ngữ cảnh; nền tảng không cho tiếp tục thì giao agent thực hiện mới kèm ticket và toàn bộ lý do trượt): đoạn lỗi test, mục "Lỗi phải sửa" của review, danh sách tệp xung đột, hoặc nguyên văn đầu ra lỗi của hook. Yêu cầu tạo commit MỚI trên nhánh ticket.
    - Gộp bị hook chặn: đưa nguyên văn lỗi hook, yêu cầu agent sửa nguyên nhân trên nhánh ticket (vd tài liệu ghép còn thiếu, định dạng thông điệp), không sửa hay bỏ qua hook.
    - Xung đột hoặc test đỏ sau gộp: yêu cầu agent cập nhật nhánh ticket theo nhánh lô (gộp `lo/<f>` vào nhánh ticket trong worktree của nó), giải xung đột, sửa, chạy lại test, commit.
-3. Tăng số lần sửa thêm 1, rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
+3. Ghi mốc chặng sửa lại từ lúc gửi tới lúc agent báo xong. Tăng số lần sửa thêm 1, rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
 
 **Hết lượt:** ghi hỏng kèm lý do, GIỮ worktree và nhánh ticket để người dùng xem lại:
 
 ```sh
-node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>"
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>" --tg-thuc-hien <s-thực-hiện> --tg-test <s-test> --tg-review <s-review> --tg-gop <s-gộp> --tg-sua-lai <s-sửa-lại> --truot "<loại-lý-do-các-lần-trượt>"
 ```
 
 Quay lại bước 3: ticket phụ thuộc ticket hỏng sẽ hiện trong `markBlocked`.

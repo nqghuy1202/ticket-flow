@@ -12,9 +12,14 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
+  PHASES,
+  PHASE_NAMES,
+  aggregateMetrics,
+  batchMetrics,
   batchState,
   formatBatch,
   formatBatchState,
+  formatMetricsSummary,
   formatTicketNumber,
   isTicketFileName,
   parseTicket,
@@ -58,31 +63,71 @@ function findRepoRoot(start) {
 }
 
 /**
+ * Cấu hình của repo cho thư mục lô: `--repo`, hoặc repo chứa thư mục lô. Không có tệp cấu hình thì null.
+ * Cấu hình sai ở `field` thì ném UsageError.
+ */
+function readRepoConfig(dir, values, field) {
+  const repo = values.repo !== undefined ? values.repo : findRepoRoot(dir);
+  if (values.repo !== undefined && !(fs.existsSync(repo) && fs.statSync(repo).isDirectory())) {
+    throw new UsageError(`--repo không phải thư mục: ${repo}`);
+  }
+  const file = repo === null ? null : path.join(repo, CONFIG_FILE);
+  if (file === null || !fs.existsSync(file)) return null;
+  const resolved = resolveConfig(fs.readFileSync(file, 'utf8'));
+  const problem = resolved.config ? resolved.errors?.find((e) => e.field === field) : resolved.errors[0];
+  if (problem) throw new UsageError(`cấu hình ${file} sai: ${problem.field}: ${problem.message}`);
+  return resolved.config;
+}
+
+/** Số nguyên dương từ tuỳ chọn dòng lệnh. */
+function parsePositiveInt(option, raw) {
+  const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n < 1) throw new UsageError(`--${option} phải là số nguyên từ 1 trở lên: ${raw}`);
+  return n;
+}
+
+/**
  * Số song song: `--song-song` thắng; không có thì `parallel` trong cấu hình của repo
  * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
  * @returns {{ parallel: number, source: string }}
  */
 function resolveParallel(dir, values) {
   if (values['song-song'] !== undefined) {
-    const raw = values['song-song'];
-    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
-    if (!Number.isInteger(n) || n < 1) throw new UsageError(`--song-song phải là số nguyên từ 1 trở lên: ${raw}`);
-    return { parallel: n, source: '--song-song' };
+    return { parallel: parsePositiveInt('song-song', values['song-song']), source: '--song-song' };
   }
-  const repo = values.repo !== undefined ? values.repo : findRepoRoot(dir);
-  if (values.repo !== undefined && !(fs.existsSync(repo) && fs.statSync(repo).isDirectory())) {
-    throw new UsageError(`--repo không phải thư mục: ${repo}`);
-  }
-  const file = repo === null ? null : path.join(repo, CONFIG_FILE);
-  if (file === null || !fs.existsSync(file)) return { parallel: DEFAULTS.parallel, source: 'mặc định' };
-  const resolved = resolveConfig(fs.readFileSync(file, 'utf8'));
-  const problem = resolved.config ? resolved.errors?.find((e) => e.field === 'parallel') : resolved.errors[0];
-  if (problem) throw new UsageError(`cấu hình ${file} sai: ${problem.field}: ${problem.message}`);
-  return { parallel: resolved.config.parallel, source: `cấu hình ${CONFIG_FILE}` };
+  const config = readRepoConfig(dir, values, 'parallel');
+  if (config === null) return { parallel: DEFAULTS.parallel, source: 'mặc định' };
+  return { parallel: config.parallel, source: `cấu hình ${CONFIG_FILE}` };
 }
+
+/**
+ * Giới hạn số tiêu chí của ticket sẵn sàng cho agent: `--tieu-chi-toi-da` thắng; không có thì `maxCriteria`
+ * trong cấu hình của repo (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ maxCriteria: number, source: string }}
+ */
+function resolveMaxCriteria(dir, values) {
+  if (values['tieu-chi-toi-da'] !== undefined) {
+    return { maxCriteria: parsePositiveInt('tieu-chi-toi-da', values['tieu-chi-toi-da']), source: '--tieu-chi-toi-da' };
+  }
+  const config = readRepoConfig(dir, values, 'maxCriteria');
+  if (config === null) return { maxCriteria: DEFAULTS.maxCriteria, source: 'mặc định' };
+  return { maxCriteria: config.maxCriteria, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Tuỳ chọn cho lệnh-con đọc lô: nguồn của giới hạn số tiêu chí. */
+const LIMIT_OPTIONS = { 'tieu-chi-toi-da': { type: 'string' }, repo: { type: 'string' } };
 
 /** Ticket ở dạng gọn cho đầu ra JSON. */
 const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: t.status });
+
+/** Tuỳ chọn thời gian từng chặng (giây) của lệnh-con `ghi`: tên tuỳ chọn → khoá chặng, theo thứ tự PHASES. */
+const DURATION_OPTIONS = Object.fromEntries(PHASES.map(([key], i) => [`tg-${PHASE_NAMES[i]}`, key]));
+
+/** Đọc số giây không âm ("120", "3.5"). */
+function parseSeconds(option, raw) {
+  if (!/^\d+(\.\d+)?$/.test(raw)) throw new UsageError(`--${option} phải là số giây từ 0 trở lên: ${raw}`);
+  return Number(raw);
+}
 
 /** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
 function parseIndexes(raw) {
@@ -100,11 +145,16 @@ function parseIndexes(raw) {
  */
 const COMMANDS = {
   kiem: {
-    usage: 'kiem <thư-mục-lô> [--json]',
-    description: 'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai).',
-    options: {},
-    run({ target: dir }) {
-      const batch = readBatch(loadBatchFiles(dir));
+    usage: 'kiem <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
+      'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
+      `không có thì ${DEFAULTS.maxCriteria}.`,
+    options: LIMIT_OPTIONS,
+    run({ target: dir, values }) {
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
       return {
         exitCode: batch.ok ? 0 : 1,
         json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors },
@@ -113,15 +163,17 @@ const COMMANDS = {
     },
   },
   frontier: {
-    usage: 'frontier <thư-mục-lô> [--song-song N] [--repo <thư-mục-repo>] [--json]',
+    usage: 'frontier <thư-mục-lô> [--song-song N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song), ticket nên ghi bi-chan kèm lý do, ' +
       'ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
-      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. Lô có lỗi thì thoát 1.`,
-    options: { 'song-song': { type: 'string' }, repo: { type: 'string' } },
+      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
+      'Lô có lỗi (kể cả ticket sẵn sàng vượt giới hạn tiêu chí, xem lệnh-con kiem) thì thoát 1.',
+    options: { 'song-song': { type: 'string' }, ...LIMIT_OPTIONS },
     run({ target: dir, values }) {
       const { parallel, source } = resolveParallel(dir, values);
-      const batch = readBatch(loadBatchFiles(dir));
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
       if (!batch.ok) {
         return {
           exitCode: 1,
@@ -150,15 +202,52 @@ const COMMANDS = {
       };
     },
   },
+  'tong-hop': {
+    usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
+      'mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại; ticket thiếu số đo liệt kê riêng, không tính. ' +
+      'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
+    options: LIMIT_OPTIONS,
+    run({ target: dir, values }) {
+      const files = loadBatchFiles(dir);
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const batch = readBatch(files, { maxCriteria });
+      if (!batch.ok) {
+        return {
+          exitCode: 1,
+          json: { ok: false, dir, errors: batch.errors },
+          text: `${formatBatch(batch)}\nSửa lỗi lô trước khi tổng hợp.`,
+        };
+      }
+      const entries = batchMetrics(batch.tickets, files);
+      const summary = aggregateMetrics(entries);
+      return {
+        exitCode: 0,
+        json: {
+          ok: true,
+          dir,
+          tickets: entries.map((e) => ({ number: e.number, file: e.file, status: e.status, timing: e.metrics.timing, failures: e.metrics.failures })),
+          summary,
+        },
+        text: formatMetricsSummary(summary),
+      };
+    },
+  },
   ghi: {
     target: 'file',
     usage:
       'ghi <tệp-ticket> --trang-thai <s> [--sua N] [--test "…"] [--review "…"] [--model "…"] [--nhanh "…"] [--ly-do "…"] ' +
+      '[--tg-thuc-hien S] [--tg-test S] [--tg-review S] [--tg-gop S] [--tg-sua-lai S] [--truot "hook,test,…"] ' +
       '[--tich-het | --tich 1,3] [--json]',
     description:
       'Ghi vào tệp ticket: đổi dòng trạng thái, thêm hoặc thay mục "## Kết quả" cuối tệp (luôn đúng một mục); ' +
       '--tich-het / --tich tích tiêu chí (số thứ tự từ 1). Trạng thái hỏng và bi-chan phải có --ly-do. ' +
-      'Trạng thái sai hay tuỳ chọn sai thì thoát 2, không ghi.',
+      '--tg-* là số giây từng chặng (thực hiện, test, review, gộp, sửa lại) do người gọi đo, tổng tự cộng; ' +
+      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit; ' +
+      'một loại có thể lặp; "" là không trượt lần nào). Cả hai ghi vào mục kết quả, mục này được thay trọn mỗi lần ghi ' +
+      'nên truyền đủ số đo ở lần ghi cuối. ' +
+      'Trạng thái sai hay tuỳ chọn sai (số giây không phải số không âm, loại lý do lạ) thì thoát 2, không ghi.',
     options: {
       'trang-thai': { type: 'string' },
       sua: { type: 'string' },
@@ -167,6 +256,8 @@ const COMMANDS = {
       model: { type: 'string' },
       nhanh: { type: 'string' },
       'ly-do': { type: 'string' },
+      ...Object.fromEntries(Object.keys(DURATION_OPTIONS).map((o) => [o, { type: 'string' }])),
+      truot: { type: 'string' },
       'tich-het': { type: 'boolean', default: false },
       tich: { type: 'string' },
     },
@@ -178,8 +269,16 @@ const COMMANDS = {
         if (!/^\d+$/.test(values.sua)) throw new UsageError(`--sua phải là số nguyên từ 0 trở lên: ${values.sua}`);
         fixAttempts = Number(values.sua);
       }
+      const durations = {};
+      for (const [option, key] of Object.entries(DURATION_OPTIONS)) {
+        if (values[option] !== undefined) durations[key] = parseSeconds(option, values[option]);
+      }
+      const failures =
+        values.truot === undefined ? undefined : values.truot.split(',').map((k) => k.trim()).filter((k) => k !== '');
       const input = {
         status: values['trang-thai'],
+        durations: Object.keys(durations).length ? durations : undefined,
+        failures,
         fixAttempts,
         test: values.test,
         review: values.review,
@@ -209,7 +308,16 @@ const COMMANDS = {
       const ticked = ticket.criteria.filter((c) => c.done).length;
       return {
         exitCode: 0,
-        json: { ok: true, file, status: checked.result.status, changed: after !== before, criteria: { done: ticked, total: ticket.criteria.length } },
+        json: {
+          ok: true,
+          file,
+          status: checked.result.status,
+          // Chỉ có khóa số đo khi người gọi truyền số đo: đầu ra khi không truyền giữ nguyên như trước.
+          ...(checked.result.durations ? { durations: checked.result.durations } : {}),
+          ...(checked.result.failures ? { failures: checked.result.failures } : {}),
+          changed: after !== before,
+          criteria: { done: ticked, total: ticket.criteria.length },
+        },
         text: `Đã ghi ${label}: trạng thái ${checked.result.status}, tiêu chí đã tích ${ticked}/${ticket.criteria.length}.`,
       };
     },

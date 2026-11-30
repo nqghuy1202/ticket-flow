@@ -1,8 +1,8 @@
 # ticket-flow
 
-Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm (test rồi review độc lập), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
+Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm (test và review độc lập chạy cùng lúc), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
-Hướng dẫn chi tiết (thiết lập, định dạng ticket, `/ticket-flow:begin` làm gì, đọc báo cáo, tự gộp, an toàn, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, `/ticket-flow:begin` làm gì, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, an toàn, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
 ## Cài
 
@@ -31,8 +31,8 @@ Lệnh của gói luôn gọi kèm tiền tố tên gói: `/ticket-flow:<lệnh>
 | 2 | `/ticket-flow:start` | Tóm tắt yêu cầu thành ba dòng, kiểm điều kiện, grill theo vòng (dùng skill `/ticket-flow:grilling`). |
 | 3 | `/ticket-flow:to-spec` | Tổng hợp hội thoại thành spec, không phỏng vấn lại; bạn duyệt. |
 | 4 | `/ticket-flow:to-tickets` | Chia ticket lát cắt dọc, mỗi ticket khai ticket nào chặn nó; bạn duyệt trước khi ghi tệp. |
-| 5 | `/ticket-flow:begin` | Giao từng ticket cho agent trong worktree riêng, cổng kiểm, gộp vào nhánh lô, ghi kết quả vào tệp ticket. |
-| 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
+| 5 | `/ticket-flow:begin` | Kiểm nhánh đích (test và lệnh kiểm của hook) rồi giao từng ticket cho agent trong worktree riêng, cổng kiểm (test và review chạy cùng lúc), gộp vào nhánh lô, ghi kết quả và số đo thời gian vào tệp ticket. |
+| 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, bảng thời gian và phần tổng hợp của lô so với mục tiêu 5 đến 7 phút, xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
 
 Ví dụ một dòng cho mỗi lệnh:
 
@@ -46,6 +46,12 @@ Ví dụ một dòng cho mỗi lệnh:
 ```
 
 `to-spec`, `to-tickets` và `grilling` là skill của gói, gọi được trực tiếp như lệnh (`/ticket-flow:grilling <kế hoạch>` khi chỉ muốn hỏi vặn một ý tưởng). Mỗi lượt của chặng suy nghĩ kết bằng một dòng `Bước tiếp theo: …` nêu đúng lệnh cần gõ tiếp.
+
+## Quy tắc giao diện và số đo
+
+- **Bộ quy tắc giao diện** ([docs/quy-tac-giao-dien.md](docs/quy-tac-giao-dien.md), GD-1 đến GD-5): bộ quy tắc mặc định cho web trên màn hình máy tính (từ 1280 trở lên), áp cho ticket đổi phần hiển thị khi cấu hình `repo.webUi` bật. Tệp hướng dẫn agent của repo đích thắng khi mâu thuẫn. Cách ghi đè và vai trò của hai agent ở [hướng dẫn](docs/huong-dan.md).
+- **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (5). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
+- **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng và loại lý do trượt (hook, test, review, xung đột, thiếu commit). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so với mục tiêu đo được: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket. Cách đọc ở mục "Số đo và mục tiêu 5 đến 7 phút" của [hướng dẫn](docs/huong-dan.md).
 
 ## Model theo chặng
 
@@ -82,6 +88,7 @@ Bộ kiểm soát toàn bộ gói theo quy tắc chung (mỗi quy tắc một t�
 - `lien-ket-noi-bo`: liên kết nội bộ trong tài liệu trỏ tới tệp có thật;
 - `khong-mang-khong-thu-vien`: mã chỉ dùng mô-đun có sẵn của Node, không dùng mạng, lệnh test là `node --test`;
 - `skill-chep-ngoai`: skill chép từ ngoài còn tệp `LICENSE` và dòng ghi nguồn kèm commit.
+- `quy-tac-giao-dien`: tài liệu [bộ quy tắc giao diện](docs/quy-tac-giao-dien.md) đủ mã GD-1 đến GD-5, câu phạm vi máy tính và câu repo đích thắng khi mâu thuẫn.
 
 Ngoài các quy tắc chung, mỗi phần có test riêng trong `test/` (lệnh, agent, CLI, cấu hình, tài liệu). Thư mục làm việc `.scratch/` (spec, ticket) và `node_modules/` nằm ngoài phạm vi soát.
 

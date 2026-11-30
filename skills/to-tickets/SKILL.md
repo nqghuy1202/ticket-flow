@@ -116,7 +116,7 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Ở bước 5, câu "tracker do lệnh thiết lập của kho gốc cấu hình" được thay bằng "tracker đã cấu hình", kèm liên kết tới [issue-tracker-local.md](issue-tracker-local.md).
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
   - Thêm `model: claude-fable-5-2` và `effort: medium` vào phần đầu tệp: model và mức suy luận mặc định của chặng suy nghĩ; chỉ có hiệu lực trong lượt chạy skill, các lượt sau quay về model của phiên.
-  - Thêm mục này.
+  - Thêm mục này, gồm các ràng buộc viết ticket của gói: bốn ràng buộc đánh số, rồi ba ràng buộc về cỡ ticket và giao diện: ticket sẵn sàng cho agent có tối đa `maxCriteria` tiêu chí (lớn hơn thì tách), câu nhắc bộ quy tắc giao diện khi cấu hình nói repo có giao diện web (`repo.webUi`), ticket thêm thư viện giao diện vào repo đặt là cần người quyết.
 
 Khi chạy trong gói ticket-flow:
 
@@ -133,3 +133,9 @@ Ràng buộc viết ticket (bắt buộc, thêm vào quy tắc lát cắt dọc 
 2. **Cần người quyết thì đánh dấu cần người:** ticket còn chờ quyết định của người (nghiệp vụ, chọn hướng, duyệt nội dung) đặt `**Status:** can-nguoi`, ghi rõ cần quyết điều gì; không bao giờ đặt `ready-for-agent` cho ticket đó.
 3. **Không dựa vào mạng hay thời gian thực:** tiêu chí không được cần mạng, dịch vụ ngoài hay thời gian thực (giờ hệ thống, ngày hôm nay, chờ hẹn giờ). Cần thời điểm hay dữ liệu ngoài thì nêu rằng test cho chúng làm đầu vào cố định.
 4. **Ghép code với tài liệu:** khi cấu hình bật cờ ghép code với tài liệu, mỗi ticket có thêm một câu nhắc agent, viết bằng ngôn ngữ tài liệu, ví dụ: "**Tài liệu:** với mỗi tệp code sửa, tìm tài liệu liên quan tới tệp đó và cập nhật trong cùng commit." Cờ tắt thì không thêm câu này.
+
+Ràng buộc về cỡ ticket và giao diện (bắt buộc, cùng hiệu lực với bốn ràng buộc trên; đọc `maxCriteria` và `repo.webUi` ở `.claude/ticket-flow.json`):
+
+- **Giới hạn số tiêu chí:** ticket đặt `ready-for-agent` có tối đa `maxCriteria` tiêu chí `- [ ]` (mặc định 5 khi cấu hình không khai). Lớn hơn thì tách thành nhiều ticket, mỗi ticket vẫn là một lát cắt dọc kiểm được. Lô có ticket sẵn sàng vượt giới hạn bị lệnh kiểm lô của gói báo lỗi trước khi chạy; ticket ở trạng thái khác không bị xét.
+- **Câu nhắc giao diện phụ thuộc cấu hình:** khi cấu hình nói repo có giao diện web (`repo.webUi` là true), mỗi ticket đổi phần hiển thị có thêm một câu nhắc agent, viết bằng ngôn ngữ tài liệu, ví dụ: "**Giao diện:** làm theo bộ quy tắc giao diện của gói ticket-flow (GD-1 đến GD-5, tệp `docs/quy-tac-giao-dien.md` trong gói); quy tắc riêng của repo thắng khi mâu thuẫn." Ticket không đổi phần hiển thị, hoặc cấu hình nói repo không có giao diện web, thì không thêm câu này.
+- **Thư viện giao diện cần người quyết:** ticket thêm thư viện giao diện vào repo (bộ component, hệ thiết kế, gói CSS hay biểu tượng) là quyết định của người: đặt `**Status:** can-nguoi`, ghi rõ cần quyết thư viện nào và vì sao; không bao giờ đặt `ready-for-agent` cho ticket đó. Dùng lại thư viện đã có trong repo thì không thuộc ràng buộc này.
