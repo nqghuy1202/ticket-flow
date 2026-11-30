@@ -11,7 +11,7 @@ Dạng: `[thư mục lô] [số song song]`, cả hai đều bỏ trống đư�
 
 ## Giới hạn cứng
 
-- Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích. Nhánh đích chỉ được đọc để cắt nhánh lô.
+- Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích. Nhánh đích chỉ được đọc, để cắt nhánh lô hoặc đưa nhánh lô lên đầu nó.
 - Không push, không mở PR, không deploy, không ghi dữ liệu thật.
 - Không sửa tệp trong thư mục làm việc chính của người dùng (checkout chính, có thể đang có việc dở) ngoài các tệp ticket của lô. Mọi việc git làm trong worktree riêng. Tệp ticket không commit.
 - Không bỏ qua hook (`--no-verify`, biến môi trường tắt hook) và không sửa hook, kể cả khi gộp.
@@ -89,11 +89,12 @@ Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu 5 đ�
 1. Có nhánh `lo/<f>` chưa: `git rev-parse --verify --quiet "refs/heads/lo/<f>"`. Chưa có thì tạo từ nhánh đích mà không checkout: `git branch "lo/<f>" "<đích>"`. Đã có (chạy lại sau khi ngắt) thì dùng tiếp, không tạo lại, không cắt lại.
 2. Worktree của nhánh lô: có trong `git worktree list` thì dùng tiếp; chưa có thì `git worktree add "<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo" "lo/<f>"`. Mọi việc gộp làm trong worktree này, KHÔNG làm trên checkout chính của người dùng.
 3. Dựng thư mục phụ thuộc cho worktree lô như ở bước 3 (để chạy được test sau khi gộp).
-4. Kiểm nhánh đích trước khi giao ticket nào. Chỉ kiểm khi nhánh lô vừa được cắt, tức chưa có ticket nào gộp vào: lệnh `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"` không in dòng nào. Khi đó đầu nhánh lô chính là đầu nhánh đích lúc cắt, nên chạy trong worktree lô (không checkout nhánh đích):
-   - `testCommand` của cấu hình, rồi từng lệnh trong `repo.hookChecks` (lệnh kiểm của hook commit). Danh sách trống thì bỏ phần đó; cả hai trống thì bỏ cả mục và nói rõ "không có lệnh nào để kiểm nhánh đích".
-   - Có lệnh đỏ thì DỪNG LÔ: nêu lệnh nào đỏ kèm phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, và nói nhánh đích đang đỏ nên lỗi này có sẵn, không do lô. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` sau khi người dùng sửa nhánh đích. Nhánh lô vừa cắt chưa có ticket nào gộp nên lần chạy sau vẫn kiểm lại bước này.
+4. Kiểm nhánh đích trước khi giao ticket nào. Chỉ kiểm khi nhánh lô vừa được cắt, tức chưa có ticket nào gộp vào: lệnh `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"` không in dòng nào. Khi đó làm lần lượt, mọi lệnh chạy trong worktree lô (không checkout nhánh đích):
+   - Trước hết đưa nhánh lô lên đầu nhánh đích, vì nhánh lô cũ từ lần chạy trước (vd sau khi kiểm đỏ, người dùng sửa nhánh đích rồi chạy lại) có thể còn đứng ở commit cũ của nhánh đích: `git -C "<worktree-lô>" merge --ff-only "<đích>"`. Chỉ tiến thẳng, chỉ đổi nhánh lô và chỉ làm trong worktree lô; không tạo commit gộp, không ép buộc, không reset, không đổi nhánh đích. Nhánh lô vừa cắt hoặc đã ở đầu nhánh đích thì lệnh không đổi gì. Lệnh thoát khác 0 (nhánh lô chưa có ticket gộp nhưng không tiến thẳng được lên nhánh đích) thì dừng lô và nói rõ: nêu nhánh lô, nhánh đích và phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, không tự xoá, cắt lại hay reset nhánh lô, và bảo người dùng tự xử lý nhánh lô rồi chạy lại. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>`.
+   - Sau đó đầu nhánh lô chính là đầu nhánh đích, nên chạy trong worktree lô (không checkout nhánh đích): `testCommand` của cấu hình, rồi từng lệnh trong `repo.hookChecks` (lệnh kiểm của hook commit). Danh sách trống thì bỏ phần đó; cả hai trống thì bỏ phần kiểm và nói rõ "không có lệnh nào để kiểm nhánh đích".
+   - Có lệnh đỏ thì DỪNG LÔ: nêu lệnh nào đỏ kèm phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, và nói nhánh đích đang đỏ nên lỗi này có sẵn, không do lô. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` sau khi người dùng sửa nhánh đích. Nhánh lô chưa có ticket nào gộp nên lần chạy sau lại đưa nhánh lô lên đầu nhánh đích (đã sửa) rồi kiểm lại bước này.
    - Mọi lệnh xanh thì sang bước 3.
-   - Lệnh in ra dòng (nhánh lô đã có code của ticket, thường do chạy lại sau khi ngắt): bỏ qua việc kiểm nhánh đích và nói rõ đã bỏ qua vì sao; test của từng ticket vẫn chạy ở cổng kiểm và sau gộp như thường.
+   - Lệnh kiểm commit gộp ở đầu mục này in ra dòng (nhánh lô đã có code của ticket, thường do chạy lại sau khi ngắt): bỏ qua việc kiểm nhánh đích và nói rõ đã bỏ qua vì sao; giữ nguyên nhánh lô, không đưa lên đầu nhánh đích. Test của từng ticket vẫn chạy ở cổng kiểm và sau gộp như thường.
 
 ## Bước 3: vòng điều phối
 
