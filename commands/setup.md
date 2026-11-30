@@ -32,12 +32,15 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" propose
 Kết quả là JSON gồm:
 
 - `config`: bản cấu hình đề xuất (giá trị cũ thắng; giá trị dò được điền chỗ còn thiếu; còn lại là mặc định của gói);
-- `evidence`: dò từ đâu (nhánh mặc định, lệnh test khai trong repo, hook commit, trường `covers:` của tài liệu);
+- `evidence`: dò từ đâu (nhánh mặc định, lệnh test khai trong repo, hook commit, trường `covers:` của tài liệu, tệp khai giao diện web và Astryx, tệp hook chứa lệnh kiểm);
+- `uncertain`: các trường dò không chắc, mỗi mục `{ field, reason, suggestion? }`. Trường này chưa nằm trong `config` (giữ mặc định của gói) cho tới khi người dùng chốt ở bước 3;
 - `conflicts`: trường mà giá trị dò được khác giá trị cũ;
 - `errors`: trường còn sai hoặc còn thiếu (vd nhánh đích trống);
 - `notes`: lưu ý (vd repo không có lệnh test).
 
-Những thứ gói tự dò, không hỏi lại nếu đã rõ: nhánh mặc định (`targetBranch`), lệnh test khai trong repo (`testCommand`), hook commit (`repo.commitHook`), cơ chế ghép code với tài liệu (`repo.docCoupling`), tệp thuật ngữ (`repo.glossary`), thư mục ADR (`repo.adrDir`).
+Những thứ gói tự dò, không hỏi lại nếu đã rõ: nhánh mặc định (`targetBranch`), lệnh test khai trong repo (`testCommand`), hook commit (`repo.commitHook`), cơ chế ghép code với tài liệu (`repo.docCoupling`), tệp thuật ngữ (`repo.glossary`), thư mục ADR (`repo.adrDir`), repo có giao diện web không (`repo.webUi`, từ danh sách tệp và phụ thuộc trong `package.json`), repo có Astryx không (`repo.astryx`, từ phụ thuộc và tệp cấu hình), các lệnh kiểm mà hook commit chạy (`repo.hookChecks`, từ nội dung hook). Dò không chắc thì để trống và đưa vào `uncertain`, không đoán.
+
+Hai trường gói không dò mà chỉ gợi ý: cách tìm tài liệu ghép với một tệp code (`repo.docCouplingRule`, văn bản, có thể trống) do người dùng xác nhận; số tiêu chí tối đa của một ticket (`maxCriteria`, mặc định 5).
 
 ## Bước 3: hỏi phần là quyết định
 
@@ -47,9 +50,14 @@ Gom thành một lượt hỏi ngắn, mỗi câu có đề xuất sẵn. Chỉ 
 2. Lệnh test, khi không dò được hoặc dò được nhiều ứng viên. Người dùng có thể để trống.
 3. Ngôn ngữ hội thoại, tài liệu và commit (`language.conversation`, `language.docs`, `language.commit`). Đề xuất giá trị cũ, chưa có thì mặc định.
 4. Với mỗi mục trong `conflicts`: giữ giá trị cũ hay lấy giá trị dò được. Mặc định là giữ giá trị cũ.
-5. Một câu gộp cho phần còn lại: giữ nguyên số agent song song (`parallel`), số lần sửa tối đa (`maxFixAttempts`), thư mục làm việc (`workDir`), model và mức suy luận từng chặng (`stages.thinking`, `stages.implementer`, `stages.reviewer`)? Chỉ đi vào từng mục khi người dùng muốn đổi. Mức suy luận hợp lệ: low, medium, high, xhigh, max.
+5. Với mỗi mục trong `uncertain` (dò không chắc, không đoán): nêu `reason`, hỏi giá trị đúng kèm đề xuất sẵn.
+   - `repo.webUi` và `repo.astryx`: hỏi có hay không (true hoặc false).
+   - `repo.hookChecks`: hook có nhưng không đọc ra lệnh kiểm, hỏi danh sách lệnh hook chạy, vd `--set 'repo.hookChecks=["npm run lint","npm test"]'`; hook chạy toàn bộ bằng một tập lệnh riêng thì người dùng có thể để `[]`.
+6. Luôn hỏi và xác nhận cách tìm tài liệu ghép với một tệp code (`repo.docCouplingRule`), kể cả khi không có mục nào trong `uncertain`: một câu văn bản mô tả repo ghép tài liệu thế nào (vd "bảng ghép trong `docs/map.md`, tìm dòng có đường dẫn tệp"). Nếu `uncertain` có gợi ý (`suggestion`) thì dùng làm đề xuất; không có thì đề xuất để trống. Cách tìm này do người dùng xác nhận, không tự điền.
+7. Số tiêu chí tối đa của một ticket (`maxCriteria`, mặc định 5): hỏi giữ hay đổi; phải là số nguyên dương.
+8. Một câu gộp cho phần còn lại: giữ nguyên số agent song song (`parallel`), số lần sửa tối đa (`maxFixAttempts`), thư mục làm việc (`workDir`), model và mức suy luận từng chặng (`stages.thinking`, `stages.implementer`, `stages.reviewer`)? Chỉ đi vào từng mục khi người dùng muốn đổi. Mức suy luận hợp lệ: low, medium, high, xhigh, max.
 
-Mỗi quyết định khác với `config` đề xuất thành một tham số `--set khoá=giá-trị`, vd `--set targetBranch=develop`, `--set parallel=1`, `--set 'testCommand=npm run test:unit'`, `--set testCommand=""`.
+Mỗi quyết định khác với `config` đề xuất thành một tham số `--set khoá=giá-trị`, vd `--set targetBranch=develop`, `--set parallel=1`, `--set 'testCommand=npm run test:unit'`, `--set testCommand=""`, `--set repo.webUi=true`, `--set maxCriteria=4`. Người dùng sửa tay mọi giá trị được qua cùng cách này, hoặc sửa thẳng `.claude/ticket-flow.json`.
 
 ## Bước 4: trình bản đề xuất để người dùng duyệt
 
@@ -64,6 +72,7 @@ Trình cho người dùng:
 - toàn bộ `config` trong một khối JSON, đúng như sẽ ghi vào tệp;
 - dòng ngắn nói giá trị nào dò được và dò từ đâu (`evidence`), giá trị nào giữ từ cấu hình cũ;
 - nếu `testCommand` trống: nói rõ repo không có lệnh test nên cổng kiểm của mỗi ticket chỉ còn bước review, không có bước chạy test tự động;
+- nếu `uncertain` còn trường chưa được người dùng chốt: hỏi lại ở bước 3 trước, chưa trình bản duyệt;
 - nếu còn `errors`: nêu từng trường và đề xuất sửa, quay lại bước 3. Không trình bản còn lỗi như bản để duyệt.
 
 Hỏi một câu: "Ghi bản cấu hình này vào `.claude/ticket-flow.json`?" rồi dừng, chờ người dùng duyệt. Người dùng muốn sửa thì cập nhật `--set` và trình lại.
