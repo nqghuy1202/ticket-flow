@@ -22,6 +22,7 @@ import {
   formatMetricsSummary,
   formatTicketNumber,
   isTicketFileName,
+  overTarget,
   parseTicket,
   readBatch,
   tickCriteria,
@@ -127,6 +128,29 @@ const DURATION_OPTIONS = Object.fromEntries(PHASES.map(([key], i) => [`tg-${PHAS
 function parseSeconds(option, raw) {
   if (!/^\d+(\.\d+)?$/.test(raw)) throw new UsageError(`--${option} phải là số giây từ 0 trở lên: ${raw}`);
   return Number(raw);
+}
+
+/** Đọc "<số lần>,<tổng giây>" của sự cố treo, vd "2,1020". */
+function parseHangs(raw) {
+  const m = /^\s*(\d+)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(raw);
+  if (!m) throw new UsageError(`--treo phải có dạng "<số lần>,<tổng số giây>", vd "2,1020": ${raw}`);
+  return { count: Number(m[1]), seconds: Number(m[2]) };
+}
+
+/**
+ * Mục tiêu thời gian làm của ticket (giây): `--muc-tieu` thắng; không có thì `ticketTargetSeconds` trong cấu hình
+ * của repo (`--repo`, hoặc repo chứa tệp ticket); không có cấu hình thì mặc định.
+ * @returns {{ targetSeconds: number, source: string }}
+ */
+function resolveTargetSeconds(file, values) {
+  if (values['muc-tieu'] !== undefined) {
+    const n = parseSeconds('muc-tieu', values['muc-tieu']);
+    if (n === 0) throw new UsageError(`--muc-tieu phải là số giây lớn hơn 0: ${values['muc-tieu']}`);
+    return { targetSeconds: n, source: '--muc-tieu' };
+  }
+  const config = readRepoConfig(path.dirname(path.resolve(file)), values, 'ticketTargetSeconds');
+  if (config === null) return { targetSeconds: DEFAULTS.ticketTargetSeconds, source: 'mặc định' };
+  return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
 }
 
 /** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
@@ -242,15 +266,22 @@ const COMMANDS = {
     usage:
       'ghi <tệp-ticket> --trang-thai <s> [--sua N] [--test "…"] [--review "…"] [--model "…"] [--nhanh "…"] [--ly-do "…"] ' +
       '[--tg-thuc-hien S] [--tg-test S] [--tg-review S] [--tg-gop S] [--tg-sua-lai S] [--truot "hook,test,…"] ' +
+      '[--tg-cho S] [--tg-tam-dung S] [--treo "<số lần>,<tổng giây>"] [--kiem-bang "…"] [--muc-tieu S] [--repo <thư-mục-repo>] ' +
       '[--tich-het | --tich 1,3] [--json]',
     description:
       'Ghi vào tệp ticket: đổi dòng trạng thái, thêm hoặc thay mục "## Kết quả" cuối tệp (luôn đúng một mục); ' +
       '--tich-het / --tich tích tiêu chí (số thứ tự từ 1). Trạng thái hỏng và bi-chan phải có --ly-do. ' +
-      '--tg-* là số giây từng chặng (thực hiện, test, review, gộp, sửa lại) do người gọi đo, tổng tự cộng; ' +
-      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit; ' +
-      'một loại có thể lặp; "" là không trượt lần nào). Cả hai ghi vào mục kết quả, mục này được thay trọn mỗi lần ghi ' +
-      'nên truyền đủ số đo ở lần ghi cuối. ' +
-      'Trạng thái sai hay tuỳ chọn sai (số giây không phải số không âm, loại lý do lạ) thì thoát 2, không ghi.',
+      '--tg-* năm chặng (thực hiện, test, review, gộp, sửa lại) là số giây từng chặng do người gọi đo, tổng tự cộng; ' +
+      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit, kiem-dot-gop; ' +
+      'một loại có thể lặp; "" là không trượt lần nào). ' +
+      '--tg-cho và --tg-tam-dung là số giây chờ và tạm dừng theo yêu cầu, ghi riêng và KHÔNG cộng vào tổng thời gian làm; ' +
+      '--treo là sự cố treo, "<số lần>,<tổng giây>" (không tính là lần trượt); ' +
+      '--kiem-bang là một dòng nói ticket được kiểm bằng gì (test liên quan, hook, lượt kiểm của đợt gộp). ' +
+      'Khi có --tg-* của các chặng và tổng làm (cộng các chặng đã truyền) lớn hơn mục tiêu thì ghi thêm dòng "Vượt mục tiêu" kèm chặng dài nhất và số giây; ' +
+      `mục tiêu lấy từ --muc-tieu (giây), không có thì từ ticketTargetSeconds trong ${CONFIG_FILE} của repo ` +
+      `(--repo hoặc repo chứa tệp ticket), không có thì ${DEFAULTS.ticketTargetSeconds}. ` +
+      'Mục kết quả được thay trọn mỗi lần ghi nên truyền đủ số đo ở lần ghi cuối. ' +
+      'Trạng thái sai hay tuỳ chọn sai (số giây âm hay không phải số, loại lý do lạ, --treo sai dạng) thì thoát 2, không ghi.',
     options: {
       'trang-thai': { type: 'string' },
       sua: { type: 'string' },
@@ -261,6 +292,12 @@ const COMMANDS = {
       'ly-do': { type: 'string' },
       ...Object.fromEntries(Object.keys(DURATION_OPTIONS).map((o) => [o, { type: 'string' }])),
       truot: { type: 'string' },
+      'tg-cho': { type: 'string' },
+      'tg-tam-dung': { type: 'string' },
+      treo: { type: 'string' },
+      'kiem-bang': { type: 'string' },
+      'muc-tieu': { type: 'string' },
+      repo: { type: 'string' },
       'tich-het': { type: 'boolean', default: false },
       tich: { type: 'string' },
     },
@@ -278,10 +315,20 @@ const COMMANDS = {
       }
       const failures =
         values.truot === undefined ? undefined : values.truot.split(',').map((k) => k.trim()).filter((k) => k !== '');
+      const waitSeconds = values['tg-cho'] === undefined ? undefined : parseSeconds('tg-cho', values['tg-cho']);
+      const pausedSeconds = values['tg-tam-dung'] === undefined ? undefined : parseSeconds('tg-tam-dung', values['tg-tam-dung']);
+      const hangs = values.treo === undefined ? undefined : parseHangs(values.treo);
+      // Mục tiêu chỉ cần khi có thời gian các chặng để so (dòng "vượt mục tiêu"); --muc-tieu sai vẫn báo lỗi.
+      const target = Object.keys(durations).length || values['muc-tieu'] !== undefined ? resolveTargetSeconds(file, values) : null;
       const input = {
         status: values['trang-thai'],
         durations: Object.keys(durations).length ? durations : undefined,
         failures,
+        waitSeconds,
+        pausedSeconds,
+        hangs,
+        verifiedBy: values['kiem-bang'],
+        targetSeconds: target?.targetSeconds,
         fixAttempts,
         test: values.test,
         review: values.review,
@@ -309,6 +356,7 @@ const COMMANDS = {
       const { ticket } = parseTicket(path.basename(file), after);
       const label = ticket.number === null ? path.basename(file) : formatTicketNumber(ticket.number);
       const ticked = ticket.criteria.filter((c) => c.done).length;
+      const over = overTarget(checked.result.durations, checked.result.targetSeconds);
       return {
         exitCode: 0,
         json: {
@@ -318,6 +366,11 @@ const COMMANDS = {
           // Chỉ có khóa số đo khi người gọi truyền số đo: đầu ra khi không truyền giữ nguyên như trước.
           ...(checked.result.durations ? { durations: checked.result.durations } : {}),
           ...(checked.result.failures ? { failures: checked.result.failures } : {}),
+          ...(checked.result.waitSeconds !== undefined ? { waitSeconds: checked.result.waitSeconds } : {}),
+          ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
+          ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
+          ...(checked.result.verifiedBy ? { verifiedBy: checked.result.verifiedBy } : {}),
+          ...(over ? { overTarget: over } : {}),
           changed: after !== before,
           criteria: { done: ticked, total: ticket.criteria.length },
         },

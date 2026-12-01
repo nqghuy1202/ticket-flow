@@ -148,7 +148,7 @@ test('tổng hợp lô mẫu: trung bình, trung vị, tỉ lệ đạt ngay, s�
     medianSeconds: 300,
     firstPass: 1,
     firstPassRate: 0.33,
-    failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1 },
+    failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1, 'merge-check': 0 },
     failureTotal: 5,
   });
 });
@@ -163,7 +163,7 @@ test('trung vị của số chẵn ticket là trung bình hai giá trị giữa;
   const none = [ticketFile('01', 'dat'), ticketFile('02', 'hong')];
   assert.deepEqual(aggregateMetrics(batchMetrics(readBatch(none).tickets, none)), {
     finished: 2, measured: 0, unmeasured: [1, 2], timed: 0, meanSeconds: null, medianSeconds: null,
-    firstPass: 0, firstPassRate: null, failuresByKind: { hook: 0, test: 0, review: 0, conflict: 0, 'no-commit': 0 }, failureTotal: 0,
+    firstPass: 0, firstPassRate: null, failuresByKind: { hook: 0, test: 0, review: 0, conflict: 0, 'no-commit': 0, 'merge-check': 0 }, failureTotal: 0,
   });
 });
 
@@ -221,7 +221,7 @@ test('ghi nhận --tg-* và --truot, ghi đúng vào mục kết quả, in JSON 
   assert.deepEqual(out.summary.unmeasured, []);
   assert.equal(out.summary.meanSeconds, 125.25);
   assert.equal(out.summary.firstPass, 1);
-  assert.deepEqual(out.summary.failuresByKind, { hook: 1, test: 0, review: 0, conflict: 1, 'no-commit': 0 });
+  assert.deepEqual(out.summary.failuresByKind, { hook: 1, test: 0, review: 0, conflict: 1, 'no-commit': 0, 'merge-check': 0 });
   assert.deepEqual(out.tickets.map((x) => x.number), [1, 2]);
   assert.deepEqual(out.tickets[0].timing.total, 200);
 });
