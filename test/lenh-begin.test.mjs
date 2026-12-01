@@ -138,9 +138,9 @@ test('hai agent tồn tại, đủ phần đầu tệp, khai model và mức suy
     assert.equal(data.model, DEFAULTS.stages[stage].model, `${file}: model`);
     assert.equal(data.effort, DEFAULTS.stages[stage].effort, `${file}: effort`);
   }
-  // Spec chốt: hai agent cùng Sonnet 5.5 mức high.
+  // Spec chốt: hai agent cùng Sonnet 5.5; agent thực hiện mức medium, agent review mức high.
   assert.match(DEFAULTS.stages.implementer.model, /sonnet/);
-  assert.equal(DEFAULTS.stages.implementer.effort, 'high');
+  assert.equal(DEFAULTS.stages.implementer.effort, 'medium');
 });
 
 test('agent review chỉ có công cụ đọc, không có công cụ sửa tệp', () => {
@@ -231,7 +231,7 @@ test('tuỳ chọn của tf-config nhắc trong lệnh được CLI nhận (ch�
   }
 });
 
-test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, lô lỗi, thiếu cấu hình; thiếu lệnh test thì cổng kiểm chỉ còn review', () => {
+test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, lô lỗi, thiếu cấu hình; không có lệnh nào để kiểm thì không có lượt kiểm đầy đủ', () => {
   const s1 = section(body(), 'Bước 1');
   assert.match(s1, /git rev-parse --show-toplevel`\. Lỗi thì nói thư mục này không phải repo git rồi dừng/);
   assert.match(s1, /refs\/heads\/<đích>.*Không có thì nói nhánh đích không tồn tại.*rồi dừng/);
@@ -239,7 +239,7 @@ test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, 
   const missing = s1.split('\n').find((l) => l.includes('Mã thoát 1: repo chưa có cấu hình'));
   assert.ok(missing, 'thiếu nhánh chưa có cấu hình');
   assert.match(missing, /`\/ticket-flow:setup`.*dừng/);
-  assert.match(s1, /`testCommand` trống.*cổng kiểm của mỗi ticket chỉ còn bước review/);
+  assert.match(s1, /`testCommand` trống và `repo\.hookChecks` cũng trống.*không có lượt kiểm đầy đủ sau gộp, mỗi ticket chỉ qua cổng commit và review/);
   assert.match(s1, new RegExp(`\`parallel\` của cấu hình \\(mặc định ${DEFAULTS.parallel}\\)`));
   assert.match(s1, /lô mới nhất/);
 });
@@ -286,22 +286,20 @@ test('lời giao việc cho agent thực hiện tự đủ: worktree tuyệt đ�
   ]) assert.match(s, re, `lời giao việc thiếu: ${what}`);
 });
 
-test('người điều phối tự chạy lệnh test trong worktree, rồi review độc lập không kèm hội thoại agent thực hiện', () => {
+test('cổng kiểm của ticket: review độc lập không kèm hội thoại agent thực hiện (người điều phối không chạy test từng ticket, xem lenh-begin-cong-kiem-hai-tang.test.mjs)', () => {
   const s4 = section(body(), 'Bước 4');
-  assert.match(s4, /Người điều phối TỰ chạy lệnh test trong worktree ticket \(không tin báo cáo của agent\)/);
   assert.match(s4, /`ticket-flow:reviewer`/);
   assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
   assert.match(s4, /diff BA CHẤM `git -C "<worktree>" diff "lo\/<f>\.\.\.ticket\/<f>\/<NN>"`/);
-  assert.ok(s4.indexOf('TỰ chạy lệnh test') < s4.indexOf('`ticket-flow:reviewer`'), 'mục chạy test đứng trước mục gọi review trong văn bản (hai việc chạy cùng lúc, xem lenh-begin-toc-do.test.mjs)');
   assert.match(s4, /`KẾT LUẬN: ĐẠT \| TRƯỢT` \/ `Tiêu chí:` \/ `Lỗi phải sửa:` \/ `Ghi chú không chặn:`/);
 });
 
-test('đạt thì gộp --no-ff trong worktree lô, chạy lại test sau gộp, ghi đạt, dọn worktree; xung đột huỷ gộp và tính là một lần trượt', () => {
+test('đạt thì gộp --no-ff trong worktree lô, ghi đạt, rồi lượt kiểm đầy đủ và dọn worktree; xung đột huỷ gộp và tính là một lần trượt', () => {
   const s5 = section(body(), 'Bước 5');
   assert.match(s5, /git -C "<worktree-lô>" merge --no-ff "ticket\/<f>\/<NN>"/);
   assert.match(s5, /Xung đột khi gộp: huỷ gộp `git -C "<worktree-lô>" merge --abort`, rồi xử lý như một lần trượt/);
-  assert.match(s5, /chạy lại lệnh test trên nhánh lô sau gộp/);
-  assert.match(s5, /reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô/);
+  assert.match(s5, /Lượt kiểm đầy đủ sau đợt gộp/);
+  assert.doesNotMatch(s5, /reset --hard/, 'không còn quay nhánh lô bằng reset sau lượt test từng ticket');
   assert.match(s5, /Ghi chú không chặn/);
   assert.match(s5, /git worktree remove "<worktree>"/);
   assert.ok(s5.indexOf('--trang-thai dat') < s5.indexOf('git worktree remove'), 'ghi kết quả trước khi dọn');
@@ -483,7 +481,7 @@ test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm tr�
   const item = s3.slice(s3.indexOf('4. Ticket `dang-chay`'), s3.indexOf('5. Với mỗi ticket'));
   assert.match(item, /merge-base --is-ancestor/);
   assert.match(item, /KHÔNG giao lại, KHÔNG ghi `hong`/);
-  assert.match(item, /Chạy lệnh test trên nhánh lô.*Xanh thì ghi `dat`/);
+  assert.match(item, /không chạy lệnh test riêng cho ticket\. Ghi `dat`.*đợt kế tiếp của lượt kiểm đầy đủ/);
   assert.match(item, /Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới/);
   // Điều kiện kiểm đứng trước nhánh "chưa gộp"; không dựa vào thông điệp commit gộp.
   assert.ok(item.indexOf('merge-base --is-ancestor') < item.indexOf('Chưa gộp'));

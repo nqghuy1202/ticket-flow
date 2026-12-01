@@ -106,19 +106,23 @@ test('hai agent: trang hướng dẫn nêu đúng việc soát thêm của agent
   const implementer = read('agents/implementer.md');
   const reviewer = read('agents/reviewer.md');
   // Tài liệu chỉ mô tả điều tệp agent thật sự có.
-  for (const re of [/Kiểm hook sớm/, /Chạy test gọn/, /Tự soát bốn mặt/, /bộ quy tắc giao diện/]) assert.match(implementer, re);
+  for (const re of [/Chạy test gọn/, /Tự soát bốn mặt/, /bộ quy tắc giao diện/, /Không chạy cả bộ test của repo và không chạy riêng các lệnh mà hook commit chạy/, /đúng một lần cho mỗi lượt làm/]) assert.match(implementer, re);
   for (const re of [/Chấm bốn mặt/, /GD-1, GD-2, GD-3, GD-4, GD-5/, /Không chạy lại đủ bộ test/, /Chỉ kết luận TRƯỢT khi có lỗi cụ thể/]) assert.match(reviewer, re);
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
-  const part = s.slice(s.indexOf('**Hai agent soát thêm gì.**'));
+  const part = s.slice(s.indexOf('**Hai agent soát thêm gì.**'), s.indexOf('**Cổng kiểm của từng ticket**'));
   assert.ok(part.length > 0, 'thiếu đoạn "Hai agent soát thêm gì"');
   for (const re of [
-    /lệnh kiểm của hook ngay sau thay đổi đầu tiên và trước mỗi lần commit/,
+    /không chạy riêng các lệnh của hook/,
+    /commit đúng một lần mỗi lượt/,
     /test gọn/,
     /bốn mặt .*logic và ca biên, bảo mật, pattern sẵn có, hiệu năng/,
     /từng mã GD-1 đến GD-5/,
-    /không chạy lại đủ bộ test/,
+    /không chạy lại đủ bộ test vì lượt kiểm đầy đủ chạy trên nhánh lô sau khi gộp/,
     /chỉ kết luận `TRƯỢT` khi có lỗi cụ thể/,
   ]) assert.match(part, re);
+  // Cách cũ (agent chạy lệnh kiểm của hook sớm; review không chạy test vì người điều phối chạy cùng lúc) không còn.
+  assert.doesNotMatch(part, /ngay sau thay đổi đầu tiên/);
+  assert.doesNotMatch(part, /đang chạy bộ test cùng lúc/);
 });
 
 // ---------- Tiêu chí 2: bảng trường cấu hình ----------
@@ -171,9 +175,12 @@ test('tài liệu nêu số đo trong kết quả ticket: năm chặng, đúng n
   const help = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
   assert.ok(help.includes('tong-hop'), 'công cụ không còn lệnh con tong-hop');
   for (const opt of new Set(s.match(/--[a-z][a-z-]*/g))) assert.ok(help.includes(opt), `công cụ không có tuỳ chọn ${opt}`);
-  // Tổng tự cộng nên có thể lớn hơn thời gian thật (test và review chạy chồng lên nhau).
-  assert.match(s, /tự cộng các chặng, nên có thể \*\*lớn hơn thời gian thật\*\*/);
-  assert.match(s, /test và review chạy chồng lên nhau/);
+  // Tổng tự cộng nên có thể lệch thời gian thật; chặng test của ticket luôn 0, lượt kiểm đầy đủ chung của đợt ghi riêng ở mức lô.
+  assert.match(s, /tự cộng các chặng, nên có thể \*\*lệch khỏi thời gian thật\*\*/);
+  assert.match(s, /Chặng `test` của ticket luôn là 0/);
+  assert.match(s, /không chia vào ticket nào mà ghi riêng ở mức lô/);
+  assert.doesNotMatch(s, /phần chia của lượt kiểm đầy đủ chung cho cả đợt gộp/);
+  assert.doesNotMatch(s, /test và review chạy chồng lên nhau/);
 });
 
 test('ví dụ số đo trong trang hướng dẫn đúng định dạng thật và các chặng cộng ra đúng tổng', () => {
@@ -191,9 +198,11 @@ test('ví dụ số đo trong trang hướng dẫn đúng định dạng thật 
 
 test('tài liệu nêu đủ các loại lý do trượt, khớp tập loại của công cụ', () => {
   const s = section(guide, 'Số đo và mục tiêu 5 đến 7 phút');
-  assert.deepEqual([...FAILURE_KIND_NAMES].sort(), ['hook', 'review', 'test', 'thieu-commit', 'xung-dot']);
+  assert.deepEqual([...FAILURE_KIND_NAMES].sort(), ['hook', 'kiem-dot-gop', 'review', 'test', 'thieu-commit', 'xung-dot']);
   for (const kind of FAILURE_KIND_NAMES) assert.ok(s.includes(`| \`${kind}\` |`), `thiếu loại lý do ${kind}`);
-  assert.equal([...s.matchAll(/^\| `[a-z-]+` \|/gm)].length, FAILURE_KIND_NAMES.length, 'bảng loại lý do có hàng thừa');
+  const rows = [...s.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]);
+  for (const kind of rows) assert.ok(FAILURE_KIND_NAMES.includes(kind), `bảng loại lý do có hàng thừa: ${kind}`);
+  assert.equal(new Set(rows).size, rows.length, 'bảng loại lý do có hàng lặp');
 });
 
 test('tài liệu nêu mục tiêu 5 đến 7 phút là mục tiêu đo được chưa phải cam kết, cách so và cách đọc tổng hợp', () => {
@@ -227,9 +236,9 @@ test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, s�
 
 // ---------- Tài liệu khớp lệnh thực hiện ----------
 
-test('trang hướng dẫn mô tả kiểm nhánh đích, test chạy cùng review, bỏ lượt test sau gộp có điều kiện, khớp lệnh begin', () => {
+test('trang hướng dẫn mô tả kiểm nhánh đích, cổng kiểm của ticket không chạy test, lượt kiểm đầy đủ sau đợt gộp, khớp lệnh begin', () => {
   const begin = read('commands/begin.md');
-  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'merge-base --is-ancestor', 'BỎ kết luận của review', 'CÙNG LÚC']) {
+  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'merge-base --is-ancestor', 'KHÔNG chạy lệnh test cho từng ticket ở đây', 'MỘT lượt trên nhánh lô']) {
     assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
   }
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
@@ -237,12 +246,17 @@ test('trang hướng dẫn mô tả kiểm nhánh đích, test chạy cùng revi
   assert.match(s, /`testCommand`, rồi từng lệnh trong `repo\.hookChecks`/);
   assert.match(s, /\*\*dừng lô\*\*: không giao ticket nào, không ghi gì vào tệp ticket/);
   assert.match(s, /chưa có ticket nào gộp/);
-  assert.match(s, /Cùng lúc với bước 2, giao agent `ticket-flow:reviewer`/);
-  assert.match(s, /\*\*bỏ kết luận của review\*\*/);
-  assert.match(s, /\*\*bỏ lượt test sau gộp\*\*/);
-  assert.match(s, /tổ tiên/);
-  assert.match(s, /vẫn chạy lại lệnh test trên nhánh lô sau gộp/);
-  // Câu cũ chạy lại test sau gộp vô điều kiện không còn.
+  // Cổng kiểm của ticket: ba điều, không có test; test của cả đợt là lượt kiểm đầy đủ trên nhánh lô.
+  assert.match(s, /\*\*Cổng kiểm của từng ticket\*\* \(khi agent báo xong\), chỉ còn ba điều/);
+  assert.match(s, /Người điều phối không chạy lệnh test cho từng ticket ở cổng này/);
+  assert.match(s, /MỘT lượt kiểm đầy đủ trên nhánh lô: `testCommand`, rồi từng lệnh trong `repo\.hookChecks` không trùng với `testCommand`/);
+  assert.match(s, /Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm/);
+  assert.match(s, /Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/);
+  // Cách cũ không còn: test cùng lúc với review, bỏ kết luận review khi test đỏ, bỏ lượt test sau gộp.
+  assert.doesNotMatch(s, /Cùng lúc với bước 2/);
+  assert.doesNotMatch(s, /\*\*tự chạy\*\* lệnh test/);
+  assert.doesNotMatch(s, /bỏ kết luận của review/);
+  assert.doesNotMatch(s, /bỏ lượt test sau gộp/);
   assert.doesNotMatch(s, /\(hook chạy bình thường\), chạy lại lệnh test trên nhánh lô sau gộp, rồi ghi/);
   // Giới hạn số tiêu chí là lỗi lô và có trong ràng buộc ticket.
   assert.match(s, /vượt `maxCriteria` tiêu chí cũng là lỗi lô/);

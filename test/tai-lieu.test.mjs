@@ -244,8 +244,9 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
   assert.match(resume, /cha thứ hai/);
   assert.match(resume, /ít nhất một commit riêng/);
   assert.match(resume, /Không dựa vào thông điệp commit/);
-  // Cổng kiểm: lệnh test được nêu trước agent review (hai việc chạy cùng lúc, thứ tự chỉ là thứ tự trình bày).
-  assert.ok(guide.indexOf('**tự chạy** lệnh test') < guide.indexOf('`ticket-flow:reviewer`'), 'test trước review');
+  // Cổng kiểm hai tầng: cổng của ticket có agent review và không có test riêng; test của đợt là lượt kiểm đầy đủ sau gộp.
+  assert.ok(guide.includes('`ticket-flow:reviewer`'), 'cổng của ticket có agent review');
+  assert.ok(guide.indexOf('Người điều phối không chạy lệnh test cho từng ticket ở cổng này') < guide.indexOf('MỘT lượt kiểm đầy đủ trên nhánh lô'), 'cổng ticket trước lượt kiểm đầy đủ');
   // Trạng thái và nhãn mục kết quả lấy đúng từ module ticket.
   for (const s of TICKET_STATUSES) assert.ok(guide.includes(`\`${s}\``), `thiếu trạng thái ${s}`);
   for (const [, label] of RESULT_FIELDS) assert.ok(guide.includes(`- ${label}:`), `thiếu nhãn mục kết quả ${label}`);

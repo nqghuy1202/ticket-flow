@@ -1,29 +1,46 @@
 #!/usr/bin/env node
 // Lệnh dòng lệnh mỏng trên module logic ticket (`lib/tickets/`).
 //
-//   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]
+//   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]
 //
-// Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
+// Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Chỉ lệnh-con `ghi` ghi đĩa (đúng tệp ticket được chỉ); các lệnh-con khác chỉ đọc.
+// Chỉ hai lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ) và `moc-lo` (đúng tệp mốc trong thư mục lô); các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
+  MARKS_FILE,
   PHASES,
   PHASE_NAMES,
+  aggregateBatch,
   aggregateMetrics,
   batchMetrics,
   batchState,
   formatBatch,
   formatBatchState,
+  formatBatchSummary,
+  formatMarks,
   formatMetricsSummary,
+  extractAreas,
+  formatExtract,
+  formatMapErrors,
+  formatMapList,
+  formatStaleAreas,
+  formatSilence,
   formatTicketNumber,
   isTicketFileName,
+  normalizeCheckResult,
+  overTarget,
+  parseMap,
+  parseMarks,
   parseTicket,
+  silentAgents,
+  staleAreas,
   readBatch,
+  updateMarks,
   tickCriteria,
   validateResult,
   writeResult,
@@ -129,6 +146,75 @@ function parseSeconds(option, raw) {
   return Number(raw);
 }
 
+/** Đọc "<số lần>,<tổng giây>" của sự cố treo, vd "2,1020". */
+function parseHangs(raw) {
+  const m = /^\s*(\d+)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(raw);
+  if (!m) throw new UsageError(`--treo phải có dạng "<số lần>,<tổng số giây>", vd "2,1020": ${raw}`);
+  return { count: Number(m[1]), seconds: Number(m[2]) };
+}
+
+/**
+ * Mục tiêu thời gian làm của ticket (giây): `--muc-tieu` thắng; không có thì `ticketTargetSeconds` trong cấu hình
+ * của repo (`--repo`, hoặc repo chứa tệp ticket); không có cấu hình thì mặc định.
+ * @returns {{ targetSeconds: number, source: string }}
+ */
+function resolveTargetSeconds(file, values) {
+  if (values['muc-tieu'] !== undefined) {
+    const n = parseSeconds('muc-tieu', values['muc-tieu']);
+    if (n === 0) throw new UsageError(`--muc-tieu phải là số giây lớn hơn 0: ${values['muc-tieu']}`);
+    return { targetSeconds: n, source: '--muc-tieu' };
+  }
+  const config = readRepoConfig(path.dirname(path.resolve(file)), values, 'ticketTargetSeconds');
+  if (config === null) return { targetSeconds: DEFAULTS.ticketTargetSeconds, source: 'mặc định' };
+  return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Đọc "<giây>,<xanh|do>" của một lượt kiểm đầy đủ, vd "120,xanh". */
+function parseFullCheck(raw) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(.*?)\s*$/.exec(raw);
+  const result = m ? normalizeCheckResult(m[2]) : null;
+  if (!m || !result) throw new UsageError(`--kiem-day-du phải có dạng "<số giây>,<xanh|do>", vd "120,xanh": ${raw}`);
+  return { seconds: Number(m[1]), result };
+}
+
+/** Đọc tệp mốc của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
+function readMarksFile(dir) {
+  const file = path.join(dir, MARKS_FILE);
+  if (!fs.existsSync(file)) return { marks: null };
+  const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Đọc một thời điểm epoch giây từ tuỳ chọn: chuỗi chữ số; giá trị quá lớn để là số nguyên an toàn sẽ bị phần kiểm đầu vào từ chối. */
+function parseEpoch(what, raw) {
+  if (!/^\d+$/.test(String(raw).trim())) throw new UsageError(`${what} phải là số giây epoch nguyên từ 0 trở lên: ${raw}`);
+  return Number(String(raw).trim());
+}
+
+/** Đọc "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]" của một agent, vd "agent-03=1700000100,1700000700". */
+function parseAgentSpec(raw) {
+  const eq = raw.lastIndexOf('=');
+  const name = eq < 0 ? '' : raw.slice(0, eq).trim();
+  if (eq < 0 || name === '') throw new UsageError(`--agent phải có dạng "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]" và tên không trống: ${raw}`);
+  const parts = raw.slice(eq + 1).split(',');
+  if (parts.length > 2) throw new UsageError(`--agent chỉ nhận tối đa hai thời điểm sau dấu "=": ${raw}`);
+  const lastActivityAt = parseEpoch(`hoạt động gần nhất của ${name}`, parts[0]);
+  const askedAt = parts.length === 2 ? parseEpoch(`thời điểm đã hỏi lại của ${name}`, parts[1]) : undefined;
+  return { name, lastActivityAt, askedAt };
+}
+
+/**
+ * Ngưỡng im lặng (giây): `--nguong` thắng; không có thì `silenceThresholdSeconds` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ thresholdSeconds: number, source: string }}
+ */
+function resolveSilenceThreshold(dir, values) {
+  if (values.nguong !== undefined) return { thresholdSeconds: parsePositiveInt('nguong', values.nguong), source: '--nguong' };
+  const config = readRepoConfig(dir, values, 'silenceThresholdSeconds');
+  if (config === null) return { thresholdSeconds: DEFAULTS.silenceThresholdSeconds, source: 'mặc định' };
+  return { thresholdSeconds: config.silenceThresholdSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
+
 /** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
 function parseIndexes(raw) {
   const parts = String(raw).split(',').map((p) => p.trim());
@@ -139,8 +225,31 @@ function parseIndexes(raw) {
 }
 
 /**
+ * Đọc tệp bản đồ: { map } khi hợp lệ; bản đồ có lỗi thì { failure } là kết quả lệnh-con (thoát 1).
+ * Tệp không đọc được thì ném lỗi của hệ thống (thoát 2).
+ */
+function loadMap(file) {
+  const parsed = parseMap(fs.readFileSync(file, 'utf8'));
+  if (parsed.ok) return { map: parsed.map };
+  return {
+    failure: {
+      exitCode: 1,
+      json: { ok: false, file, errors: parsed.errors },
+      text: `${file}\n${formatMapErrors(parsed.errors)}`,
+    },
+  };
+}
+
+/** Giá trị của tuỳ chọn lặp được → danh sách, mỗi giá trị còn tách theo dấu phẩy hoặc xuống dòng; bỏ mục trống. */
+const splitOption = (values) =>
+  values
+    .flatMap((v) => v.split(/[\n,]/))
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+
+/**
  * Lệnh-con: `run({ target, values })` trả { exitCode, json, text }.
- * `target` là thư mục lô (`target: 'dir'`, mặc định) hoặc tệp ticket (`target: 'file'`).
+ * `target` là thư mục lô (`target: 'dir'`, mặc định), tệp ticket (`target: 'file'`) hoặc tệp bản đồ (`target: 'map'`, chỉ đọc).
  * `json` in khi có --json, `text` in khi không. Ném UsageError khi gọi sai.
  */
 const COMMANDS = {
@@ -149,6 +258,7 @@ const COMMANDS = {
     description:
       'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
       'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
     options: LIMIT_OPTIONS,
@@ -157,7 +267,7 @@ const COMMANDS = {
       const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
       return {
         exitCode: batch.ok ? 0 : 1,
-        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors },
+        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
       };
     },
@@ -165,8 +275,9 @@ const COMMANDS = {
   frontier: {
     usage: 'frontier <thư-mục-lô> [--song-song N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song), ticket nên ghi bi-chan kèm lý do, ' +
-      'ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song, vùng chạm: không nhận ticket đụng ' +
+      'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
+      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
       `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
       'Lô có lỗi (kể cả ticket sẵn sàng vượt giới hạn tiêu chí, xem lệnh-con kiem) thì thoát 1.',
     options: { 'song-song': { type: 'string' }, ...LIMIT_OPTIONS },
@@ -193,6 +304,7 @@ const COMMANDS = {
           frontier: state.frontier.map(brief),
           runnable: state.runnable.map(brief),
           running: state.running.map(brief),
+          held: state.held.map((h) => ({ ...brief(h.ticket), conflicts: h.conflicts })),
           markBlocked: state.markBlocked.map((b) => ({ ...brief(b.ticket), roots: b.roots, reason: b.reason })),
           waiting: state.waiting.map((w) => ({ ...brief(w.ticket), waitingOn: w.waitingOn })),
           done: state.done,
@@ -207,6 +319,10 @@ const COMMANDS = {
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
       'mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại; ticket thiếu số đo liệt kê riêng, không tính. ' +
+      `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
+      'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
+      '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
+      'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: LIMIT_OPTIONS,
     run({ target: dir, values }) {
@@ -222,15 +338,165 @@ const COMMANDS = {
       }
       const entries = batchMetrics(batch.tickets, files);
       const summary = aggregateMetrics(entries);
+      const { marks, error: marksError } = readMarksFile(dir);
+      const batchSummary = aggregateBatch(entries, marks);
       return {
         exitCode: 0,
         json: {
           ok: true,
           dir,
-          tickets: entries.map((e) => ({ number: e.number, file: e.file, status: e.status, timing: e.metrics.timing, failures: e.metrics.failures })),
+          tickets: entries.map((e) => ({
+            number: e.number,
+            file: e.file,
+            status: e.status,
+            timing: e.metrics.timing,
+            failures: e.metrics.failures,
+            extra: e.extra,
+          })),
           summary,
+          batch: batchSummary,
+          marks,
+          ...(marksError ? { marksError } : {}),
         },
-        text: formatMetricsSummary(summary),
+        text: [
+          formatMetricsSummary(summary),
+          formatBatchSummary(batchSummary),
+          ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
+        ].join('\n'),
+      };
+    },
+  },
+  'moc-lo': {
+    usage: 'moc-lo <thư-mục-lô> [--bat-dau <epoch giây>] [--ket-thuc <epoch giây>] [--kiem-day-du "<giây>,<xanh|do>"]... [--json]',
+    description:
+      `Ghi mốc của lô vào tệp ${MARKS_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket). ` +
+      '--bat-dau là mốc bắt đầu lô, --ket-thuc là mốc ticket cuối gộp xong (đều là epoch giây do người gọi đo; công cụ không xem đồng hồ); ' +
+      '--kiem-day-du là một lượt kiểm đầy đủ sau đợt gộp, "<số giây>,<xanh|do>", lặp được để thêm nhiều lượt ' +
+      '(mỗi lần gọi nối thêm vào danh sách; lượt kiểm không bao giờ cộng vào ticket nào). ' +
+      'Cần ít nhất một tuỳ chọn; mốc truyền lại thì thay mốc cũ. ' +
+      'Số không phải số không âm, kết quả khác xanh/do, kết thúc sớm hơn bắt đầu (kể cả so với mốc đã ghi) hay tệp mốc cũ hỏng thì thoát 2, không ghi. ' +
+      'Xem kết quả bằng lệnh-con tong-hop.',
+    options: { 'bat-dau': { type: 'string' }, 'ket-thuc': { type: 'string' }, 'kiem-day-du': { type: 'string', multiple: true } },
+    run({ target: dir, values }) {
+      const checks = values['kiem-day-du'] ?? [];
+      if (values['bat-dau'] === undefined && values['ket-thuc'] === undefined && checks.length === 0) {
+        throw new UsageError('Cần ít nhất một trong --bat-dau, --ket-thuc, --kiem-day-du.');
+      }
+      const startedAt = values['bat-dau'] === undefined ? undefined : parseSeconds('bat-dau', values['bat-dau']);
+      const finishedAt = values['ket-thuc'] === undefined ? undefined : parseSeconds('ket-thuc', values['ket-thuc']);
+      const addFullChecks = checks.map(parseFullCheck);
+      const existing = readMarksFile(dir);
+      if (existing.error) throw new UsageError(`tệp mốc hiện có không đọc được, không ghi đè: ${existing.error}`);
+      const updated = updateMarks(existing.marks, { startedAt, finishedAt, addFullChecks });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = path.join(dir, MARKS_FILE);
+      // Ghi qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp mốc ghi dở.
+      const tmp = `${file}.tf-tmp`;
+      fs.writeFileSync(tmp, formatMarks(updated.marks));
+      fs.renameSync(tmp, file);
+      const m = updated.marks;
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, marks: m },
+        text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
+      };
+    },
+  },
+  treo: {
+    usage:
+      'treo <thư-mục-lô> --bay-gio <epoch giây> --agent "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]"... [--nguong S] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc, không xem đồng hồ, không gọi git. Tìm agent đang im lặng quá ngưỡng và cần hỏi lại. --bay-gio là thời điểm hiện tại, ' +
+      '--agent là một agent đang chạy kèm thời điểm hoạt động gần nhất và (nếu có) thời điểm đã hỏi lại gần nhất, lặp được cho từng agent ' +
+      '(mọi thời điểm là epoch giây nguyên không âm do người gọi truyền). Im lặng = bây giờ − hoạt động gần nhất; agent cần hỏi lại khi im lặng ' +
+      'LỚN HƠN ngưỡng (đúng bằng ngưỡng không tính) và chưa được hỏi trong lần im lặng này (không có thời điểm đã hỏi, hoặc đã hỏi trước hoạt động gần nhất: ' +
+      'agent có hoạt động mới sau lần hỏi thì tính lại từ đầu). Kết quả (khoá "ask" trong JSON: tên và "silentSeconds") dùng để ghi sự cố treo của ticket; ' +
+      'khoá "agents" liệt kê mọi agent đã xét kèm "needsAsk". ' +
+      `Ngưỡng lấy từ --nguong (số nguyên giây từ 1), không có thì từ silenceThresholdSeconds trong ${CONFIG_FILE} của repo ` +
+      `(--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.silenceThresholdSeconds}. ` +
+      'Thiếu --bay-gio hay --agent, thời điểm không đọc được, hoạt động gần nhất hay đã-hỏi-lúc nằm sau thời điểm hiện tại, ngưỡng sai, ' +
+      'tên agent trống hoặc trùng thì thoát 2 kèm lý do, không in kết quả.',
+    options: { 'bay-gio': { type: 'string' }, agent: { type: 'string', multiple: true }, nguong: { type: 'string' }, repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values['bay-gio'] === undefined) throw new UsageError('Thiếu --bay-gio (thời điểm hiện tại, epoch giây).');
+      if (values.agent === undefined) throw new UsageError('Thiếu --agent (ít nhất một agent đang chạy).');
+      const now = parseEpoch('thời điểm hiện tại (--bay-gio)', values['bay-gio']);
+      const agents = values.agent.map(parseAgentSpec);
+      const { thresholdSeconds, source } = resolveSilenceThreshold(dir, values);
+      const result = silentAgents({ now, agents, thresholdSeconds });
+      if (!result.ok) throw new UsageError(result.errors.join('; '));
+      return {
+        exitCode: 0,
+        json: { ok: true, now: result.now, thresholdSeconds, thresholdSource: source, agents: result.agents, ask: result.ask },
+        text: formatSilence(result, { thresholdSource: source }),
+      };
+    },
+  },
+  'ban-do': {
+    target: 'map',
+    usage: 'ban-do <tệp-bản-đồ> [--json]',
+    description:
+      'Chỉ đọc, không gọi git. Đọc tệp bản đồ hệ thống (định dạng ở đầu lib/tickets/map.mjs: dòng "**Commit:** <mã>", rồi mỗi vùng một mục ' +
+      '"## <tên vùng>" với "**Mô tả:**", "**Đường dẫn:**", "**Tệp chính:**", "**Quy ước:**", "**Lệnh test:**") và in mã commit cùng các vùng ' +
+      '(khoá "commit" và "areas" trong JSON, mỗi vùng đủ các phần). Bản đồ thiếu dòng commit, trùng tên vùng (sau khi bỏ dấu, hoa thường) ' +
+      'hay vùng thiếu mẫu đường dẫn thì báo lỗi nêu rõ chỗ sai và thoát 1.',
+    run({ target: file }) {
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      return { exitCode: 0, json: { ok: true, file, commit: map.commit, areas: map.areas }, text: formatMapList(map) };
+    },
+  },
+  'ban-do-vung-cu': {
+    target: 'map',
+    usage: 'ban-do-vung-cu <tệp-bản-đồ> --tep "<tệp>,<tệp>…" [--tep …]... [--json]',
+    description:
+      'Chỉ đọc, không gọi git. Nhận danh sách tệp đã đổi do người gọi truyền (tính từ commit ghi trong bản đồ, ví dụ bằng git diff --name-only ngoài công cụ) ' +
+      'và in vùng nào cần dò lại (vùng có ít nhất một mẫu đường dẫn khớp, theo thứ tự trong bản đồ, kèm các tệp khớp; một tệp có thể thuộc nhiều vùng) ' +
+      'cùng các tệp không thuộc vùng nào (khoá "areas", "unmapped", "none" trong JSON). --tep lặp được, mỗi giá trị là một hay nhiều tệp cách nhau dấu phẩy ' +
+      'hoặc xuống dòng (tên tệp không được chứa dấu phẩy); "" là danh sách rỗng: không vùng nào cần dò lại. Đường dẫn tuyệt đối hay có ".." thì thoát 2. ' +
+      'Bản đồ có lỗi thì thoát 1 (xem lệnh-con ban-do).',
+    options: { tep: { type: 'string', multiple: true } },
+    run({ target: file, values }) {
+      if (values.tep === undefined) throw new UsageError('Thiếu --tep (danh sách tệp đã đổi; "" là rỗng).');
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      const result = staleAreas(map, splitOption(values.tep));
+      if (result.rejected.length > 0) {
+        throw new UsageError(`--tep có tên tệp không hợp lệ (phải là đường dẫn tương đối, không có ".."): ${result.rejected.join(', ')}`);
+      }
+      return {
+        exitCode: 0,
+        json: {
+          ok: true,
+          file,
+          commit: map.commit,
+          none: result.areas.length === 0,
+          changed: result.changed,
+          areas: result.areas,
+          unmapped: result.unmapped,
+        },
+        text: formatStaleAreas(map, result),
+      };
+    },
+  },
+  'ban-do-trich': {
+    target: 'map',
+    usage: 'ban-do-trich <tệp-bản-đồ> --vung "<vùng>,<vùng>…" [--vung …]... [--json]',
+    description:
+      'Chỉ đọc, không gọi git. In phần bản đồ của đúng các vùng được hỏi (đủ mô tả, đường dẫn, tệp chính, quy ước, lệnh test), theo thứ tự trong bản đồ; ' +
+      'tên so không phân biệt hoa thường và dấu, như vùng chạm của ticket. --vung lặp được, mỗi giá trị là một hay nhiều tên cách nhau dấu phẩy. ' +
+      'Tên không có trong bản đồ được liệt kê riêng (khoá "missing" trong JSON), không làm lệnh thất bại. ' +
+      'Bản đồ có lỗi thì thoát 1 (xem lệnh-con ban-do).',
+    options: { vung: { type: 'string', multiple: true } },
+    run({ target: file, values }) {
+      if (values.vung === undefined) throw new UsageError('Thiếu --vung (danh sách tên vùng).');
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      const result = extractAreas(map, splitOption(values.vung));
+      return {
+        exitCode: 0,
+        json: { ok: true, file, commit: map.commit, areas: result.areas, missing: result.missing },
+        text: formatExtract(map, result),
       };
     },
   },
@@ -239,15 +505,22 @@ const COMMANDS = {
     usage:
       'ghi <tệp-ticket> --trang-thai <s> [--sua N] [--test "…"] [--review "…"] [--model "…"] [--nhanh "…"] [--ly-do "…"] ' +
       '[--tg-thuc-hien S] [--tg-test S] [--tg-review S] [--tg-gop S] [--tg-sua-lai S] [--truot "hook,test,…"] ' +
+      '[--tg-cho S] [--tg-tam-dung S] [--treo "<số lần>,<tổng giây>"] [--kiem-bang "…"] [--muc-tieu S] [--repo <thư-mục-repo>] ' +
       '[--tich-het | --tich 1,3] [--json]',
     description:
       'Ghi vào tệp ticket: đổi dòng trạng thái, thêm hoặc thay mục "## Kết quả" cuối tệp (luôn đúng một mục); ' +
       '--tich-het / --tich tích tiêu chí (số thứ tự từ 1). Trạng thái hỏng và bi-chan phải có --ly-do. ' +
-      '--tg-* là số giây từng chặng (thực hiện, test, review, gộp, sửa lại) do người gọi đo, tổng tự cộng; ' +
-      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit; ' +
-      'một loại có thể lặp; "" là không trượt lần nào). Cả hai ghi vào mục kết quả, mục này được thay trọn mỗi lần ghi ' +
-      'nên truyền đủ số đo ở lần ghi cuối. ' +
-      'Trạng thái sai hay tuỳ chọn sai (số giây không phải số không âm, loại lý do lạ) thì thoát 2, không ghi.',
+      '--tg-* năm chặng (thực hiện, test, review, gộp, sửa lại) là số giây từng chặng do người gọi đo, tổng tự cộng; ' +
+      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit, kiem-dot-gop; ' +
+      'một loại có thể lặp; "" là không trượt lần nào). ' +
+      '--tg-cho và --tg-tam-dung là số giây chờ và tạm dừng theo yêu cầu, ghi riêng và KHÔNG cộng vào tổng thời gian làm; ' +
+      '--treo là sự cố treo, "<số lần>,<tổng giây>" (không tính là lần trượt); ' +
+      '--kiem-bang là một dòng nói ticket được kiểm bằng gì (test liên quan, hook, lượt kiểm của đợt gộp). ' +
+      'Khi có --tg-* của các chặng và tổng làm (cộng các chặng đã truyền) lớn hơn mục tiêu thì ghi thêm dòng "Vượt mục tiêu" kèm chặng dài nhất và số giây; ' +
+      `mục tiêu lấy từ --muc-tieu (giây), không có thì từ ticketTargetSeconds trong ${CONFIG_FILE} của repo ` +
+      `(--repo hoặc repo chứa tệp ticket), không có thì ${DEFAULTS.ticketTargetSeconds}. ` +
+      'Mục kết quả được thay trọn mỗi lần ghi nên truyền đủ số đo ở lần ghi cuối. ' +
+      'Trạng thái sai hay tuỳ chọn sai (số giây âm hay không phải số, loại lý do lạ, --treo sai dạng) thì thoát 2, không ghi.',
     options: {
       'trang-thai': { type: 'string' },
       sua: { type: 'string' },
@@ -258,6 +531,12 @@ const COMMANDS = {
       'ly-do': { type: 'string' },
       ...Object.fromEntries(Object.keys(DURATION_OPTIONS).map((o) => [o, { type: 'string' }])),
       truot: { type: 'string' },
+      'tg-cho': { type: 'string' },
+      'tg-tam-dung': { type: 'string' },
+      treo: { type: 'string' },
+      'kiem-bang': { type: 'string' },
+      'muc-tieu': { type: 'string' },
+      repo: { type: 'string' },
       'tich-het': { type: 'boolean', default: false },
       tich: { type: 'string' },
     },
@@ -275,10 +554,20 @@ const COMMANDS = {
       }
       const failures =
         values.truot === undefined ? undefined : values.truot.split(',').map((k) => k.trim()).filter((k) => k !== '');
+      const waitSeconds = values['tg-cho'] === undefined ? undefined : parseSeconds('tg-cho', values['tg-cho']);
+      const pausedSeconds = values['tg-tam-dung'] === undefined ? undefined : parseSeconds('tg-tam-dung', values['tg-tam-dung']);
+      const hangs = values.treo === undefined ? undefined : parseHangs(values.treo);
+      // Mục tiêu chỉ cần khi có thời gian các chặng để so (dòng "vượt mục tiêu"); --muc-tieu sai vẫn báo lỗi.
+      const target = Object.keys(durations).length || values['muc-tieu'] !== undefined ? resolveTargetSeconds(file, values) : null;
       const input = {
         status: values['trang-thai'],
         durations: Object.keys(durations).length ? durations : undefined,
         failures,
+        waitSeconds,
+        pausedSeconds,
+        hangs,
+        verifiedBy: values['kiem-bang'],
+        targetSeconds: target?.targetSeconds,
         fixAttempts,
         test: values.test,
         review: values.review,
@@ -306,6 +595,7 @@ const COMMANDS = {
       const { ticket } = parseTicket(path.basename(file), after);
       const label = ticket.number === null ? path.basename(file) : formatTicketNumber(ticket.number);
       const ticked = ticket.criteria.filter((c) => c.done).length;
+      const over = overTarget(checked.result.durations, checked.result.targetSeconds);
       return {
         exitCode: 0,
         json: {
@@ -315,6 +605,11 @@ const COMMANDS = {
           // Chỉ có khóa số đo khi người gọi truyền số đo: đầu ra khi không truyền giữ nguyên như trước.
           ...(checked.result.durations ? { durations: checked.result.durations } : {}),
           ...(checked.result.failures ? { failures: checked.result.failures } : {}),
+          ...(checked.result.waitSeconds !== undefined ? { waitSeconds: checked.result.waitSeconds } : {}),
+          ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
+          ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
+          ...(checked.result.verifiedBy ? { verifiedBy: checked.result.verifiedBy } : {}),
+          ...(over ? { overTarget: over } : {}),
           changed: after !== before,
           criteria: { done: ticked, total: ticket.criteria.length },
         },
@@ -325,7 +620,7 @@ const COMMANDS = {
 };
 
 function usage() {
-  const lines = ['Cách dùng: node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]', '', 'Lệnh-con:'];
+  const lines = ['Cách dùng: node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]', '', 'Lệnh-con:'];
   for (const c of Object.values(COMMANDS)) lines.push(`  ${c.usage}`, `      ${c.description}`);
   lines.push('', 'Mã thoát: 0 được (lô hợp lệ / đã ghi), 1 lô có lỗi, 2 gọi sai.');
   return lines.join('\n');
@@ -357,8 +652,9 @@ function main(argv) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  const wantsFile = command.target === 'file';
-  if (positionals.length !== 1) return fail(wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
+  const isMap = command.target === 'map';
+  const wantsFile = command.target === 'file' || isMap;
+  if (positionals.length !== 1) return fail(isMap ? 'Cần đúng một tệp bản đồ.' : wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
   const target = positionals[0];
   if (wantsFile) {
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return fail(`Không phải tệp: ${target}`);
@@ -371,7 +667,7 @@ function main(argv) {
     result = command.run({ target, values });
   } catch (err) {
     if (err instanceof UsageError) return fail(err.message);
-    return fail(`${wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
+    return fail(`${isMap ? 'Không đọc được tệp bản đồ' : wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
   }
   process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
   process.exitCode = result.exitCode;

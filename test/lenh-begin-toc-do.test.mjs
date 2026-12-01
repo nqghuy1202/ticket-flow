@@ -1,5 +1,5 @@
 // Kiểm cấu trúc phần "tốc độ" của lệnh /begin (commands/begin.md): kiểm nhánh đích trước khi giao, lời giao việc
-// theo cấu hình, cổng kiểm chạy test cùng lúc với review, bỏ lượt test sau gộp, truyền số đo khi ghi kết quả.
+// theo cấu hình, cổng kiểm của ticket (review độc lập), truyền số đo khi ghi kết quả.
 // Mỗi điểm có hàm kiểm trả danh sách thiếu sót; test chạy hàm trên tệp thật (phải rỗng) và trên bản đã bị phá
 // một ý (phải đỏ đúng chỗ). Các điều kiện dùng lệnh git và lệnh ghi của tài liệu được chạy thật trên thư mục tạm.
 import test from 'node:test';
@@ -148,7 +148,7 @@ test('điều kiện "nhánh lô vừa cắt" của bước kiểm nhánh đích
 // ---------- Tiêu chí 2: lời giao việc theo cấu hình ----------
 
 const ASSIGNMENT = [
-  { label: 'lệnh kiểm của hook từ repo.hookChecks', tests: [/`repo\.hookChecks`/, /ngay sau thay đổi đầu tiên và trước mỗi lần commit/, /không có lệnh kiểm của hook/] },
+  { label: 'hook commit và lệnh của hook từ repo.commitHook, repo.hookChecks', tests: [/`repo\.commitHook`/, /`repo\.hookChecks`/, /không có lệnh kiểm của hook/] },
   { label: 'cách tìm tài liệu ghép từ repo.docCouplingRule', tests: [/`repo\.docCouplingRule`/, /không trống/] },
   { label: 'cờ Astryx từ repo.astryx', tests: [/`repo\.astryx`/, /Astryx/, /không thêm thư viện giao diện khác/] },
   { label: 'bộ quy tắc giao diện khi repo.webUi bật', tests: [/`repo\.webUi` bật/, /\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/quy-tac-giao-dien\.md/, /GD-1 đến GD-5/] },
@@ -156,10 +156,10 @@ const ASSIGNMENT = [
   { label: 'hướng dẫn repo đích thắng', tests: [/hướng dẫn của repo đích thắng/] },
 ];
 
-test('lời giao việc nêu cách tìm tài liệu ghép, lệnh kiểm của hook, cờ Astryx và bộ quy tắc giao diện theo cấu hình', () => {
+test('lời giao việc nêu cách tìm tài liệu ghép, hook commit và lệnh của hook, cờ Astryx và bộ quy tắc giao diện theo cấu hình', () => {
   const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
   assertDetects(s, ASSIGNMENT, [
-    ['lệnh kiểm của hook từ repo.hookChecks', '`repo.hookChecks`', 'danh sách'],
+    ['hook commit và lệnh của hook từ repo.commitHook, repo.hookChecks', '`repo.hookChecks`', 'danh sách'],
     ['cách tìm tài liệu ghép từ repo.docCouplingRule', '`repo.docCouplingRule`', 'cách tìm'],
     ['cờ Astryx từ repo.astryx', '`repo.astryx`', 'cờ'],
     ['bộ quy tắc giao diện khi repo.webUi bật', '`repo.webUi` bật', 'repo có giao diện'],
@@ -182,78 +182,25 @@ test('mọi trường repo.* nhắc trong lệnh là trường cấu hình có t
   assert.ok(TEXT.includes(`${CODES[0]} đến ${CODES.at(-1)}`), 'lệnh nên nêu dải mã quy tắc');
 });
 
-// ---------- Tiêu chí 3: cổng kiểm chạy test cùng lúc với review ----------
+// ---------- Tiêu chí 3: cổng kiểm của ticket chỉ còn commit và review ----------
+// Phần "không còn chạy test từng ticket, lượt kiểm đầy đủ sau gộp" kiểm ở lenh-begin-cong-kiem-hai-tang.test.mjs.
 
 const GATE = [
-  { label: 'test và review chạy cùng lúc', tests: [/CÙNG LÚC/, /trong cùng một lượt/] },
-  { label: 'người điều phối tự chạy lệnh test', tests: [/Người điều phối TỰ chạy lệnh test trong worktree ticket \(không tin báo cáo của agent\)/] },
   { label: 'gọi agent review', tests: [/`ticket-flow:reviewer`/] },
-  { label: 'test đỏ thì bỏ kết luận review lần đó', tests: [/Test đỏ: BỎ kết luận của review lần đó/, /trượt loại `test`/] },
-  { label: 'test xanh và review ĐẠT thì gộp', tests: [/Test xanh \(hoặc không có lệnh test\) và `KẾT LUẬN: ĐẠT`: sang bước 5/] },
-  { label: 'test xanh và review TRƯỢT thì trượt loại review', tests: [/Test xanh và `TRƯỢT`: trượt loại `review`/] },
-  { label: 'review không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/] },
-  { label: 'không có lệnh test thì chỉ còn review', tests: [/`testCommand` trống thì bỏ phần test.*chỉ còn review/] },
+  { label: 'review ĐẠT thì gộp', tests: [/`KẾT LUẬN: ĐẠT`: sang bước 5/] },
+  { label: 'review TRƯỢT thì trượt loại review', tests: [/`TRƯỢT`: trượt loại `review`/] },
+  { label: 'review không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô/] },
 ];
 
-test('cổng kiểm chạy test cùng lúc với review và bỏ kết luận review khi test đỏ', () => {
+test('cổng kiểm của ticket: review quyết đạt hay trượt, review không chạy đủ bộ test', () => {
   const s4 = section(TEXT, 'Bước 4');
   assertDetects(s4, GATE, [
-    ['test và review chạy cùng lúc', 'CÙNG LÚC', 'sau đó'],
     ['gọi agent review', '`ticket-flow:reviewer`', 'một agent'],
-    ['test đỏ thì bỏ kết luận review lần đó', 'BỎ kết luận của review lần đó', 'ghi nhận kết luận'],
+    ['review ĐẠT thì gộp', 'sang bước 5', 'xong'],
     ['review không chạy lại đủ bộ test', 'Không chạy lại đủ bộ test', 'Chạy đủ bộ test'],
-    ['không có lệnh test thì chỉ còn review', 'chỉ còn review', ''],
   ]);
-  // Lời giao review không còn bảo agent review chạy đủ bộ test hay đưa lệnh test đầy đủ.
+  // Lời giao review không bảo agent review chạy đủ bộ test hay đưa lệnh test đầy đủ.
   assert.doesNotMatch(s4, /chỉ đưa[^\n]*lệnh test/);
-  assert.doesNotMatch(s4, /Test xanh thì gọi agent/);
-  // Review và test đều có trong mục chạy chung; khai báo "test đỏ" đứng trong mục quyết định sau khi cả hai xong.
-  assert.ok(s4.indexOf('Đợi cả hai xong') > s4.indexOf('CÙNG LÚC'));
-});
-
-// ---------- Tiêu chí 4: bỏ lượt test sau gộp ----------
-
-const POST_MERGE = [
-  { label: 'điều kiện: đầu nhánh lô lúc gộp vẫn là điểm đã cắt nhánh ticket', tests: [/đầu nhánh lô lúc gộp vẫn là điểm đã cắt nhánh ticket/] },
-  { label: 'điều kiện đúng thì không chạy lại test', tests: [/KHÔNG chạy lại test/] },
-  { label: 'điều kiện sai thì chạy như cũ', tests: [/nhánh lô đã có thêm code của ticket khác, nên chạy lại lệnh test trên nhánh lô sau gộp như cũ/] },
-  { label: 'test đỏ sau gộp thì quay nhánh lô về đầu cũ', tests: [/reset --hard <đầu-trước-gộp>`, chỉ trên nhánh lô/, /trượt loại `test`/] },
-  { label: 'kết quả ghi rõ đã bỏ lượt test', tests: [/bỏ lượt sau gộp/] },
-];
-
-test('điều kiện bỏ lượt test sau gộp và trường hợp vẫn phải chạy được nêu rõ', () => {
-  const s5 = section(TEXT, 'Bước 5');
-  assertDetects(s5, POST_MERGE, [
-    ['điều kiện: đầu nhánh lô lúc gộp vẫn là điểm đã cắt nhánh ticket', 'đầu nhánh lô lúc gộp vẫn là điểm đã cắt nhánh ticket', 'nhánh lô đổi'],
-    ['điều kiện đúng thì không chạy lại test', 'KHÔNG chạy lại test', 'chạy lại test'],
-    ['điều kiện sai thì chạy như cũ', 'chạy lại lệnh test trên nhánh lô sau gộp như cũ', 'bỏ qua test'],
-    ['kết quả ghi rõ đã bỏ lượt test', 'bỏ lượt sau gộp', 'xong'],
-  ]);
-  // Đầu nhánh lô được nhớ TRƯỚC khi gộp (để so và để quay lại).
-  assert.ok(s5.indexOf('rev-parse HEAD') < s5.indexOf('merge --no-ff'));
-  assert.ok(s5.indexOf('merge --no-ff') < s5.indexOf('merge-base --is-ancestor'));
-});
-
-test('lệnh quyết định bỏ test sau gộp: thoát 0 khi nhánh lô chưa đổi từ điểm cắt, khác 0 khi ticket khác đã gộp (chạy thật trên repo tạm)', (t) => {
-  const cmd = inlineCommand(section(TEXT, 'Bước 5'), /merge-base --is-ancestor "<đầu-trước-gộp>"/);
-  const g = gitSandbox(t);
-  const headOfLot = () => g.ok(`git -C "${g.lot}" rev-parse HEAD`);
-  const decide = (wt, before) => g.sh(g.fill(cmd, { '<worktree>': wt, '<đầu-trước-gộp>': before })).status;
-
-  // Hai ticket cắt cùng một điểm của nhánh lô.
-  const wt1 = g.ticket('01');
-  const wt2 = g.ticket('02');
-  // Ticket 01 gộp khi đầu nhánh lô vẫn là điểm cắt: được bỏ lượt test.
-  const before1 = headOfLot();
-  assert.equal(decide(wt1, before1), 0, 'đầu nhánh lô vẫn là điểm cắt thì phải bỏ test');
-  g.mergeIntoLot('01');
-  // Ticket 02 gộp khi nhánh lô đã có ticket 01: phải chạy lại test.
-  const before2 = headOfLot();
-  assert.notEqual(before2, before1);
-  assert.notEqual(decide(wt2, before2), 0, 'nhánh lô đã đổi thì phải chạy lại test');
-  // Sau khi ticket 02 cập nhật theo nhánh lô (như bước 6) thì cây gộp lại giống cây nhánh ticket: bỏ được.
-  g.ok(`git merge -q --no-edit lo/feat`, wt2);
-  assert.equal(decide(wt2, before2), 0, 'nhánh ticket đã chứa đầu nhánh lô thì bỏ được lượt test');
 });
 
 // ---------- Tiêu chí 5: truyền số đo khi ghi kết quả ----------
@@ -269,7 +216,8 @@ function ghiCalls(text) {
 
 /** Vấn đề: lệnh ghi đạt/hỏng thiếu một tham số số đo, hay dùng tham số đo không có trong CLI (tên sai). */
 function metricProblems(text) {
-  const known = new Set([...PHASE_NAMES.map((n) => `--tg-${n}`), '--truot']);
+  // Chờ và tạm dừng (ticket 12) ghi riêng, không phải chặng làm, nhưng cũng là tham số `--tg-*` của lần ghi cuối.
+  const known = new Set([...PHASE_NAMES.map((n) => `--tg-${n}`), '--tg-cho', '--tg-tam-dung', '--truot']);
   const problems = [];
   for (const { line, flags, status } of ghiCalls(text)) {
     for (const f of flags.filter((x) => x.startsWith('--tg-') || x === '--truot' || x.startsWith('--truot'))) {
@@ -310,6 +258,9 @@ test('lệnh ghi đạt và hỏng của tài liệu chạy được thật và 
     '<s-review>': '30',
     '<s-gộp>': '5',
     '<s-sửa-lại>': '40',
+    '<s-chờ>': '7',
+    '<s-tạm-dừng>': '3',
+    '<số-lần-treo>,<tổng-giây-treo>': '1,700',
     '<loại-lý-do-các-lần-trượt>': 'test,review,test',
   };
   /** Tách chuỗi lệnh thành đối số, giữ nội dung trong dấu nháy kép làm một đối số. */
@@ -359,6 +310,8 @@ test('lệnh dặn ghi mốc thời gian từng chặng và ánh xạ mỗi ki�
   ]);
   // Mọi tên chặng và loại lý do của CLI đều được nhắc; mọi loại nhắc tới đều hợp lệ.
   for (const n of PHASE_NAMES) assert.ok(s.includes(`\`--tg-${n}\``), `thiếu --tg-${n}`);
+  // Mọi loại lý do của công cụ, kể cả `kiem-dot-gop` (kiểm đợt gộp), đều phải được lệnh begin nêu.
+  assert.ok(FAILURE_KIND_NAMES.includes('kiem-dot-gop'));
   for (const k of FAILURE_KIND_NAMES) assert.ok(s.includes(`\`${k}\``), `thiếu loại lý do ${k}`);
   const kinds = [...new Set([...TEXT.matchAll(/loại `([a-z-]+)`/g)].map((m) => m[1]))];
   assert.ok(kinds.length > 0);
