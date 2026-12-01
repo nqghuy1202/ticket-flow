@@ -273,11 +273,12 @@ test('tài liệu hướng dẫn nêu việc nhánh lô được đưa lên đ�
   assert.match(para, /`git merge --ff-only`/);
 });
 
-test('câu mở đầu của trang vào không còn ghi "test rồi review", nói test và review chạy cùng lúc; không tài liệu nào còn câu cũ', () => {
+test('câu mở đầu của trang vào nói cổng kiểm hai tầng (không còn "test rồi review" hay "test và review chạy cùng lúc); không tài liệu nào còn câu cũ', () => {
   const opening = readme.split('\n').find((l) => /cổng kiểm/.test(l));
   assert.ok(opening, 'README thiếu câu mở đầu nhắc cổng kiểm');
   assert.doesNotMatch(opening, /test rồi review/);
-  assert.match(opening, /test và review độc lập chạy cùng lúc/);
+  assert.doesNotMatch(opening, /test và review độc lập chạy cùng lúc/);
+  assert.match(opening, /cổng kiểm hai tầng \(từng ticket qua review độc lập; cả đợt gộp qua một lượt kiểm đầy đủ trên nhánh lô\)/);
   for (const f of ctx.files.filter((x) => /^(README|docs\/.+)\.md$/.test(x) || x === 'README.md')) {
     assert.doesNotMatch(ctx.read(f), /test rồi review/, `${f} còn câu "test rồi review"`);
   }
