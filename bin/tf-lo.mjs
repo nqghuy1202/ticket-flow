@@ -29,6 +29,7 @@ import {
   formatMapErrors,
   formatMapList,
   formatStaleAreas,
+  formatSilence,
   formatTicketNumber,
   isTicketFileName,
   normalizeCheckResult,
@@ -36,6 +37,7 @@ import {
   parseMap,
   parseMarks,
   parseTicket,
+  silentAgents,
   staleAreas,
   readBatch,
   updateMarks,
@@ -181,6 +183,36 @@ function readMarksFile(dir) {
   if (!fs.existsSync(file)) return { marks: null };
   const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
   return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Đọc một thời điểm epoch giây từ tuỳ chọn: chuỗi chữ số; giá trị quá lớn để là số nguyên an toàn sẽ bị phần kiểm đầu vào từ chối. */
+function parseEpoch(what, raw) {
+  if (!/^\d+$/.test(String(raw).trim())) throw new UsageError(`${what} phải là số giây epoch nguyên từ 0 trở lên: ${raw}`);
+  return Number(String(raw).trim());
+}
+
+/** Đọc "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]" của một agent, vd "agent-03=1700000100,1700000700". */
+function parseAgentSpec(raw) {
+  const eq = raw.lastIndexOf('=');
+  const name = eq < 0 ? '' : raw.slice(0, eq).trim();
+  if (eq < 0 || name === '') throw new UsageError(`--agent phải có dạng "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]" và tên không trống: ${raw}`);
+  const parts = raw.slice(eq + 1).split(',');
+  if (parts.length > 2) throw new UsageError(`--agent chỉ nhận tối đa hai thời điểm sau dấu "=": ${raw}`);
+  const lastActivityAt = parseEpoch(`hoạt động gần nhất của ${name}`, parts[0]);
+  const askedAt = parts.length === 2 ? parseEpoch(`thời điểm đã hỏi lại của ${name}`, parts[1]) : undefined;
+  return { name, lastActivityAt, askedAt };
+}
+
+/**
+ * Ngưỡng im lặng (giây): `--nguong` thắng; không có thì `silenceThresholdSeconds` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ thresholdSeconds: number, source: string }}
+ */
+function resolveSilenceThreshold(dir, values) {
+  if (values.nguong !== undefined) return { thresholdSeconds: parsePositiveInt('nguong', values.nguong), source: '--nguong' };
+  const config = readRepoConfig(dir, values, 'silenceThresholdSeconds');
+  if (config === null) return { thresholdSeconds: DEFAULTS.silenceThresholdSeconds, source: 'mặc định' };
+  return { thresholdSeconds: config.silenceThresholdSeconds, source: `cấu hình ${CONFIG_FILE}` };
 }
 
 /** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
@@ -367,6 +399,36 @@ const COMMANDS = {
         exitCode: 0,
         json: { ok: true, dir, file, marks: m },
         text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
+      };
+    },
+  },
+  treo: {
+    usage:
+      'treo <thư-mục-lô> --bay-gio <epoch giây> --agent "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]"... [--nguong S] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc, không xem đồng hồ, không gọi git. Tìm agent đang im lặng quá ngưỡng và cần hỏi lại. --bay-gio là thời điểm hiện tại, ' +
+      '--agent là một agent đang chạy kèm thời điểm hoạt động gần nhất và (nếu có) thời điểm đã hỏi lại gần nhất, lặp được cho từng agent ' +
+      '(mọi thời điểm là epoch giây nguyên không âm do người gọi truyền). Im lặng = bây giờ − hoạt động gần nhất; agent cần hỏi lại khi im lặng ' +
+      'LỚN HƠN ngưỡng (đúng bằng ngưỡng không tính) và chưa được hỏi trong lần im lặng này (không có thời điểm đã hỏi, hoặc đã hỏi trước hoạt động gần nhất: ' +
+      'agent có hoạt động mới sau lần hỏi thì tính lại từ đầu). Kết quả (khoá "ask" trong JSON: tên và "silentSeconds") dùng để ghi sự cố treo của ticket; ' +
+      'khoá "agents" liệt kê mọi agent đã xét kèm "needsAsk". ' +
+      `Ngưỡng lấy từ --nguong (số nguyên giây từ 1), không có thì từ silenceThresholdSeconds trong ${CONFIG_FILE} của repo ` +
+      `(--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.silenceThresholdSeconds}. ` +
+      'Thiếu --bay-gio hay --agent, thời điểm không đọc được, hoạt động gần nhất hay đã-hỏi-lúc nằm sau thời điểm hiện tại, ngưỡng sai, ' +
+      'tên agent trống hoặc trùng thì thoát 2 kèm lý do, không in kết quả.',
+    options: { 'bay-gio': { type: 'string' }, agent: { type: 'string', multiple: true }, nguong: { type: 'string' }, repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values['bay-gio'] === undefined) throw new UsageError('Thiếu --bay-gio (thời điểm hiện tại, epoch giây).');
+      if (values.agent === undefined) throw new UsageError('Thiếu --agent (ít nhất một agent đang chạy).');
+      const now = parseEpoch('thời điểm hiện tại (--bay-gio)', values['bay-gio']);
+      const agents = values.agent.map(parseAgentSpec);
+      const { thresholdSeconds, source } = resolveSilenceThreshold(dir, values);
+      const result = silentAgents({ now, agents, thresholdSeconds });
+      if (!result.ok) throw new UsageError(result.errors.join('; '));
+      return {
+        exitCode: 0,
+        json: { ok: true, now: result.now, thresholdSeconds, thresholdSource: source, agents: result.agents, ask: result.ask },
+        text: formatSilence(result, { thresholdSource: source }),
       };
     },
   },
