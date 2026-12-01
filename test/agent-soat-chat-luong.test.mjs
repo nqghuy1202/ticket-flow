@@ -134,7 +134,7 @@ const revCodeLines = (t) => lacking(section(t, 'Cách review'), [
 
 const NO_FULL_SUITE = [
   { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/] },
-  { label: 'người điều phối đã chạy bộ test', tests: [/người điều phối đã chạy/] },
+  { label: 'người điều phối chạy lượt kiểm đầy đủ sau gộp', tests: [/lượt kiểm đầy đủ do người điều phối chạy sau khi/] },
   { label: 'chỉ thử ca biên trên bản sao khi nghi một tiêu chí', tests: [/Chỉ khi nghi một tiêu chí/, /ca biên trên bản sao/] },
 ];
 

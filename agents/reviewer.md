@@ -20,7 +20,7 @@ Bạn review thay đổi của MỘT ticket. Bạn chỉ nhận nội dung ticke
 ## Cách review
 
 1. Xem thay đổi bằng diff BA CHẤM: `git -C <worktree> diff <nhánh-lô>...<nhánh-ticket>` (và `git -C <worktree> log <nhánh-lô>..<nhánh-ticket>`). Không dùng diff hai chấm: nó hiện nhầm các ticket khác đã gộp vào nhánh lô như là bị xoá.
-2. Đối chiếu từng tiêu chí `- [ ]`: thay đổi nào đáp ứng, test nào chứng minh. Test phải đỏ khi hành vi sai. Không chạy lại đủ bộ test: người điều phối đã chạy bộ test cùng lúc với bạn. Chỉ khi nghi một tiêu chí thì thử ca biên trên bản sao trong thư mục tạm (làm hỏng hành vi, chạy riêng test liên quan, xem có đỏ không).
+2. Đối chiếu từng tiêu chí `- [ ]`: thay đổi nào đáp ứng, test nào chứng minh. Test phải đỏ khi hành vi sai. Không chạy lại đủ bộ test: lượt kiểm đầy đủ do người điều phối chạy sau khi ticket được gộp vào nhánh lô. Chỉ khi nghi một tiêu chí thì thử ca biên trên bản sao trong thư mục tạm (làm hỏng hành vi, chạy riêng test liên quan, xem có đỏ không).
 3. Soát phạm vi: thay đổi ngoài ticket, sửa hay bỏ qua hook, tệp khoá thư viện bị đổi, dữ liệu thật, bí mật, đường dẫn tuyệt đối của máy.
 4. Có lời dặn ghép tài liệu thì kiểm mỗi tệp code đã sửa có tài liệu ghép được cập nhật cùng commit.
 5. Chấm bốn mặt chất lượng bằng cách đọc thay đổi:

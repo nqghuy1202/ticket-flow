@@ -192,7 +192,7 @@ const oldConstraintProblems = (text) => {
     { label: 'thử ca biên chỉ trên bản sao tạm', tests: [/sao chép worktree sang một thư mục tạm/, /Không bao giờ thử trên worktree thật/] },
   ]);
   out.push(...lacking(section(text, 'Cách review'), [
-    { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/, /người điều phối đã chạy/] },
+    { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/, /lượt kiểm đầy đủ do người điều phối chạy sau khi/] },
     { label: 'diff ba chấm', tests: [/diff BA CHẤM/] },
   ]));
   const f = fence(text);

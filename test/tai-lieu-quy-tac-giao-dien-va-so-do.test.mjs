@@ -233,7 +233,8 @@ test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, s�
 
 test('trang hướng dẫn mô tả kiểm nhánh đích, test chạy cùng review, bỏ lượt test sau gộp có điều kiện, khớp lệnh begin', () => {
   const begin = read('commands/begin.md');
-  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'merge-base --is-ancestor', 'BỎ kết luận của review', 'CÙNG LÚC']) {
+  // begin.md không còn "BỎ kết luận của review" và "CÙNG LÚC" (cổng kiểm đổi ở ticket 10); trang hướng dẫn còn tả cách cũ cho tới ticket tài liệu.
+  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'merge-base --is-ancestor']) {
     assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
   }
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
