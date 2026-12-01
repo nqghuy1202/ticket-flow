@@ -343,6 +343,9 @@ test('lệnh ghi đạt của tài liệu chạy được thật và ghi dòng "
     '<s-review>': '30',
     '<s-gộp>': '5',
     '<s-sửa-lại>': '0',
+    '<s-chờ>': '0',
+    '<s-tạm-dừng>': '0',
+    '<số-lần-treo>,<tổng-giây-treo>': '0,0',
     '<loại-lý-do-các-lần-trượt>': 'review,kiem-dot-gop',
     '<được kiểm bằng gì>': 'review độc lập ĐẠT; test liên quan; commit qua hook; lượt kiểm đầy đủ chạy sau đợt gộp',
   };
