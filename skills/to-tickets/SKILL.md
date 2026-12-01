@@ -78,6 +78,8 @@ Do NOT close or modify any parent issue.
 
 **Status:** ready-for-agent
 
+**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>
+
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
@@ -117,12 +119,14 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
   - Thêm `model: claude-fable-5-2` và `effort: medium` vào phần đầu tệp: model và mức suy luận mặc định của chặng suy nghĩ; chỉ có hiệu lực trong lượt chạy skill, các lượt sau quay về model của phiên.
   - Thêm mục này, gồm các ràng buộc viết ticket của gói: bốn ràng buộc đánh số, rồi ba ràng buộc về cỡ ticket và giao diện: ticket sẵn sàng cho agent có tối đa `maxCriteria` tiêu chí (lớn hơn thì tách), câu nhắc bộ quy tắc giao diện khi cấu hình nói repo có giao diện web (`repo.webUi`), ticket thêm thư viện giao diện vào repo đặt là cần người quyết.
+  - Mẫu ticket cục bộ (`local-ticket-template`) có thêm một dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` sau dòng `**Status:**`; đây là dòng công cụ đọc lô của gói đọc để xếp lịch theo vùng.
+  - Thêm khối ràng buộc chia ticket theo vùng: ticket sẵn sàng cho agent khai vùng chạm (tên vùng lấy từ bản đồ hệ thống khi repo có, không có thì đặt tên nhất quán trong lô); chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được, còn các phần nối tiếp trên cùng một vùng để chung một ticket trong giới hạn số tiêu chí; thêm ticket kiểm giao diện trên trình duyệt ở cuối lô khi repo có giao diện web và lô có ticket đổi phần hiển thị; hai nhánh xử lý tài liệu ghép theo cấu hình `repo.docUpdateTiming` (đưa tên tài liệu ghép dùng chung vào vùng chạm khi sửa cùng commit, không thêm câu nhắc sửa tài liệu vào từng ticket khi sửa cuối lô). Giới hạn số tiêu chí không đổi.
 
 Khi chạy trong gói ticket-flow:
 
 - Đọc cấu hình dự án ở `.claude/ticket-flow.json` trong repo đích để biết ngôn ngữ hội thoại, ngôn ngữ tài liệu, ngôn ngữ commit, thư mục làm việc, lệnh test, tệp thuật ngữ, thư mục ADR (nếu có) và cờ ghép code với tài liệu. Thiếu tệp này thì bảo người dùng chạy `/ticket-flow:setup` trước.
 - Tracker là markdown cục bộ theo hai tệp đi kèm; không cần chạy skill thiết lập của kho gốc. Chỉ dùng mẫu ticket cục bộ (`local-ticket-template`): mỗi ticket một tệp `<thư mục làm việc>/<tính-năng>/issues/<NN>-<slug>.md`; thư mục làm việc mặc định là `.scratch/`.
-- Hội thoại bằng ngôn ngữ hội thoại; nội dung ticket viết bằng ngôn ngữ tài liệu, giữ nguyên các nhãn của mẫu (`**What to build:**`, `**Blocked by:**`, `**Status:**`, danh sách `- [ ]`).
+- Hội thoại bằng ngôn ngữ hội thoại; nội dung ticket viết bằng ngôn ngữ tài liệu, giữ nguyên các nhãn của mẫu (`**What to build:**`, `**Blocked by:**`, `**Status:**`, `**Vùng chạm:**`, danh sách `- [ ]`).
 - Chỉ đặt hai trạng thái: `ready-for-agent` và `can-nguoi` (cần người quyết; `ready-for-human` là bí danh). Các trạng thái khác (`dang-chay`, `dat`, `hong`, `bi-chan`) do lệnh `/ticket-flow:begin` ghi; skill này không đặt.
 - Không tự commit, push hay deploy.
 - Quy tắc trong tệp hướng dẫn của repo đích (ví dụ `CLAUDE.md`, `AGENTS.md`) luôn thắng nội dung skill này.
@@ -133,6 +137,14 @@ Ràng buộc viết ticket (bắt buộc, thêm vào quy tắc lát cắt dọc 
 2. **Cần người quyết thì đánh dấu cần người:** ticket còn chờ quyết định của người (nghiệp vụ, chọn hướng, duyệt nội dung) đặt `**Status:** can-nguoi`, ghi rõ cần quyết điều gì; không bao giờ đặt `ready-for-agent` cho ticket đó.
 3. **Không dựa vào mạng hay thời gian thực:** tiêu chí không được cần mạng, dịch vụ ngoài hay thời gian thực (giờ hệ thống, ngày hôm nay, chờ hẹn giờ). Cần thời điểm hay dữ liệu ngoài thì nêu rằng test cho chúng làm đầu vào cố định.
 4. **Ghép code với tài liệu:** khi cấu hình bật cờ ghép code với tài liệu, mỗi ticket có thêm một câu nhắc agent, viết bằng ngôn ngữ tài liệu, ví dụ: "**Tài liệu:** với mỗi tệp code sửa, tìm tài liệu liên quan tới tệp đó và cập nhật trong cùng commit." Cờ tắt thì không thêm câu này.
+
+Ràng buộc chia ticket theo vùng (bắt buộc, cùng hiệu lực với bốn ràng buộc đánh số; đọc `repo.systemMap`, `repo.webUi`, `repo.docCoupling` và `repo.docUpdateTiming` ở `.claude/ticket-flow.json`):
+
+- **Khai vùng chạm:** mỗi ticket đặt `ready-for-agent` phải khai vùng chạm bằng dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` của mẫu ticket cục bộ. Tên vùng là nhãn, không phải đường dẫn tệp. Nguồn tên vùng: khi `repo.systemMap` khác null (repo có bản đồ hệ thống) thì đọc tệp bản đồ và dùng đúng tên vùng ở đó; không có bản đồ thì tự đặt tên và dùng nhất quán trong cả lô (cùng một vùng thì cùng một tên ở mọi ticket). Ticket không khai vùng bị lệnh kiểm lô của gói cảnh báo và không được bảo vệ khỏi xung đột khi chạy song song.
+- **Chỉ tách khi chạy song song được:** chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được; tách mà các phần vẫn chạm cùng một vùng thì người điều phối phải chạy lần lượt, không rút ngắn được tổng thời gian.
+- **Nối tiếp trên cùng một vùng thì chung một ticket:** các phần phải làm nối tiếp trên cùng một vùng để chung một ticket, miễn không vượt `maxCriteria`; chỉ khi vượt giới hạn mới tách theo ràng buộc giới hạn số tiêu chí, và phần sau ghi bị chặn bởi phần trước.
+- **Ticket kiểm giao diện trên trình duyệt ở cuối lô:** khi `repo.webUi` là true và lô có ít nhất một ticket đổi phần hiển thị, thêm một ticket kiểm giao diện trên trình duyệt ở cuối lô, bị chặn bởi mọi ticket đổi phần hiển thị trong lô; agent thực hiện từng ticket không mở trình duyệt. Trạng thái của ticket này theo quy tắc sẵn có: không có tiêu chí kiểm được bằng lệnh test thì đặt `can-nguoi`. Repo không có giao diện web, hoặc lô không có ticket đổi phần hiển thị, thì không thêm ticket này.
+- **Tài liệu ghép theo thời điểm sửa:** chỉ áp khi `repo.docCoupling` bật. Nếu `repo.docUpdateTiming` là `cung-commit`, đưa tên tài liệu ghép dùng chung (tài liệu mà nhiều ticket cùng phải sửa) vào vùng chạm của các ticket đó, để hai ticket cùng sửa một tài liệu không chạy song song, và giữ câu nhắc **Tài liệu:** của ràng buộc 4. Nếu là `cuoi-lo`, không thêm câu nhắc sửa tài liệu vào từng ticket và không đưa tên tài liệu ghép vào vùng chạm; việc cập nhật tài liệu gom về một bước cuối lô do người điều phối làm.
 
 Ràng buộc về cỡ ticket và giao diện (bắt buộc, cùng hiệu lực với bốn ràng buộc trên; đọc `maxCriteria` và `repo.webUi` ở `.claude/ticket-flow.json`):
 
