@@ -1,5 +1,6 @@
 // Kiểm cấu trúc hai agent (agents/implementer.md, agents/reviewer.md) sau khi thêm việc soát chất lượng:
-// kiểm hook sớm, chạy test gọn, bốn mặt tự soát, quy tắc giao diện, điều kiện trượt của review.
+// bốn mặt tự soát, quy tắc giao diện, điều kiện trượt của review. (Cách chạy test và cách ghi code của agent
+// thực hiện nằm ở test/agent-thuc-hien-gon.test.mjs.)
 // Mỗi điểm có hàm kiểm trả danh sách thiếu sót; test chạy hàm trên tệp thật (phải rỗng) và trên
 // bản đã bị phá một ý (phải đỏ đúng chỗ), nên test đỏ khi hành vi sai.
 import test from 'node:test';
@@ -40,18 +41,6 @@ function section(text, name) {
 
 // ---------- Điểm cần có ở agent thực hiện ----------
 
-const HOOK_EARLY = [
-  { label: 'dùng danh sách lệnh kiểm của hook được giao', tests: [/repo\.hookChecks/, /lệnh kiểm của hook/] },
-  { label: 'chạy ngay sau thay đổi đầu tiên', tests: [/ngay sau thay đổi đầu tiên/] },
-  { label: 'chạy lại trước mỗi lần commit', tests: [/trước mỗi lần commit/] },
-  { label: 'không có lệnh kiểm nào được giao thì bỏ bước và ghi vào báo cáo', tests: [/không có lệnh kiểm nào/, /bỏ bước này/] },
-];
-
-const LEAN_TESTS = [
-  { label: 'trong lúc viết chỉ chạy test liên quan', tests: [/trong lúc viết chỉ chạy test liên quan/] },
-  { label: 'chạy đủ bộ test đúng một lần trước khi commit', tests: [/đủ bộ test/, /đúng một lần trước khi commit/] },
-];
-
 const SELF_REVIEW = [
   { label: 'mặt logic và ca biên', tests: [/Logic và ca biên/, /giá trị biên/] },
   { label: 'mặt bảo mật (quyền, dữ liệu vào, bí mật, chèn lệnh hay truy vấn)', tests: [/Bảo mật/, /kiểm quyền/, /dữ liệu vào/, /bí mật/, /chèn lệnh hay chèn truy vấn/] },
@@ -76,25 +65,17 @@ const IMPL_UI = [
 ];
 
 const implText = () => load(IMPL).body;
-const implProblems = (t) => [
-  ...lacking(t, HOOK_EARLY),
-  ...lacking(section(t, 'Cách làm'), LEAN_TESTS),
-  ...lacking(section(t, 'Cách làm'), SELF_REVIEW),
-];
+const implProblems = (t) => lacking(section(t, 'Cách làm'), SELF_REVIEW);
 
 // Tiêu chí 1 --------------------------------------------------------------
 
-test('agent thực hiện có bước kiểm hook sớm và trước mỗi commit, test gọn, đủ bốn mặt tự soát', () => {
+test('agent thực hiện có đủ bốn mặt tự soát trước khi commit', () => {
   assert.deepEqual(implProblems(implText()), []);
 });
 
-test('agent thực hiện thiếu một ý của tiêu chí 1 thì hàm kiểm đỏ đúng ý', () => {
+test('agent thực hiện thiếu một ý của bước tự soát thì hàm kiểm đỏ đúng ý', () => {
   const t = implText();
   const cases = [
-    [t, 'ngay sau thay đổi đầu tiên', 'khi tiện', /chạy ngay sau thay đổi đầu tiên/],
-    [t, 'Lời giao việc không có lệnh kiểm nào', 'Lời giao việc trống', /không có lệnh kiểm nào/],
-    [t, 'trong lúc viết chỉ chạy test liên quan', 'trong lúc viết chạy mọi test', /chỉ chạy test liên quan/],
-    [t, 'đúng một lần trước khi commit', 'nhiều lần', /đúng một lần/],
     [t, 'Logic và ca biên', 'Logic', /mặt logic/],
     [t, 'Bảo mật', 'An toàn', /mặt bảo mật/],
     [t, 'chèn lệnh hay chèn truy vấn', 'tiêm mã', /mặt bảo mật/],
@@ -106,9 +87,6 @@ test('agent thực hiện thiếu một ý của tiêu chí 1 thì hàm kiểm �
     const problems = implProblems(break_(text, from, to));
     assert.ok(problems.some((p) => re.test(p)), `phá "${from}": mong ${re}; nhận ${JSON.stringify(problems)}`);
   }
-  // Trước mỗi lần commit: bỏ hết các lần nhắc thì đỏ.
-  const noCommitCheck = break_(t, 'trước mỗi lần commit', 'cuối ngày');
-  assert.ok(implProblems(noCommitCheck).some((p) => /trước mỗi lần commit/.test(p)));
 });
 
 // Tiêu chí 2 --------------------------------------------------------------
