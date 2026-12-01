@@ -5,26 +5,33 @@
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Chỉ lệnh-con `ghi` ghi đĩa (đúng tệp ticket được chỉ); các lệnh-con khác chỉ đọc.
+// Chỉ hai lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ) và `moc-lo` (đúng tệp mốc trong thư mục lô); các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
+  MARKS_FILE,
   PHASES,
   PHASE_NAMES,
+  aggregateBatch,
   aggregateMetrics,
   batchMetrics,
   batchState,
   formatBatch,
   formatBatchState,
+  formatBatchSummary,
+  formatMarks,
   formatMetricsSummary,
   formatTicketNumber,
   isTicketFileName,
+  normalizeCheckResult,
   overTarget,
+  parseMarks,
   parseTicket,
   readBatch,
+  updateMarks,
   tickCriteria,
   validateResult,
   writeResult,
@@ -153,6 +160,22 @@ function resolveTargetSeconds(file, values) {
   return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
 }
 
+/** Đọc "<giây>,<xanh|do>" của một lượt kiểm đầy đủ, vd "120,xanh". */
+function parseFullCheck(raw) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(.*?)\s*$/.exec(raw);
+  const result = m ? normalizeCheckResult(m[2]) : null;
+  if (!m || !result) throw new UsageError(`--kiem-day-du phải có dạng "<số giây>,<xanh|do>", vd "120,xanh": ${raw}`);
+  return { seconds: Number(m[1]), result };
+}
+
+/** Đọc tệp mốc của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
+function readMarksFile(dir) {
+  const file = path.join(dir, MARKS_FILE);
+  if (!fs.existsSync(file)) return { marks: null };
+  const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
 /** Đọc danh sách chỉ số tiêu chí 1-based "1,3" thành chỉ số 0-based. */
 function parseIndexes(raw) {
   const parts = String(raw).split(',').map((p) => p.trim());
@@ -234,6 +257,10 @@ const COMMANDS = {
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
       'mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại; ticket thiếu số đo liệt kê riêng, không tính. ' +
+      `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
+      'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
+      '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
+      'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: LIMIT_OPTIONS,
     run({ target: dir, values }) {
@@ -249,15 +276,67 @@ const COMMANDS = {
       }
       const entries = batchMetrics(batch.tickets, files);
       const summary = aggregateMetrics(entries);
+      const { marks, error: marksError } = readMarksFile(dir);
+      const batchSummary = aggregateBatch(entries, marks);
       return {
         exitCode: 0,
         json: {
           ok: true,
           dir,
-          tickets: entries.map((e) => ({ number: e.number, file: e.file, status: e.status, timing: e.metrics.timing, failures: e.metrics.failures })),
+          tickets: entries.map((e) => ({
+            number: e.number,
+            file: e.file,
+            status: e.status,
+            timing: e.metrics.timing,
+            failures: e.metrics.failures,
+            extra: e.extra,
+          })),
           summary,
+          batch: batchSummary,
+          marks,
+          ...(marksError ? { marksError } : {}),
         },
-        text: formatMetricsSummary(summary),
+        text: [
+          formatMetricsSummary(summary),
+          formatBatchSummary(batchSummary),
+          ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
+        ].join('\n'),
+      };
+    },
+  },
+  'moc-lo': {
+    usage: 'moc-lo <thư-mục-lô> [--bat-dau <epoch giây>] [--ket-thuc <epoch giây>] [--kiem-day-du "<giây>,<xanh|do>"]... [--json]',
+    description:
+      `Ghi mốc của lô vào tệp ${MARKS_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket). ` +
+      '--bat-dau là mốc bắt đầu lô, --ket-thuc là mốc ticket cuối gộp xong (đều là epoch giây do người gọi đo; công cụ không xem đồng hồ); ' +
+      '--kiem-day-du là một lượt kiểm đầy đủ sau đợt gộp, "<số giây>,<xanh|do>", lặp được để thêm nhiều lượt ' +
+      '(mỗi lần gọi nối thêm vào danh sách; lượt kiểm không bao giờ cộng vào ticket nào). ' +
+      'Cần ít nhất một tuỳ chọn; mốc truyền lại thì thay mốc cũ. ' +
+      'Số không phải số không âm, kết quả khác xanh/do, kết thúc sớm hơn bắt đầu (kể cả so với mốc đã ghi) hay tệp mốc cũ hỏng thì thoát 2, không ghi. ' +
+      'Xem kết quả bằng lệnh-con tong-hop.',
+    options: { 'bat-dau': { type: 'string' }, 'ket-thuc': { type: 'string' }, 'kiem-day-du': { type: 'string', multiple: true } },
+    run({ target: dir, values }) {
+      const checks = values['kiem-day-du'] ?? [];
+      if (values['bat-dau'] === undefined && values['ket-thuc'] === undefined && checks.length === 0) {
+        throw new UsageError('Cần ít nhất một trong --bat-dau, --ket-thuc, --kiem-day-du.');
+      }
+      const startedAt = values['bat-dau'] === undefined ? undefined : parseSeconds('bat-dau', values['bat-dau']);
+      const finishedAt = values['ket-thuc'] === undefined ? undefined : parseSeconds('ket-thuc', values['ket-thuc']);
+      const addFullChecks = checks.map(parseFullCheck);
+      const existing = readMarksFile(dir);
+      if (existing.error) throw new UsageError(`tệp mốc hiện có không đọc được, không ghi đè: ${existing.error}`);
+      const updated = updateMarks(existing.marks, { startedAt, finishedAt, addFullChecks });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = path.join(dir, MARKS_FILE);
+      // Ghi qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp mốc ghi dở.
+      const tmp = `${file}.tf-tmp`;
+      fs.writeFileSync(tmp, formatMarks(updated.marks));
+      fs.renameSync(tmp, file);
+      const m = updated.marks;
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, marks: m },
+        text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
       };
     },
   },
