@@ -149,6 +149,7 @@ const COMMANDS = {
     description:
       'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
       'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
     options: LIMIT_OPTIONS,
@@ -157,7 +158,7 @@ const COMMANDS = {
       const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
       return {
         exitCode: batch.ok ? 0 : 1,
-        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors },
+        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
       };
     },
@@ -165,8 +166,9 @@ const COMMANDS = {
   frontier: {
     usage: 'frontier <thư-mục-lô> [--song-song N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song), ticket nên ghi bi-chan kèm lý do, ' +
-      'ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song, vùng chạm: không nhận ticket đụng ' +
+      'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
+      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
       `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
       'Lô có lỗi (kể cả ticket sẵn sàng vượt giới hạn tiêu chí, xem lệnh-con kiem) thì thoát 1.',
     options: { 'song-song': { type: 'string' }, ...LIMIT_OPTIONS },
@@ -193,6 +195,7 @@ const COMMANDS = {
           frontier: state.frontier.map(brief),
           runnable: state.runnable.map(brief),
           running: state.running.map(brief),
+          held: state.held.map((h) => ({ ...brief(h.ticket), conflicts: h.conflicts })),
           markBlocked: state.markBlocked.map((b) => ({ ...brief(b.ticket), roots: b.roots, reason: b.reason })),
           waiting: state.waiting.map((w) => ({ ...brief(w.ticket), waitingOn: w.waitingOn })),
           done: state.done,

@@ -85,7 +85,7 @@ test('kiem: thoát 1 và nêu tệp, số tiêu chí, giới hạn khi có ticke
   assert.equal(human.code, 1, human.stdout + human.stderr);
   assert.match(human.stdout, /02-lon\.md/);
   assert.match(human.stdout, /6 tiêu chí.*giới hạn 5/);
-  assert.doesNotMatch(human.stdout, /01-ok\.md\n\s+-/);
+  assert.doesNotMatch(human.stdout.split('Cảnh báo')[0], /01-ok\.md\n\s+-/, 'ticket đúng giới hạn không nằm trong phần lỗi');
 
   const machine = run(['kiem', dir, '--json']);
   assert.equal(machine.code, 1);
