@@ -3,7 +3,8 @@
 //
 //   tf-config [show] [--json] [--repo <thư-mục>]      in cấu hình hiệu lực (đã điền mặc định)
 //   tf-config detect [--repo <thư-mục>]               in những gì dò được từ repo (JSON)
-//   tf-config propose [--set khoá=giá-trị]... [--repo] in bản đề xuất (JSON, có `uncertain`: trường dò không chắc, cần hỏi), không ghi
+//   tf-config propose [--set khoá=giá-trị]... [--repo] in bản đề xuất (JSON, có `uncertain`: trường dò không chắc, cần hỏi;
+//                                                      `downgrades`: mức suy luận chặng thực hiện cũ cao hơn mặc định, cần hỏi có hạ không), không ghi
 //   tf-config write [--set khoá=giá-trị]... [--repo]   ghi đúng bản đề xuất đó (chỉ sau khi người dùng duyệt)
 //
 // Mã thoát: 0 được; 1 repo chưa có cấu hình (show); 2 cấu hình hoặc tham số sai.
@@ -70,8 +71,12 @@ function overridesFromArgs() {
 
 function proposal() {
   const { file, raw } = readExisting();
-  const detection = detectRepo(snapshotRepo(repo));
   const overrides = overridesFromArgs();
+  // Cấu hình cũ (đã chốt) gợi ý thêm cho dò thời điểm sửa tài liệu ghép.
+  const detection = detectRepo(snapshotRepo(repo), {
+    docCoupling: getPath(raw ?? {}, 'repo.docCoupling'),
+    docCouplingRule: getPath(raw ?? {}, 'repo.docCouplingRule'),
+  });
   const p = buildProposal({ existing: raw, detected: detection.values, overrides });
   // Trường dò không chắc mà cấu hình cũ đã có giá trị (người dùng đã chốt) hoặc vừa được `--set` thì không hỏi lại.
   const uncertain = detection.uncertain.filter((u) => !(u.field in overrides) && getPath(raw ?? {}, u.field) === undefined);
