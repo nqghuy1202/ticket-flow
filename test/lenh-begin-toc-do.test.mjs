@@ -216,7 +216,8 @@ function ghiCalls(text) {
 
 /** Vấn đề: lệnh ghi đạt/hỏng thiếu một tham số số đo, hay dùng tham số đo không có trong CLI (tên sai). */
 function metricProblems(text) {
-  const known = new Set([...PHASE_NAMES.map((n) => `--tg-${n}`), '--truot']);
+  // Chờ và tạm dừng (ticket 12) ghi riêng, không phải chặng làm, nhưng cũng là tham số `--tg-*` của lần ghi cuối.
+  const known = new Set([...PHASE_NAMES.map((n) => `--tg-${n}`), '--tg-cho', '--tg-tam-dung', '--truot']);
   const problems = [];
   for (const { line, flags, status } of ghiCalls(text)) {
     for (const f of flags.filter((x) => x.startsWith('--tg-') || x === '--truot' || x.startsWith('--truot'))) {
@@ -257,6 +258,9 @@ test('lệnh ghi đạt và hỏng của tài liệu chạy được thật và 
     '<s-review>': '30',
     '<s-gộp>': '5',
     '<s-sửa-lại>': '40',
+    '<s-chờ>': '7',
+    '<s-tạm-dừng>': '3',
+    '<số-lần-treo>,<tổng-giây-treo>': '1,700',
     '<loại-lý-do-các-lần-trượt>': 'test,review,test',
   };
   /** Tách chuỗi lệnh thành đối số, giữ nội dung trong dấu nháy kép làm một đối số. */
