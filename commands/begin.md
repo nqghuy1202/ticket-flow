@@ -38,7 +38,7 @@ Chỗ giữ chỗ dùng trong lệnh này:
 
 ## Model của hai agent
 
-- Agent thực hiện là `ticket-flow:implementer`, agent review là `ticket-flow:reviewer`. Model và mức suy luận của hai agent cố định trong tệp agent của gói (mặc định `claude-sonnet-5-5` mức `high`, tức Sonnet 5.5 mức high); người điều phối chạy theo model của phiên.
+- Agent thực hiện là `ticket-flow:implementer`, agent review là `ticket-flow:reviewer`. Model và mức suy luận của hai agent cố định trong tệp agent của gói (mặc định `claude-sonnet-5-5`: agent thực hiện mức `medium`, agent review mức `high`, tức Sonnet 5.5 mức medium và Sonnet 5.5 mức high); người điều phối chạy theo model của phiên.
 - Nếu cấu hình dự án đổi `stages.implementer` hoặc `stages.reviewer` khác giá trị trong tệp agent: khi gọi agent, truyền model và mức suy luận của cấu hình nếu công cụ giao việc cho phép (có công cụ chỉ nhận tên rút gọn như `sonnet`, khi đó truyền tên rút gọn tương ứng). Không truyền được thì nói rõ với người dùng rằng agent chạy model khai trong tệp agent.
 - Mỗi kết quả ghi model thật đã dùng (`--model`) cho cả hai agent.
 
@@ -49,11 +49,11 @@ Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu 5 đ�
 - Mốc: ở đầu và cuối mỗi chặng chạy `date +%s` bằng lệnh shell, lấy hiệu hai mốc làm số giây (số nguyên không âm). Giữ một bảng ghi chú riêng cho từng ticket (số giây từng chặng, danh sách loại lý do trượt) và cộng dồn qua mọi lần làm lại.
 - Năm chặng, mỗi chặng ứng với một tham số của `tf-lo ghi`:
   - `--tg-thuc-hien`: từ lúc giao agent thực hiện lần đầu tới lúc nó báo xong.
-  - `--tg-test`: thời gian các lượt kiểm đầy đủ sau gộp (bước 5 mục 5) và các lần chạy lại để truy ticket gây lỗi (bước 5 mục 6) mà ticket có mặt trong đợt: tổng giây của lượt chia đều cho các ticket của đợt (làm tròn xuống). Người điều phối không chạy lệnh test riêng cho từng ticket ở cổng kiểm.
+  - `--tg-test`: người điều phối không chạy lệnh test riêng cho từng ticket ở cổng kiểm, nên chặng này luôn truyền 0. Thời gian các lượt kiểm đầy đủ sau gộp (bước 5 mục 5) và các lần chạy lại để truy ticket gây lỗi (bước 5 mục 6) KHÔNG chia vào ticket nào: ghi riêng ở mức lô bằng `moc-lo --kiem-day-du` (mục "Thời gian từng lượt kiểm đầy đủ" bên dưới).
   - `--tg-review`: mọi lần review, từ lúc gọi agent review tới lúc nhận kết luận.
   - `--tg-gop`: mọi lần gộp vào nhánh lô, kể cả huỷ gộp và quay nhánh lô về đầu cũ.
   - `--tg-sua-lai`: mọi lần sửa lại, từ lúc gửi lý do trượt cho agent tới lúc nó báo xong.
-  - Chặng không xảy ra thì truyền 0. Lượt kiểm đầy đủ chạy chung cho cả đợt nên số giây của nó được chia đều như trên; tổng (tự cộng) có thể lệch nhẹ so với thời gian thật.
+  - Chặng không xảy ra thì truyền 0. Lượt kiểm đầy đủ chạy chung cho cả đợt nên không thuộc ticket nào: số giây của nó chỉ nằm ở phần tổng hợp của lô, không cộng vào thời gian làm của ticket.
 - `--truot`: danh sách loại lý do của MỖI lần trượt, cách nhau dấu phẩy, mỗi lần trượt một loại (một loại có thể lặp). Không trượt lần nào thì truyền `--truot ""`. Loại lý do:
   - thiếu commit hoặc còn thay đổi chưa commit: `thieu-commit`;
   - test đỏ phát hiện ngoài lượt kiểm đầy đủ sau gộp (vd agent báo test liên quan đỏ khi nộp việc): `test`;

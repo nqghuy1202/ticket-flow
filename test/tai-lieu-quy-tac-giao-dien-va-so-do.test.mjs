@@ -175,9 +175,11 @@ test('tài liệu nêu số đo trong kết quả ticket: năm chặng, đúng n
   const help = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
   assert.ok(help.includes('tong-hop'), 'công cụ không còn lệnh con tong-hop');
   for (const opt of new Set(s.match(/--[a-z][a-z-]*/g))) assert.ok(help.includes(opt), `công cụ không có tuỳ chọn ${opt}`);
-  // Tổng tự cộng nên có thể lệch thời gian thật; chặng test là phần chia của lượt kiểm đầy đủ chung của đợt (cổng kiểm hai tầng).
+  // Tổng tự cộng nên có thể lệch thời gian thật; chặng test của ticket luôn 0, lượt kiểm đầy đủ chung của đợt ghi riêng ở mức lô.
   assert.match(s, /tự cộng các chặng, nên có thể \*\*lệch khỏi thời gian thật\*\*/);
-  assert.match(s, /phần chia của lượt kiểm đầy đủ chung cho cả đợt gộp/);
+  assert.match(s, /Chặng `test` của ticket luôn là 0/);
+  assert.match(s, /không chia vào ticket nào mà ghi riêng ở mức lô/);
+  assert.doesNotMatch(s, /phần chia của lượt kiểm đầy đủ chung cho cả đợt gộp/);
   assert.doesNotMatch(s, /test và review chạy chồng lên nhau/);
 });
 

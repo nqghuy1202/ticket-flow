@@ -258,7 +258,7 @@ Mục tiêu đo được: một ticket nhỏ đạt ngay lượt đầu trong 5 
 
 **Số đo trong kết quả ticket.** Mỗi ticket đã xong có thêm hai dòng ở mục kết quả (ví dụ ở mục 3):
 
-- `Thời gian (giây)`: năm chặng thực hiện, test, review, gộp, sửa lại, và tổng. Người điều phối đo bằng đồng hồ shell rồi truyền cho `tf-lo ghi` qua `--tg-thuc-hien`, `--tg-test`, `--tg-review`, `--tg-gop`, `--tg-sua-lai` (chặng không xảy ra thì 0). Tổng do `tf-lo` tự cộng các chặng, nên có thể **lệch khỏi thời gian thật**: mỗi chặng đo riêng, và chặng `test` là phần chia của lượt kiểm đầy đủ chung cho cả đợt gộp (số giây của lượt chia đều cho các ticket của đợt, làm tròn xuống), không phải một lần chạy test riêng của ticket.
+- `Thời gian (giây)`: năm chặng thực hiện, test, review, gộp, sửa lại, và tổng. Người điều phối đo bằng đồng hồ shell rồi truyền cho `tf-lo ghi` qua `--tg-thuc-hien`, `--tg-test`, `--tg-review`, `--tg-gop`, `--tg-sua-lai` (chặng không xảy ra thì 0). Tổng do `tf-lo` tự cộng các chặng, nên có thể **lệch khỏi thời gian thật**: mỗi chặng đo riêng. Chặng `test` của ticket luôn là 0, vì người điều phối không chạy test riêng cho từng ticket; thời gian lượt kiểm đầy đủ chung cho cả đợt gộp không chia vào ticket nào mà ghi riêng ở mức lô.
 - `Các lần trượt`: loại lý do của mỗi lần trượt (truyền qua `--truot`), `không có` nếu không trượt lần nào.
 
 Loại lý do trượt:
@@ -354,7 +354,7 @@ Ngoài năm chặng (mục "Số đo và mục tiêu 5 đến 7 phút"), bản n
 - **Đọc**: `tf-lo tong-hop <thư mục lô> --json` có thêm khoá `batch` và `marks`. `batch` gồm tổng thời gian lô (`batchSeconds`, theo đồng hồ), phần làm (`workSeconds`), chờ (`waitSeconds`), tạm dừng (`pausedSeconds`), thời gian các lượt kiểm đầy đủ (`fullCheckSeconds`) và các ticket vượt mục tiêu (`overTarget`). Số nào chưa có dữ liệu là `null`, đọc là "không có", không đọc là 0. `/ticket-flow:review` hiện các số này ở đoạn "Số đo cả lô".
 - **Vượt mục tiêu**: ticket có tổng thời gian làm lớn hơn mục tiêu (`ticketTargetSeconds`, mặc định 420 giây) được ghi thêm dòng `Vượt mục tiêu (giây)` kèm chặng dài nhất. Đây chỉ là dữ liệu để soi: **không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu.**
 
-**Đừng cộng làm, chờ, tạm dừng và kiểm đầy đủ.** `--tg-test` của mỗi ticket đã gồm phần chia của lượt kiểm đầy đủ trong đợt của nó, và phần đó nằm trong thời gian làm. `fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ tách riêng, tức đếm lại chính những giây đó. Vì vậy `workSeconds + waitSeconds + pausedSeconds + fullCheckSeconds` đếm hai lần phần kiểm đầy đủ; coi `fullCheckSeconds` là số để soi (kiểm đầy đủ chiếm bao nhiêu), không phải một phần để cộng. Thời gian tạm dừng rơi giữa một lượt kiểm đầy đủ vẫn nằm trong số giây của lượt đó.
+**Kiểm đầy đủ tính riêng ở mức lô.** `--tg-test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ. `fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ, một số riêng không thuộc ticket nào; `workSeconds`, `waitSeconds`, `pausedSeconds` và `fullCheckSeconds` là bốn số tách bạch, không đếm trùng nhau (trừ phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó).
 
 ## Phát hiện treo và tạm dừng
 

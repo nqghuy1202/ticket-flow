@@ -143,13 +143,17 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.match(s, /`Vượt mục tiêu \(giây\)`/);
   assert.match(s, /\*\*không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu\.\*\*/);
   assert.match(read('commands/begin.md'), /Không agent nào bị dừng vì vượt mục tiêu/);
-  // Làm rõ mâu thuẫn: --tg-test đã gồm phần chia của lượt kiểm đầy đủ, nên KHÔNG cộng làm + chờ + tạm dừng + kiểm đầy đủ.
-  assert.match(s, /\*\*Đừng cộng làm, chờ, tạm dừng và kiểm đầy đủ\.\*\*/);
-  assert.match(s, /`--tg-test` của mỗi ticket đã gồm phần chia của lượt kiểm đầy đủ trong đợt của nó, và phần đó nằm trong thời gian làm/);
-  assert.match(s, /`fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ tách riêng/);
-  assert.match(s, /đếm hai lần phần kiểm đầy đủ/);
-  assert.match(s, /`fullCheckSeconds` là số để soi/);
-  assert.match(s, /Thời gian tạm dừng rơi giữa một lượt kiểm đầy đủ vẫn nằm trong số giây của lượt đó/);
+  // Kiểm đầy đủ tính riêng ở mức lô: --tg-test của ticket luôn 0, không chia lượt kiểm vào ticket nào.
+  assert.match(s, /\*\*Kiểm đầy đủ tính riêng ở mức lô\.\*\*/);
+  assert.match(s, /`--tg-test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ/);
+  assert.match(s, /`fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ, một số riêng không thuộc ticket nào/);
+  assert.match(s, /bốn số tách bạch, không đếm trùng nhau/);
+  assert.doesNotMatch(s, /chia đều cho các ticket của đợt|đếm hai lần phần kiểm đầy đủ|đã gồm phần chia của lượt kiểm đầy đủ/);
+  assert.match(s, /phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó/);
+  // begin.md cũng nói cùng một điều: --tg-test luôn 0, lượt kiểm đầy đủ không chia vào ticket nào.
+  const begin = read('commands/begin.md');
+  assert.match(begin, /chặng này luôn truyền 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
+  assert.doesNotMatch(begin, /chia đều cho các ticket của đợt|được chia đều như trên/);
 });
 
 test('hướng dẫn có mục phát hiện treo: đầu vào và ra, ngưỡng, hỏi lại một lần mỗi lần im lặng, không dừng agent, tạm dừng', () => {

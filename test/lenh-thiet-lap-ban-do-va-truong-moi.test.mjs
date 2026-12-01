@@ -65,7 +65,10 @@ test('bản đồ được TRÌNH cho người dùng duyệt trước khi ghi t�
 
 test('sau khi ghi bản đồ lệnh kiểm bằng công cụ đọc bản đồ, thoát 0; không qua thì không trỏ cấu hình tới tệp đó', () => {
   const s5 = step(5);
-  assert.ok(s5.includes(`${BAN_DO_CLI} ${DEFAULT_MAP_FILE}`), 'phải chạy tf-lo ban-do trên tệp vừa ghi');
+  // Kiểm trên đúng tệp người dùng đã duyệt (tên có thể đổi), không ghi cứng tên mặc định trong lệnh; tên mặc định chỉ nêu bằng lời.
+  assert.ok(s5.includes(`${BAN_DO_CLI} <tên tệp bản đồ đã duyệt>`), 'phải chạy tf-lo ban-do trên tệp vừa ghi');
+  assert.equal(s5.includes(`${BAN_DO_CLI} ${DEFAULT_MAP_FILE}`), false, 'lệnh kiểm không ghi cứng tên tệp mặc định');
+  assert.ok(s5.includes(DEFAULT_MAP_FILE), 'tên mặc định vẫn được nêu bằng lời');
   assert.match(s5, /phải thoát 0/);
   assert.match(s5, /chưa ghi cấu hình trỏ tới tệp này/);
   assert.ok(s5.indexOf(BAN_DO_CLI) < s5.indexOf('tf-config.mjs" write'), 'kiểm bản đồ trước khi ghi cấu hình');

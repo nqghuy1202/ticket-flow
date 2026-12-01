@@ -115,8 +115,10 @@ Chỉ khi người dùng đã đồng ý, làm theo thứ tự:
 1. Có bản đồ do gói lập: ghi đúng nội dung đã duyệt vào tệp bản đồ (tạo thư mục cha nếu thiếu; tệp đã tồn tại thì dừng, hỏi lại, không ghi đè). Rồi kiểm tệp bằng công cụ đọc bản đồ của gói, phải thoát 0:
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ban-do docs/ban-do-he-thong.md
+   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ban-do <tên tệp bản đồ đã duyệt>
    ```
+
+   Thay `<tên tệp bản đồ đã duyệt>` bằng đúng tên tệp người dùng đã duyệt (tên mặc định là `docs/ban-do-he-thong.md`).
 
    Thoát khác 0 thì đọc lỗi, sửa tệp cho đúng định dạng rồi kiểm lại; chưa qua thì chưa ghi cấu hình trỏ tới tệp này (đặt `repo.systemMap` là `null`) và báo người dùng.
 2. Chạy lệnh ghi cấu hình với đúng các tham số `--set` của bản vừa duyệt (có `--set repo.systemMap=<tên tệp bản đồ>` khi vừa lập bản đồ):
