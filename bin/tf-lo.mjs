@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Lệnh dòng lệnh mỏng trên module logic ticket (`lib/tickets/`).
 //
-//   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]
+//   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]
 //
-// Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
+// Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
 // Chỉ hai lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ) và `moc-lo` (đúng tệp mốc trong thư mục lô); các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
@@ -24,12 +24,19 @@ import {
   formatBatchSummary,
   formatMarks,
   formatMetricsSummary,
+  extractAreas,
+  formatExtract,
+  formatMapErrors,
+  formatMapList,
+  formatStaleAreas,
   formatTicketNumber,
   isTicketFileName,
   normalizeCheckResult,
   overTarget,
+  parseMap,
   parseMarks,
   parseTicket,
+  staleAreas,
   readBatch,
   updateMarks,
   tickCriteria,
@@ -186,8 +193,31 @@ function parseIndexes(raw) {
 }
 
 /**
+ * Đọc tệp bản đồ: { map } khi hợp lệ; bản đồ có lỗi thì { failure } là kết quả lệnh-con (thoát 1).
+ * Tệp không đọc được thì ném lỗi của hệ thống (thoát 2).
+ */
+function loadMap(file) {
+  const parsed = parseMap(fs.readFileSync(file, 'utf8'));
+  if (parsed.ok) return { map: parsed.map };
+  return {
+    failure: {
+      exitCode: 1,
+      json: { ok: false, file, errors: parsed.errors },
+      text: `${file}\n${formatMapErrors(parsed.errors)}`,
+    },
+  };
+}
+
+/** Giá trị của tuỳ chọn lặp được → danh sách, mỗi giá trị còn tách theo dấu phẩy hoặc xuống dòng; bỏ mục trống. */
+const splitOption = (values) =>
+  values
+    .flatMap((v) => v.split(/[\n,]/))
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+
+/**
  * Lệnh-con: `run({ target, values })` trả { exitCode, json, text }.
- * `target` là thư mục lô (`target: 'dir'`, mặc định) hoặc tệp ticket (`target: 'file'`).
+ * `target` là thư mục lô (`target: 'dir'`, mặc định), tệp ticket (`target: 'file'`) hoặc tệp bản đồ (`target: 'map'`, chỉ đọc).
  * `json` in khi có --json, `text` in khi không. Ném UsageError khi gọi sai.
  */
 const COMMANDS = {
@@ -340,6 +370,74 @@ const COMMANDS = {
       };
     },
   },
+  'ban-do': {
+    target: 'map',
+    usage: 'ban-do <tệp-bản-đồ> [--json]',
+    description:
+      'Chỉ đọc, không gọi git. Đọc tệp bản đồ hệ thống (định dạng ở đầu lib/tickets/map.mjs: dòng "**Commit:** <mã>", rồi mỗi vùng một mục ' +
+      '"## <tên vùng>" với "**Mô tả:**", "**Đường dẫn:**", "**Tệp chính:**", "**Quy ước:**", "**Lệnh test:**") và in mã commit cùng các vùng ' +
+      '(khoá "commit" và "areas" trong JSON, mỗi vùng đủ các phần). Bản đồ thiếu dòng commit, trùng tên vùng (sau khi bỏ dấu, hoa thường) ' +
+      'hay vùng thiếu mẫu đường dẫn thì báo lỗi nêu rõ chỗ sai và thoát 1.',
+    run({ target: file }) {
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      return { exitCode: 0, json: { ok: true, file, commit: map.commit, areas: map.areas }, text: formatMapList(map) };
+    },
+  },
+  'ban-do-vung-cu': {
+    target: 'map',
+    usage: 'ban-do-vung-cu <tệp-bản-đồ> --tep "<tệp>,<tệp>…" [--tep …]... [--json]',
+    description:
+      'Chỉ đọc, không gọi git. Nhận danh sách tệp đã đổi do người gọi truyền (tính từ commit ghi trong bản đồ, ví dụ bằng git diff --name-only ngoài công cụ) ' +
+      'và in vùng nào cần dò lại (vùng có ít nhất một mẫu đường dẫn khớp, theo thứ tự trong bản đồ, kèm các tệp khớp; một tệp có thể thuộc nhiều vùng) ' +
+      'cùng các tệp không thuộc vùng nào (khoá "areas", "unmapped", "none" trong JSON). --tep lặp được, mỗi giá trị là một hay nhiều tệp cách nhau dấu phẩy ' +
+      'hoặc xuống dòng (tên tệp không được chứa dấu phẩy); "" là danh sách rỗng: không vùng nào cần dò lại. Đường dẫn tuyệt đối hay có ".." thì thoát 2. ' +
+      'Bản đồ có lỗi thì thoát 1 (xem lệnh-con ban-do).',
+    options: { tep: { type: 'string', multiple: true } },
+    run({ target: file, values }) {
+      if (values.tep === undefined) throw new UsageError('Thiếu --tep (danh sách tệp đã đổi; "" là rỗng).');
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      const result = staleAreas(map, splitOption(values.tep));
+      if (result.rejected.length > 0) {
+        throw new UsageError(`--tep có tên tệp không hợp lệ (phải là đường dẫn tương đối, không có ".."): ${result.rejected.join(', ')}`);
+      }
+      return {
+        exitCode: 0,
+        json: {
+          ok: true,
+          file,
+          commit: map.commit,
+          none: result.areas.length === 0,
+          changed: result.changed,
+          areas: result.areas,
+          unmapped: result.unmapped,
+        },
+        text: formatStaleAreas(map, result),
+      };
+    },
+  },
+  'ban-do-trich': {
+    target: 'map',
+    usage: 'ban-do-trich <tệp-bản-đồ> --vung "<vùng>,<vùng>…" [--vung …]... [--json]',
+    description:
+      'Chỉ đọc, không gọi git. In phần bản đồ của đúng các vùng được hỏi (đủ mô tả, đường dẫn, tệp chính, quy ước, lệnh test), theo thứ tự trong bản đồ; ' +
+      'tên so không phân biệt hoa thường và dấu, như vùng chạm của ticket. --vung lặp được, mỗi giá trị là một hay nhiều tên cách nhau dấu phẩy. ' +
+      'Tên không có trong bản đồ được liệt kê riêng (khoá "missing" trong JSON), không làm lệnh thất bại. ' +
+      'Bản đồ có lỗi thì thoát 1 (xem lệnh-con ban-do).',
+    options: { vung: { type: 'string', multiple: true } },
+    run({ target: file, values }) {
+      if (values.vung === undefined) throw new UsageError('Thiếu --vung (danh sách tên vùng).');
+      const { map, failure } = loadMap(file);
+      if (failure) return failure;
+      const result = extractAreas(map, splitOption(values.vung));
+      return {
+        exitCode: 0,
+        json: { ok: true, file, commit: map.commit, areas: result.areas, missing: result.missing },
+        text: formatExtract(map, result),
+      };
+    },
+  },
   ghi: {
     target: 'file',
     usage:
@@ -460,7 +558,7 @@ const COMMANDS = {
 };
 
 function usage() {
-  const lines = ['Cách dùng: node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket> [tuỳ chọn] [--json]', '', 'Lệnh-con:'];
+  const lines = ['Cách dùng: node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]', '', 'Lệnh-con:'];
   for (const c of Object.values(COMMANDS)) lines.push(`  ${c.usage}`, `      ${c.description}`);
   lines.push('', 'Mã thoát: 0 được (lô hợp lệ / đã ghi), 1 lô có lỗi, 2 gọi sai.');
   return lines.join('\n');
@@ -492,8 +590,9 @@ function main(argv) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  const wantsFile = command.target === 'file';
-  if (positionals.length !== 1) return fail(wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
+  const isMap = command.target === 'map';
+  const wantsFile = command.target === 'file' || isMap;
+  if (positionals.length !== 1) return fail(isMap ? 'Cần đúng một tệp bản đồ.' : wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
   const target = positionals[0];
   if (wantsFile) {
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return fail(`Không phải tệp: ${target}`);
@@ -506,7 +605,7 @@ function main(argv) {
     result = command.run({ target, values });
   } catch (err) {
     if (err instanceof UsageError) return fail(err.message);
-    return fail(`${wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
+    return fail(`${isMap ? 'Không đọc được tệp bản đồ' : wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
   }
   process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
   process.exitCode = result.exitCode;
