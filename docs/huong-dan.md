@@ -39,6 +39,10 @@ Các trường của `.claude/ticket-flow.json`:
 | `repo.commitHook`, `repo.docCoupling`, `repo.glossary`, `repo.adrDir` | Đặc điểm dò được của repo. | dò từ repo |
 | `repo.webUi`, `repo.astryx` | Repo có giao diện web không (bật thì ticket đổi phần hiển thị được dặn làm theo bộ quy tắc giao diện); repo có Astryx không (bật thì ticket chọn component và kiểu từ Astryx). Dò từ danh sách tệp và phụ thuộc; không chắc thì hỏi bạn. | `false`, `false` |
 | `repo.docCouplingRule` | Mô tả cách tìm tài liệu ghép với một tệp code (văn bản), vd "bảng ghép trong `docs/map.md`". Bạn xác nhận khi thiết lập; agent được giao nguyên văn. Trống thì agent tự tìm theo cách repo khai. | trống |
+| `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, tính bằng giây (số nguyên dương). Chỉ để soi, không agent nào bị dừng vì vượt. | 420 |
+| `silenceThresholdSeconds` | Ngưỡng im lặng của agent, tính bằng giây (số nguyên dương); quá ngưỡng thì người điều phối hỏi lại. | 600 |
+| `repo.docUpdateTiming` | Lúc sửa tài liệu ghép: `cung-commit` (cùng commit với code) hoặc `cuoi-lo` (gom về bước cuối lô). | `cung-commit` |
+| `repo.systemMap` | Đường dẫn tương đối tới tệp bản đồ hệ thống của repo, hoặc `null` nếu không có. | `null` |
 | `repo.hookChecks` | Danh sách lệnh kiểm mà hook commit chạy, dò từ nội dung hook (vd `["npm run lint", "npm test"]`). Lệnh begin chạy chúng trên nhánh đích trước khi giao, và dặn agent chạy sớm. Hook chạy bằng một tập lệnh riêng thì để trống. | `[]` |
 
 ## 2. Chặng suy nghĩ: start, to-spec, to-tickets

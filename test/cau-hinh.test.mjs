@@ -31,13 +31,13 @@ test('cấu hình chỉ có nhánh đích nhận đủ mặc định: song song 
   assert.equal(r.config.maxFixAttempts, 2);
   assert.deepEqual(r.config.stages, {
     thinking: { model: 'claude-fable-5-2', effort: 'medium' },
-    implementer: { model: 'claude-sonnet-5-5', effort: 'high' },
+    implementer: { model: 'claude-sonnet-5-5', effort: 'medium' },
     reviewer: { model: 'claude-sonnet-5-5', effort: 'high' },
   });
   assert.equal(r.config.testCommand, '');
   assert.equal(r.config.workDir, '.scratch');
   assert.deepEqual(r.config.language, { conversation: 'vi', docs: 'vi', commit: 'en' });
-  assert.deepEqual(r.config.repo, { commitHook: false, docCoupling: false, glossary: null, adrDir: null, webUi: false, astryx: false, docCouplingRule: '', hookChecks: [] });
+  assert.deepEqual(r.config.repo, { commitHook: false, docCoupling: false, glossary: null, adrDir: null, webUi: false, astryx: false, docCouplingRule: '', hookChecks: [], docUpdateTiming: 'cung-commit', systemMap: null });
 });
 
 test('thiếu một phần trong đối tượng lồng nhau thì phần còn lại lấy mặc định, phần đã ghi giữ nguyên', () => {

@@ -138,9 +138,9 @@ test('hai agent tồn tại, đủ phần đầu tệp, khai model và mức suy
     assert.equal(data.model, DEFAULTS.stages[stage].model, `${file}: model`);
     assert.equal(data.effort, DEFAULTS.stages[stage].effort, `${file}: effort`);
   }
-  // Spec chốt: hai agent cùng Sonnet 5.5 mức high.
+  // Spec chốt: hai agent cùng Sonnet 5.5; agent thực hiện mức medium, agent review mức high.
   assert.match(DEFAULTS.stages.implementer.model, /sonnet/);
-  assert.equal(DEFAULTS.stages.implementer.effort, 'high');
+  assert.equal(DEFAULTS.stages.implementer.effort, 'medium');
 });
 
 test('agent review chỉ có công cụ đọc, không có công cụ sửa tệp', () => {
