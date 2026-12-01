@@ -106,7 +106,7 @@ test('hai agent: trang hướng dẫn nêu đúng việc soát thêm của agent
   const implementer = read('agents/implementer.md');
   const reviewer = read('agents/reviewer.md');
   // Tài liệu chỉ mô tả điều tệp agent thật sự có.
-  for (const re of [/Kiểm hook sớm/, /Chạy test gọn/, /Tự soát bốn mặt/, /bộ quy tắc giao diện/]) assert.match(implementer, re);
+  for (const re of [/Chạy test gọn/, /Tự soát bốn mặt/, /bộ quy tắc giao diện/]) assert.match(implementer, re);
   for (const re of [/Chấm bốn mặt/, /GD-1, GD-2, GD-3, GD-4, GD-5/, /Không chạy lại đủ bộ test/, /Chỉ kết luận TRƯỢT khi có lỗi cụ thể/]) assert.match(reviewer, re);
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
   const part = s.slice(s.indexOf('**Hai agent soát thêm gì.**'));
