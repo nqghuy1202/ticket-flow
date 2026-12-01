@@ -60,7 +60,7 @@ Giá trị mặc định (khoá `stages` trong `.claude/ticket-flow.json`):
 | Chặng | Khoá cấu hình | Model | Mức suy luận | Khai ở đâu |
 |---|---|---|---|---|
 | Suy nghĩ: start, grill, spec, ticket, xem kết quả | `stages.thinking` | `claude-fable-5-2` | `medium` | Phần đầu tệp của lệnh `start`, `review` và skill `to-spec`, `to-tickets` |
-| Agent thực hiện ticket | `stages.implementer` | `claude-sonnet-5-5` | `high` | Tệp agent `agents/implementer.md` |
+| Agent thực hiện ticket | `stages.implementer` | `claude-sonnet-5-5` | `medium` | Tệp agent `agents/implementer.md` |
 | Agent review ticket | `stages.reviewer` | `claude-sonnet-5-5` | `high` | Tệp agent `agents/reviewer.md` |
 
 Lưu ý:

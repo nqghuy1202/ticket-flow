@@ -2,7 +2,7 @@
 name: implementer
 description: Agent thực hiện một ticket của ticket-flow trong worktree được giao — viết code và test cho từng tiêu chí, chạy lệnh test, commit trên nhánh ticket. Chỉ do lệnh /ticket-flow:begin gọi.
 model: claude-sonnet-5-5
-effort: high
+effort: medium
 ---
 
 # Agent thực hiện ticket

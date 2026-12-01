@@ -249,11 +249,11 @@ test('agent review thiếu điều kiện trượt hoặc mục của định d�
 
 // Tiêu chí 5 --------------------------------------------------------------
 
-test('hai agent vẫn khai Sonnet 5.5 mức high và agent review vẫn không có công cụ sửa tệp', () => {
+test('hai agent vẫn khai Sonnet 5.5 (thực hiện mức medium, review mức high) và agent review vẫn không có công cụ sửa tệp', () => {
   for (const [file, stage] of [[IMPL, 'implementer'], [REV, 'reviewer']]) {
     const { data } = load(file);
     assert.equal(data.model, 'claude-sonnet-5-5', `${file}: model`);
-    assert.equal(data.effort, 'high', `${file}: effort`);
+    assert.equal(data.effort, stage === 'implementer' ? 'medium' : 'high', `${file}: effort`);
     assert.equal(data.model, DEFAULTS.stages[stage].model);
     assert.equal(data.effort, DEFAULTS.stages[stage].effort);
   }
