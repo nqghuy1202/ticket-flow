@@ -2,7 +2,7 @@
 
 Tệp này là phần tách của lệnh chạy lô (`commands/begin.md`) và là phần của chính lệnh đó: mọi chỗ nói "bước N", "mục N" hay mục "…" là của lệnh chạy lô, và người điều phối làm đúng theo tệp này như theo lời chính.
 
-Mục này nằm giữa bước 7 và bước 8: khi lô hết việc của agent, người điều phối tự thử chức năng trên nhánh lô trước khi lô tới tay người dùng, để người dùng không phải là người đầu tiên mở thử. Người điều phối thử, ghi kết quả bằng công cụ và viết ticket sửa cho lỗi do lô gây ra; code sửa lỗi vẫn do agent làm qua ticket đó. Công cụ đọc lô lo phần đếm và ghi; người điều phối không tự đếm kịch bản, không tự ghi tệp báo cáo thử.
+Mục này nằm giữa bước 7 và bước 8: khi lô hết việc của agent, người điều phối tự thử chức năng trên nhánh lô trước khi lô tới tay người dùng. Người điều phối thử, ghi kết quả bằng công cụ và viết ticket sửa cho lỗi do lô gây ra; code sửa lỗi vẫn do agent làm qua ticket đó. Công cụ đọc lô lo phần đếm và ghi; người điều phối không tự đếm kịch bản, không tự ghi tệp báo cáo thử.
 
 ## Điều kiện bắt đầu
 
