@@ -9,7 +9,6 @@
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
@@ -256,7 +255,7 @@ const splitOption = (values) =>
 const UPDATED_MAP_FILE = 'ban-do-cap-nhat.md';
 
 /** Đường dẫn tuyệt đối của bộ quy tắc giao diện đi kèm gói. */
-const UI_RULES_PATH = fileURLToPath(new URL('../docs/quy-tac-giao-dien.md', import.meta.url));
+const UI_RULES_PATH = path.join(import.meta.dirname, '..', 'docs', 'quy-tac-giao-dien.md');
 
 const isAbsolutePath = (p) => path.isAbsolute(p) && !/(^|[\\/])\.\.([\\/]|$)/.test(p);
 
