@@ -202,45 +202,50 @@ test('các lệnh của bước cập nhật bản đồ chạy thật: tệp đ
 
 // ---------- Tiêu chí 2: lời giao việc có phần trích bản đồ theo vùng ticket khai, và câu thay thế ----------
 
+// Phần trích bản đồ do công cụ sinh lời giao việc (`tf-lo giao-viec`) tự làm: theo vùng ticket khai, từ bản đồ mới nhất, nguyên chữ,
+// nêu vùng thiếu, câu thay thế khi không có phần trích, lệnh test của vùng là cách xác định test liên quan. Nội dung thật của đầu ra
+// được canh ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs (test "ý cũ về phần trích bản đồ"). Văn bản lệnh còn nêu cách dùng.
 const BRIEF_MAP = [
-  { label: 'vùng lấy từ dòng Vùng chạm của ticket', tests: [/theo vùng chạm ticket khai \(dòng `\*\*Vùng chạm:\*\*` của tệp ticket/] },
-  { label: 'phần trích bằng ban-do-trich theo vùng ticket khai, từ bản đồ mới nhất', tests: [/ban-do-trich "<bản-đồ>" --vung "<vùng>,<vùng>" --json/, /`<bản-đồ>` mới nhất/] },
-  { label: 'dán nguyên chữ phần trích vào lời giao việc', tests: [/dán nguyên chữ phần trích của các vùng/] },
-  { label: 'vùng khai mà bản đồ không có thì nêu rõ', tests: [/`missing`\) thì nêu tên các vùng đó và nói chúng chưa có trong bản đồ/] },
-  { label: 'bản đồ riêng của repo: người điều phối tự trích', tests: [/Bản đồ riêng của repo: người điều phối tự đọc tệp và trích đoạn liên quan/] },
-  { label: 'ticket không khai vùng hoặc repo không có bản đồ thì nói rõ không có phần trích', tests: [/Ticket không khai vùng chạm, hoặc repo không có bản đồ/, /"không có phần trích bản đồ"/, /không bịa phần trích/] },
-  { label: 'lệnh test của vùng là cách xác định test liên quan', tests: [/lệnh test của vùng \(dòng `\*\*Lệnh test:\*\*` trong phần trích\) là cách xác định test liên quan/, /Không có phần trích hoặc vùng không có lệnh test thì agent tự chọn test liên quan/] },
+  { label: 'vùng lấy từ dòng Vùng chạm của ticket, công cụ tự trích', tests: [/công cụ tự trích theo vùng ticket khai \(dòng `\*\*Vùng chạm:\*\*` của tệp ticket\)/] },
+  { label: 'bản đồ mới nhất: bản cập nhật cạnh lô trước, không có thì repo.systemMap', tests: [/`ban-do-cap-nhat\.md` cạnh thư mục lô nếu có, không thì `repo\.systemMap`/] },
+  { label: 'vùng khai mà bản đồ không có thì nêu rõ', tests: [/nêu rõ vùng chưa có trong bản đồ/] },
+  { label: 'ticket không khai vùng hoặc repo không có bản đồ thì công cụ tự ghi không có phần trích', tests: [/"không có phần trích bản đồ" kèm lý do/] },
+  { label: 'bản đồ riêng của repo: người điều phối tự trích, chỉ qua --trich-them', tests: [/Phần trích bản đồ riêng của repo[^\n]*chỉ đi qua `--trich-them`: chép NGUYÊN VĂN/, /Bản đồ do gói lập thì không dùng `--trich-them`/] },
 ];
 
-test('lời giao việc có phần trích bản đồ theo vùng ticket khai (lệnh test của vùng là test liên quan) và câu thay thế khi không có phần trích', () => {
-  const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
+test('lời giao việc có phần trích bản đồ theo vùng ticket khai do công cụ tự trích, và câu thay thế khi không có phần trích; bản đồ riêng của repo chỉ đi qua --trich-them', () => {
+  const s = section(TEXT, 'Lời giao việc do công cụ sinh');
   assertDetects(s, BRIEF_MAP, [
-    ['vùng lấy từ dòng Vùng chạm của ticket', 'theo vùng chạm ticket khai', 'theo toàn bộ bản đồ'],
-    ['phần trích bằng ban-do-trich theo vùng ticket khai, từ bản đồ mới nhất', 'ban-do-trich "<bản-đồ>"', 'ban-do "<bản-đồ>"'],
-    ['dán nguyên chữ phần trích vào lời giao việc', 'dán nguyên chữ phần trích của các vùng', 'dán cả bản đồ'],
-    ['vùng khai mà bản đồ không có thì nêu rõ', 'chưa có trong bản đồ', 'bỏ qua'],
-    ['bản đồ riêng của repo: người điều phối tự trích', 'người điều phối tự đọc tệp và trích đoạn liên quan', 'bỏ qua'],
-    ['ticket không khai vùng hoặc repo không có bản đồ thì nói rõ không có phần trích', '"không có phần trích bản đồ"', '"đủ"'],
-    ['lệnh test của vùng là cách xác định test liên quan', 'là cách xác định test liên quan', 'không liên quan'],
+    ['vùng lấy từ dòng Vùng chạm của ticket, công cụ tự trích', 'công cụ tự trích theo vùng ticket khai', 'công cụ tự trích toàn bộ bản đồ'],
+    ['bản đồ mới nhất: bản cập nhật cạnh lô trước, không có thì repo.systemMap', '`ban-do-cap-nhat.md` cạnh thư mục lô nếu có', 'bản đồ nào cũng được'],
+    ['vùng khai mà bản đồ không có thì nêu rõ', 'nêu rõ vùng chưa có trong bản đồ', 'bỏ qua'],
+    ['ticket không khai vùng hoặc repo không có bản đồ thì công cụ tự ghi không có phần trích', '"không có phần trích bản đồ"', '"đủ"'],
+    ['bản đồ riêng của repo: người điều phối tự trích, chỉ qua --trich-them', 'Bản đồ do gói lập thì không dùng `--trich-them`', ''],
   ]);
+  // Bước chuẩn bị bản đồ: bản đồ riêng của repo thì người điều phối tự trích rồi đưa qua --trich-them.
+  assert.match(item(section(TEXT, 'Bước 2'), 5), /tự trích phần liên quan tới vùng ticket khai, rồi đưa phần trích đó vào lời giao việc CHỈ qua tham số `--trich-them`/);
 });
 
-test('lệnh ban-do-trich của lời giao việc chạy thật: trích đúng vùng ticket khai, vùng thiếu nằm ở missing', (t) => {
-  const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
-  const cmd = inlineCommand(s, /ban-do-trich "<bản-đồ>"/);
+test('phần trích bản đồ của lệnh giao-viec chạy thật (thay lệnh ban-do-trich cũ): vùng ticket khai không phân biệt hoa thường được trích kèm lệnh test, vùng thiếu được nêu', (t) => {
   const { dir, sh } = sandbox(t, 'ticket-flow-trich-');
-  const mapFile = path.join(dir, 'ban-do.md');
+  fs.mkdirSync(path.join(dir, '.git'));
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main', repo: { systemMap: 'ban-do.md' } }));
   fs.writeFileSync(
-    mapFile,
+    path.join(dir, 'ban-do.md'),
     '# Bản đồ\n\n**Commit:** abcdef1\n\n## Thư viện\n**Mô tả:** Mã dùng chung.\n**Đường dẫn:** lib/\n**Tệp chính:** lib/a.js\n**Quy ước:** Không có.\n**Lệnh test:** node --test test/a.test.mjs\n\n' +
       '## Tài liệu\n**Mô tả:** Hướng dẫn.\n**Đường dẫn:** docs/\n**Tệp chính:** docs/d.md\n**Quy ước:** Không có.\n**Lệnh test:** node --test test/d.test.mjs\n',
   );
-  const r = sh(fill(cmd, { '<bản-đồ>': mapFile, '<vùng>,<vùng>': 'thư viện,Không có vùng này' }), dir);
+  const lot = path.join(dir, '.scratch', 'f', 'issues');
+  fs.mkdirSync(lot, { recursive: true });
+  fs.writeFileSync(path.join(lot, '01-a.md'), '# 01: A\n\n**What to build:** việc\n\n**Vùng chạm:** thư viện, Không có vùng này\n\n**Blocked by:** None\n\n**Status:** ready-for-agent\n\n- [ ] tiêu chí\n');
+  const cmd = `node "${PACKAGE_ROOT}/bin/tf-lo.mjs" giao-viec "${path.join(lot, '01-a.md')}" --dang thuc-hien --worktree "/tmp/w/01" --nhanh-lo "lo/f" --nhanh-ticket "ticket/f/01"`;
+  const r = sh(cmd, dir);
   assert.equal(r.status, 0, r.out);
-  const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.areas.map((a) => a.name), ['Thư viện']);
-  assert.equal(out.areas[0].testCommand, 'node --test test/a.test.mjs');
-  assert.deepEqual(out.missing, ['Không có vùng này']);
+  assert.match(r.stdout, /## Thư viện\n\*\*Mô tả:\*\* Mã dùng chung\./);
+  assert.ok(r.stdout.includes('**Lệnh test:** node --test test/a.test.mjs'));
+  assert.ok(!r.stdout.includes('test/d.test.mjs'), 'vùng ticket không khai không được trích');
+  assert.match(r.stdout, /Vùng ticket khai mà chưa có trong bản đồ: Không có vùng này/);
 });
 
 // ---------- Tiêu chí 3: vòng điều phối lấy frontier từ công cụ đọc lô và báo ticket bị giữ vì trùng vùng ----------
@@ -288,13 +293,15 @@ test('lệnh frontier của tài liệu chạy thật: ticket trùng vùng nằm
 
 const DOC_MODES = [
   { label: 'cùng commit: cách làm hiện tại giữ nguyên, agent sửa tài liệu ghép cùng commit', tests: [/`repo\.docUpdateTiming` là `cung-commit` \(mặc định; cách làm hiện tại giữ nguyên\)/, /tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit/] },
-  { label: 'cuối lô: agent không sửa tài liệu ghép mà liệt kê tài liệu cần cập nhật', tests: [/`repo\.docUpdateTiming` là `cuoi-lo`, dặn agent KHÔNG sửa tài liệu ghép/, /mục riêng `Tài liệu cần cập nhật: …`/] },
+  { label: 'cuối lô: agent không sửa tài liệu ghép mà liệt kê tài liệu cần cập nhật', tests: [/`repo\.docUpdateTiming` là `cuoi-lo`, lời giao việc dặn agent KHÔNG sửa tài liệu ghép/, /mục riêng `Tài liệu cần cập nhật: …`/] },
   { label: 'cuối lô: người điều phối gom danh sách từ báo cáo của mọi ticket', tests: [/lấy mục `Tài liệu cần cập nhật` của mọi ticket đã gộp/, /gộp trùng theo tài liệu/] },
   { label: 'cuối lô: review không trượt vì tài liệu ghép chưa cập nhật trên nhánh ticket', tests: [/không trượt vì lý do đó/] },
 ];
 
+// Lời dặn của từng chế độ nằm trong đầu ra của lệnh `giao-viec` (canh bằng đầu ra thật ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs,
+// test "ý cũ về hai chế độ sửa tài liệu ghép"); văn bản lệnh còn mô tả hai chế độ để người điều phối biết việc của mình.
 test('lệnh mô tả cả hai chế độ sửa tài liệu ghép: cùng commit giữ nguyên, cuối lô agent chỉ liệt kê và người điều phối gom', () => {
-  const brief = section(TEXT, 'Lời giao việc cho agent thực hiện');
+  const brief = section(TEXT, 'Lời giao việc do công cụ sinh');
   const s4 = section(TEXT, 'Bước 4');
   const s5 = section(TEXT, 'Bước 5');
   const all = [brief, s4, s5].join('\n');

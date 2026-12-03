@@ -29,6 +29,7 @@ Mọi lệnh chạy ở gốc repo (`<gốc>`, thư mục người dùng gõ l�
 Chỗ giữ chỗ dùng trong lệnh này:
 
 - `<lô>`: thư mục lô, dạng `<workDir>/<tính-năng>/issues`. `<f>`: tên tính-năng (thư mục cha của `issues`).
+- `<tệp>`: tên tệp ticket trong lô. `<worktree>`: đường dẫn TUYỆT ĐỐI của worktree ticket.
 - `<đích>`: `targetBranch` của cấu hình. `<N>`: số song song.
 - `<bản-đồ>`: đường dẫn tệp bản đồ hệ thống hiện hành của lô (bước 2 mục 5); lô không có bản đồ thì không có `<bản-đồ>`.
 - Nhánh lô: `lo/<f>`, cắt từ nhánh đích. Nhánh ticket: `ticket/<f>/<NN>` (`<NN>` là số ticket hai chữ số).
@@ -62,7 +63,7 @@ Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu 5 đ�
   - gộp bị hook chặn: `hook`;
   - lượt kiểm đầy đủ sau đợt gộp đỏ và ticket này bị chỉ ra là gây lỗi: `kiem-dot-gop` (loại trượt "kiểm đợt gộp").
 - `--kiem-bang`: MỘT dòng nói ticket được kiểm bằng gì (review độc lập, test liên quan agent đã chạy theo dòng `Test đã chạy`, hook commit nếu có, lượt kiểm đầy đủ của đợt gộp; xem bước 5 mục 4). Lần ghi `dat` và `hong` truyền nó.
-- Mỗi lần `ghi` thay trọn mục kết quả của ticket, lần ghi nào không truyền số đo thì số đo cũ mất. Vì vậy lần ghi cuối (`dat` hoặc `hong`) phải truyền ĐỦ năm `--tg-*` và `--truot`. Lần ghi `dang-chay` và `bi-chan` không cần số đo. Quy tắc này áp cho cả `--tg-cho`, `--tg-tam-dung`, `--treo` và `--kiem-bang`: lần ghi cuối truyền đủ cả bốn (không có thì `--tg-cho 0`, `--tg-tam-dung 0`, `--treo "0,0"`). Cách đo chờ, tạm dừng và treo nằm ở mục kế tiếp.
+- Mỗi lần `ghi` thay trọn mục kết quả của ticket, lần ghi nào không truyền số đo thì số đo cũ mất. Vì vậy lần ghi cuối (`dat` hoặc `hong`) phải truyền ĐỦ năm `--tg-*` và `--truot`. Lần ghi `dang-chay`, `bi-chan` và `can-nguoi` không cần số đo. Quy tắc này áp cho cả `--tg-cho`, `--tg-tam-dung`, `--treo` và `--kiem-bang`: lần ghi cuối truyền đủ cả bốn (không có thì `--tg-cho 0`, `--tg-tam-dung 0`, `--treo "0,0"`). Cách đo chờ, tạm dừng và treo nằm ở mục kế tiếp.
 
 ## Số đo của lô, chờ, tạm dừng và phát hiện treo
 
@@ -167,17 +168,17 @@ Bảng ghi chú theo ticket (thời gian chặng, chờ, tạm dừng, treo, `T�
    - Có lệnh đỏ thì DỪNG LÔ: nêu lệnh nào đỏ kèm phần lỗi của đầu ra, không giao ticket nào, không ghi gì vào tệp ticket, và nói nhánh đích đang đỏ nên lỗi này có sẵn, không do lô. Dòng cuối: `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` sau khi người dùng sửa nhánh đích. Nhánh lô chưa có ticket nào gộp nên lần chạy sau lại đưa nhánh lô lên đầu nhánh đích (đã sửa) rồi kiểm lại bước này.
    - Mọi lệnh xanh thì sang bước 3.
    - Lệnh kiểm commit gộp ở đầu mục này in ra dòng (nhánh lô đã có code của ticket, thường do chạy lại sau khi ngắt): bỏ qua việc kiểm nhánh đích và nói rõ đã bỏ qua vì sao; giữ nguyên nhánh lô, không đưa lên đầu nhánh đích. Lượt kiểm đầy đủ sau mỗi đợt gộp (bước 5 mục 5) vẫn chạy như thường; lô đã có ticket `dat` thì bước 3 mục 3 còn đòi một lượt kiểm đầy đủ xanh của chính phiên này trước khi coi lô xong.
-5. Bản đồ hệ thống (`repo.systemMap`). Làm ở mọi lần chạy, ngay sau mục 4. Kết quả là `<bản-đồ>` dùng cho lời giao việc, hoặc "không có bản đồ".
+5. Bản đồ hệ thống (`repo.systemMap`). Làm ở mọi lần chạy, ngay sau mục 4. Kết quả là `<bản-đồ>` mà công cụ sinh lời giao việc tự đọc (mục "Lời giao việc do công cụ sinh"), hoặc "không có bản đồ".
    - Không có bản đồ: `repo.systemMap` là null, hoặc tệp nó trỏ tới không tồn tại. Nói đúng MỘT dòng: "Repo không có bản đồ hệ thống: lời giao việc không có phần trích bản đồ." (kèm tên tệp khi tệp không tồn tại), rồi chạy tiếp; không dừng, không hỏi.
    - Bản đồ hiện hành `<bản-đồ>`: `<workDir>/<f>/ban-do-cap-nhat.md` nếu đã có (bản đã cập nhật ở lần chạy trước của lô này, mới hơn), không thì `<gốc>/<repo.systemMap>`. Chỉ đọc các tệp này; không sửa tệp bản đồ của repo.
    - Phân loại bằng `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ban-do "<bản-đồ>" --json`:
      - Thoát 0: bản đồ do gói lập (đúng định dạng của gói; lấy `commit` và danh sách `areas` từ đầu ra). Làm bước cập nhật ngay dưới.
-     - Thoát 1 (không đúng định dạng của gói): bản đồ riêng của repo, đọc như tài liệu. Nói một dòng rằng bản đồ này không do gói lập nên không có bước cập nhật theo commit. Người điều phối tự đọc tệp và tự trích phần liên quan tới vùng ticket khai cho lời giao việc (mục "Lời giao việc cho agent thực hiện"); không dùng `ban-do-trich` cho loại này.
+     - Thoát 1 (không đúng định dạng của gói): bản đồ riêng của repo, đọc như tài liệu. Nói một dòng rằng bản đồ này không do gói lập nên không có bước cập nhật theo commit. Người điều phối tự đọc tệp và tự trích phần liên quan tới vùng ticket khai, rồi đưa phần trích đó vào lời giao việc CHỈ qua tham số `--trich-them` của lệnh `giao-viec` (mục "Lời giao việc do công cụ sinh"); không dùng `ban-do-trich` cho loại này.
    - Cập nhật bản đồ do gói lập, CHỈ khi mục 4 đã chạy ở lần này (nhánh lô vừa cắt, chưa ticket nào gộp, nên sau bước tiến thẳng đầu nhánh lô chính là đầu nhánh đích, và `HEAD` của worktree lô là đầu nhánh đích). Lô đã có ticket gộp thì không dò lại: nói một dòng và dùng `<bản-đồ>` hiện hành. Làm lần lượt, không sửa gì ngoài tệp bản đồ cập nhật và không commit:
      1. Tệp đổi từ commit ghi trong bản đồ tới đầu nhánh đích: `git -C "<worktree-lô>" diff --name-only "<commit>" HEAD` (`<commit>` là mã ở dòng `**Commit:**`; không checkout nhánh đích). Lệnh lỗi (vd mã commit không có trong repo): nói nguyên nhân một dòng, giữ bản đồ như đang có và nói nó có thể cũ, chạy tiếp, không đoán. Danh sách trống: bản đồ đã khớp đầu nhánh đích, không cập nhật gì.
      2. Hỏi công cụ vùng nào cần dò lại: `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json` (JSON có `none`, `areas` kèm tệp khớp và `unmapped`; công cụ không nhận tên tệp có dấu phẩy, tệp như vậy thì liệt kê riêng và tự xác định vùng chứa nó).
      3. Dò lại ĐÚNG các vùng ở `areas`, không vùng nào khác: đọc code của vùng đó (các tệp khớp, tệp chính và đường dẫn của vùng) rồi sửa mục vùng tương ứng (mô tả, đường dẫn, tệp chính, quy ước, lệnh test) cho đúng với code hiện tại. `none` là true thì không có vùng nào để dò. Tệp ở `unmapped` không thuộc vùng nào: không tự thêm vùng, nêu cho người dùng ở tổng kết để họ quyết.
-     4. Ghi kết quả: chép `<bản-đồ>` sang `<workDir>/<f>/ban-do-cap-nhat.md` (đã là tệp này thì sửa tại chỗ), áp các sửa của mục 3 và đặt dòng `**Commit:**` bằng đầu nhánh đích: `git -C "<worktree-lô>" rev-parse --short=12 HEAD`. Chạy lại `ban-do` trên tệp này, phải thoát 0; không thì sửa tới khi đạt. Từ đây `<bản-đồ>` là `<workDir>/<f>/ban-do-cap-nhat.md`, và lời giao việc luôn dùng nội dung mới nhất này.
+     4. Ghi kết quả: chép `<bản-đồ>` sang `<workDir>/<f>/ban-do-cap-nhat.md` (đã là tệp này thì sửa tại chỗ), áp các sửa của mục 3 và đặt dòng `**Commit:**` bằng đầu nhánh đích: `git -C "<worktree-lô>" rev-parse --short=12 HEAD`. Chạy lại `ban-do` trên tệp này, phải thoát 0; không thì sửa tới khi đạt. Từ đây `<bản-đồ>` là `<workDir>/<f>/ban-do-cap-nhat.md`, và lời giao việc luôn dùng nội dung mới nhất này (công cụ sinh lời giao việc đọc `ban-do-cap-nhat.md` cạnh thư mục lô trước, không có thì `repo.systemMap`).
      5. Chỗ để tệp và việc commit: giới hạn cứng không cho sửa tệp ngoài tệp ticket trong thư mục làm việc chính, và để thay đổi chưa commit trong worktree lô sẽ cản gộp và các lần kiểm; nên bản cập nhật nằm cạnh tệp ticket, gói không commit nó. Nhắc người dùng ở tổng kết (bước 8) sao nó đè lên tệp bản đồ của repo và commit khi họ muốn.
 
 ## Bước 3: vòng điều phối
@@ -207,7 +208,7 @@ Lặp tới khi lô xong:
      3. Nhánh ticket có ít nhất một commit riêng so với nhánh lô lúc gộp: `git -C "<worktree-lô>" rev-list --count "<m>^1..ticket/<f>/<NN>"` lớn hơn 0.
      Nhánh ticket vừa cắt, chưa có commit nào, cũng nằm trong nhánh lô, nhưng không commit gộp nào của lô nhận nó làm cha thứ hai, nên ra "chưa gộp".
    - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`, không chạy lệnh test riêng cho ticket. Ghi `dat` như bước 5 mục 4, bỏ `--sua` (không biết số lần sửa của lần trước), bỏ cả năm `--tg-*`, `--truot`, `--tg-cho`, `--tg-tam-dung` và `--treo` (không đo được ở lần chạy bị ngắt; ticket sẽ hiện "chưa có" số đo, không bịa), `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--kiem-bang` ghi "đã gộp ở lần chạy trước bị ngắt; chưa rõ review và test liên quan của lần đó; lượt kiểm đầy đủ của đợt gộp sau đó phủ nó", `--model` ghi model không rõ nếu không biết. Rồi đưa ticket vào đợt kế tiếp của lượt kiểm đầy đủ (bước 5 mục 5) để nhánh lô được kiểm; lượt đỏ thì truy ticket gây lỗi như bước 5 mục 6. Chưa dọn worktree của ticket cho tới khi lượt kiểm phủ nó xanh.
-   - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa); số đo của ticket tính từ lần giao này; không còn thì tạo lại như dưới.
+   - Chưa gộp: worktree của nó còn thì giao một agent thực hiện mới làm tiếp trong worktree đó (không tính là một lần sửa; lời giao việc dạng `thuc-hien` do công cụ sinh như mục 5); số đo của ticket tính từ lần giao này; không còn thì tạo lại như dưới.
 5. Với mỗi ticket trong `frontier`, trừ khi nhánh lô đang đỏ (lượt kiểm đầy đủ gần nhất đỏ, chưa có lượt xanh sau đó, bước 5 mục 6): khi đó KHÔNG cắt worktree mới và không giao ticket mới, agent đang chạy vẫn chạy tiếp, và quay lại giao khi nhánh lô xanh trở lại:
    1. Tạo worktree và nhánh ticket cắt từ ĐẦU NHÁNH LÔ hiện tại (để thấy code của các ticket đã gộp):
 
@@ -215,7 +216,7 @@ Lặp tới khi lô xong:
       git worktree add -b "ticket/<f>/<NN>" "<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>" "lo/<f>"
       ```
 
-      Chế độ worktree tự động của agent cắt nhánh từ nhánh mặc định của repo, không phải từ nhánh lô, nên không dùng; người điều phối tự tạo worktree rồi chỉ cho agent làm trong đó.
+      Chế độ worktree tự động của agent cắt nhánh từ nhánh mặc định của repo, không phải từ nhánh lô, nên không dùng; người điều phối tự tạo worktree rồi chỉ cho agent làm trong đó. Worktree và nhánh ticket đã có sẵn (ticket từng bị dừng vì ticket thiếu hay sai, mục "Lời giao việc do công cụ sinh") thì dùng tiếp, không tạo lại.
    2. Dựng thư mục phụ thuộc cho worktree mới (worktree mới chưa có, vd `node_modules`): nếu checkout chính có sẵn thư mục phụ thuộc thì nhân bản sang, hoặc cài theo cách repo dùng với tệp khoá hiện có (vd `npm ci`); không đổi tệp khoá.
    3. Ghi trạng thái đang chạy:
 
@@ -223,32 +224,52 @@ Lặp tới khi lô xong:
       node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dang-chay --nhanh "ticket/<f>/<NN>"
       ```
 
-   4. Giao cho agent `ticket-flow:implementer` (chạy nền) bằng lời giao việc tự đủ ở mục "Lời giao việc cho agent thực hiện".
+   4. Giao cho agent `ticket-flow:implementer` (chạy nền) bằng lời giao việc dạng `thuc-hien` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). Ticket thiếu hay sai thì không giao, xử lý theo mục đó.
 6. Giao ticket mới ngay khi có chỗ trống (một agent xong, gộp hay hỏng), không đợi cả đợt xong. Luôn giữ tối đa `<N>` agent thực hiện cùng lúc.
 7. Trong lúc có agent đang chạy, chạy vòng kiểm treo theo chu kỳ bằng ngưỡng im lặng (mục "Vòng kiểm treo"): hỏi công cụ đọc lô agent nào cần hỏi lại rồi gửi agent đó một tin hỏi tình trạng, không dừng và không thay agent. Người dùng bảo tạm dừng hay cho chạy tiếp thì xử lý như mục "Tạm dừng theo yêu cầu".
 
-## Lời giao việc cho agent thực hiện
+## Lời giao việc do công cụ sinh
 
-Lời giao việc phải tự đủ (agent không thấy hội thoại này), gồm:
+Người điều phối KHÔNG tự soạn lời giao việc. Ở cả ba chỗ giao việc (thực hiện: bước 3 mục 5; review: bước 4 mục 2; sửa lại: bước 6 mục 2) chạy lệnh `giao-viec` của công cụ đọc lô rồi đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu, không diễn đạt lại. Công cụ chỉ đọc tệp ticket, cấu hình và bản đồ (không gọi git, không xem đồng hồ); đầu ra gồm nguyên văn tệp ticket, đường dẫn tuyệt đối của tệp ticket, spec, worktree và hai nhánh, cấu hình liên quan (lệnh test, ngôn ngữ, hook commit và lệnh kiểm của hook, cách tìm tài liệu ghép và chế độ sửa tài liệu ghép, cờ Astryx, cờ giao diện web kèm đường dẫn bộ quy tắc giao diện), phần trích bản đồ theo vùng chạm của ticket, ticket đang chạy song song và chỉ dẫn cố định của từng dạng.
 
-- Đường dẫn TUYỆT ĐỐI của worktree và tên nhánh ticket; chỉ sửa tệp trong worktree đó.
-- Nội dung đầy đủ của tệp ticket (mô tả và mọi tiêu chí `- [ ]`) và đường dẫn tuyệt đối của spec `<workDir>/<f>/spec.md` (chỉ đọc).
-- Ticket nào đang chạy song song, ở worktree nào, để tránh đụng tệp; khi có nhiều ticket chạy song song thì ưu tiên thêm tệp mới thay vì sửa tệp dùng chung (giảm xung đột khi gộp).
-- Phần trích bản đồ hệ thống, theo vùng chạm ticket khai (dòng `**Vùng chạm:**` của tệp ticket, hoặc khoá `areas` của `tf-lo kiem "<lô>" --json`), lấy từ `<bản-đồ>` mới nhất (bước 2 mục 5, bản đã cập nhật nếu có):
-  - Bản đồ do gói lập, ticket có khai vùng: chạy `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ban-do-trich "<bản-đồ>" --vung "<vùng>,<vùng>" --json` và dán nguyên chữ phần trích của các vùng (định dạng bản đồ) vào lời giao việc. Vùng ticket khai mà không có trong bản đồ (`missing`) thì nêu tên các vùng đó và nói chúng chưa có trong bản đồ. Dặn agent: phần trích chỉ để định hướng, code thật thắng; tệp chính và quy ước trong đó là chỗ bắt đầu đọc, không cần dò lại cả repo.
-  - Bản đồ riêng của repo: người điều phối tự đọc tệp và trích đoạn liên quan tới vùng của ticket, dán vào lời giao việc.
-  - Ticket không khai vùng chạm, hoặc repo không có bản đồ (bước 2 mục 5): nói rõ trong lời giao việc "không có phần trích bản đồ" và lý do (ticket không khai vùng, hoặc repo không có bản đồ); không bịa phần trích.
-- Cách xác định test liên quan: khi có phần trích, lệnh test của vùng (dòng `**Lệnh test:**` trong phần trích) là cách xác định test liên quan; dặn agent chạy lệnh đó (hoặc phần của nó chạm tới thay đổi) trong lúc làm, thay vì tự dò test; nhiều vùng thì chạy lệnh của từng vùng. Không có phần trích hoặc vùng không có lệnh test thì agent tự chọn test liên quan tới phần đang sửa. Vẫn không chạy cả bộ test.
-- Lệnh test (`testCommand`), chạy ở gốc worktree; ngôn ngữ tài liệu (`language.docs`) và ngôn ngữ commit (`language.commit`).
-- Hook commit và cách kiểm: nói repo có hook commit hay không (`repo.commitHook`) và hook chạy gì (nguyên danh sách `repo.hookChecks`, mỗi lệnh một dòng; danh sách trống thì nói rõ "không có lệnh kiểm của hook"). Dặn agent chỉ chạy test liên quan tới phần đang sửa (không chạy cả bộ test, không chạy riêng các lệnh của hook) và commit đúng một lần mỗi lượt, để hook chạy ở lần commit đó; lượt kiểm đầy đủ do người điều phối chạy sau khi gộp. Không sửa và không bỏ qua hook.
-- Cách tìm tài liệu ghép: nguyên văn `repo.docCouplingRule` khi chuỗi này không trống; trống thì dặn agent tự tìm theo cách repo khai (bảng ghép, chỉ mục tài liệu, hook).
-- Cờ Astryx (`repo.astryx`): bật thì nói repo dùng Astryx, ticket đổi phần hiển thị chọn component và kiểu từ Astryx, không dựng thành phần mới và không thêm thư viện giao diện khác; tắt thì nói repo không dùng Astryx.
-- Bộ quy tắc giao diện: chỉ khi `repo.webUi` bật (repo có giao diện web), đưa đường dẫn tuyệt đối `${CLAUDE_PLUGIN_ROOT}/docs/quy-tac-giao-dien.md` ([bộ quy tắc giao diện](../docs/quy-tac-giao-dien.md), GD-1 đến GD-5) và dặn: ticket đổi phần hiển thị thì đọc rồi làm theo, hướng dẫn của repo đích thắng khi mâu thuẫn. `repo.webUi` tắt thì không nhắc bộ quy tắc.
-- Bước dựng thư mục phụ thuộc nếu worktree còn thiếu, không đổi tệp khoá.
-- Lời dặn theo cấu hình: không sửa hook và không bỏ qua hook (luôn dặn; nhấn mạnh khi `repo.commitHook` bật); khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cung-commit` (mặc định; cách làm hiện tại giữ nguyên) thì với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit.
-- Chế độ sửa tài liệu ghép cuối lô: khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cuoi-lo`, dặn agent KHÔNG sửa tài liệu ghép (lời dặn này thay dòng "cập nhật tài liệu cùng commit" trong tệp agent, vì repo gom việc đó về một bước cuối lô do người điều phối làm); thay vào đó, với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó (cách tìm ở dòng trên) và liệt kê trong báo cáo ở mục riêng `Tài liệu cần cập nhật: …`, mỗi dòng một tài liệu kèm tệp code gây ra và ý cần cập nhật; không có thì ghi "không có". Hook chặn commit vì thiếu tài liệu ghép thì không sửa tài liệu để qua hook và không bỏ qua hook: dừng, nêu nguyên văn lỗi hook trong báo cáo. `repo.docCoupling` tắt thì không có mục này.
-- Commit trên nhánh ticket theo quy ước commit của repo (kể cả dòng đồng tác giả nếu repo dùng). Không push, không gộp, không đổi nhánh, không sửa thư mục làm việc chứa ticket.
-- Báo cáo: tệp đã đổi, tiêu chí ↔ test, dòng `Test đã chạy: …`, điều nghi ngờ; ở chế độ tài liệu ghép cuối lô thêm mục `Tài liệu cần cập nhật: …`. Người điều phối dùng dòng `Test đã chạy` để ghi ticket được kiểm bằng gì (bước 5 mục 4).
+Ba lệnh, mỗi dạng một lệnh (`<lô>/<tệp>` là đường dẫn tệp ticket; đầu ra in ra stdout, thoát 0 mới đưa cho agent):
+
+- Dạng `thuc-hien`, cho agent thực hiện (bước 3 mục 5, và agent thực hiện mới ở bước 3 mục 4):
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"
+  ```
+
+- Dạng `review`, cho agent review (bước 4 mục 2). Dạng này chỉ nhận worktree và hai nhánh: không có chỗ nào để đưa hội thoại hay báo cáo của agent thực hiện vào, và đầu ra bỏ mục `## Kết quả` của tệp ticket:
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"
+  ```
+
+- Dạng `sua-lai`, cho lượt sửa lại (bước 6 mục 2). `--ly-do-truot` bắt buộc, đưa lý do trượt NGUYÊN VĂN (lý do nhiều dòng hay có dấu nháy thì đặt trong dấu nháy đơn, dấu nháy đơn bên trong nối bằng `'\''`, để shell không đổi ký tự nào):
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>"
+  ```
+
+Tham số thêm, chỉ cho dạng `thuc-hien` và `sua-lai` (dạng `review` không nhận cả ba):
+
+- `--chay-song-song "ticket-<NN>=<worktree-tuyệt-đối>"`: một ticket đang chạy song song, lặp cho mỗi ticket đang có agent thực hiện hay sửa lại (lấy từ bảng ghi chú theo ticket); không có ticket nào thì bỏ.
+- `--trich-them "<phần-trích>"`: tham số DUY NHẤT để đưa phần trích bản đồ riêng của repo vào (xem luật dưới).
+- Không truyền `--ban-do` và `--repo`: công cụ tự lấy bản đồ hiện hành (`ban-do-cap-nhat.md` cạnh thư mục lô nếu có, không thì `repo.systemMap`; bước 2 mục 5) và cấu hình của repo chứa tệp ticket. Bản đồ do gói lập thì công cụ tự trích theo vùng ticket khai (dòng `**Vùng chạm:**` của tệp ticket), nêu rõ vùng chưa có trong bản đồ và khi ticket không khai vùng hay repo không có bản đồ thì tự ghi "không có phần trích bản đồ" kèm lý do.
+
+Luật cho người điều phối:
+
+- Không thêm sự kiện về code vào lời giao việc: không con số, tên (tệp, hàm, lệnh, trường, nhánh), hiện trạng, hành vi hay thứ tự nào ngoài tệp ticket và đầu ra của công cụ. Mọi sự kiện về code nằm trong tệp ticket. Người điều phối không viết thêm câu nào trước, giữa hay sau đầu ra khi giao.
+- Phần trích bản đồ riêng của repo (bản đồ không do gói lập, bước 2 mục 5) chỉ đi qua `--trich-them`: chép NGUYÊN VĂN đoạn liên quan tới vùng ticket khai, không diễn đạt lại, không thêm; công cụ đặt nó trong khối "Phần người điều phối thêm (không do công cụ sinh từ ticket)" để agent biết đây không phải phần công cụ sinh từ ticket. Không có chỗ nào khác để thêm phần trích. Bản đồ do gói lập thì không dùng `--trich-them`.
+- Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc. Ticket thiếu hay sai là một trong: lệnh `giao-viec` thoát khác 0 vì chính tệp ticket (không đọc được, thiếu thông tin cần); ticket có con số, tên hay sự kiện lệch với code thật mà người điều phối thấy; agent thực hiện báo ticket lệch code làm một tiêu chí không thể đáp ứng; mục "Đối chiếu sự kiện" của kết luận review ghi lệch làm sai tiêu chí (lỗi nằm ở ticket, gửi sửa lại code không giúp gì). Lệnh thoát khác 0 vì tuỳ chọn người điều phối truyền sai thì sửa lệnh, không phải ticket sai. Cách xử lý: không giao agent và không giao lượt kế tiếp, ghi ticket cần người quyết kèm lý do nêu đúng tệp, tiêu chí và điều lệch, giữ nguyên worktree và nhánh ticket, rồi nói với người dùng ticket nào sai ở đâu và họ cần sửa tệp ticket (rồi chạy lại lô, worktree còn thì dùng tiếp, không tạo lại). Ticket phụ thuộc vào nó chờ, không ghi `bi-chan`; ticket khác chạy tiếp:
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<ticket thiếu hay sai ở đâu>"
+  ```
+
+- Báo cáo của agent thực hiện có dòng `Test đã chạy: …`; người điều phối dùng dòng đó để ghi ticket được kiểm bằng gì (bước 5 mục 4).
+- Hai chế độ sửa tài liệu ghép (công cụ ghi lời dặn của chế độ đang bật vào đầu ra): khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cung-commit` (mặc định; cách làm hiện tại giữ nguyên) thì lời giao việc dặn với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit. Khi `repo.docUpdateTiming` là `cuoi-lo`, lời giao việc dặn agent KHÔNG sửa tài liệu ghép (lời dặn này thay dòng "cập nhật tài liệu cùng commit" trong tệp agent, vì repo gom việc đó về một bước cuối lô do người điều phối làm, bước 5 mục 8) và báo cáo có mục riêng `Tài liệu cần cập nhật: …`; `repo.docCoupling` tắt thì không có mục này.
 
 ## Bước 4: cổng kiểm của từng ticket
 
@@ -259,15 +280,35 @@ Chế độ tài liệu ghép cuối lô (`repo.docCoupling` bật và `repo.doc
 Khi agent thực hiện báo xong (ghi mốc kết thúc chặng thực hiện hoặc sửa lại):
 
 1. Kiểm có commit mới và không còn thay đổi chưa commit: `git -C "<worktree>" log --oneline "lo/<f>..ticket/<f>/<NN>"` phải có dòng, `git -C "<worktree>" status --porcelain` phải trống. Không đạt thì coi như trượt loại `thieu-commit` (bước 6).
-2. Review độc lập: gọi agent `ticket-flow:reviewer` (chạy nền; phải đợi mới gọi được thì khoảng đợi tính vào thời gian chờ của ticket, không vào `--tg-review`), chỉ đưa nội dung ticket, tiêu chí, đường dẫn worktree, tên nhánh lô và nhánh ticket; KHÔNG đưa hội thoại hay báo cáo của agent thực hiện. Lời giao review gồm:
-   - Chỉ đọc; không sửa, không commit.
-   - Xem thay đổi bằng diff BA CHẤM `git -C "<worktree>" diff "lo/<f>...ticket/<f>/<NN>"` (diff hai chấm sẽ hiện nhầm các ticket khác đã gộp vào nhánh lô như là bị xoá).
-   - Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô nên không đưa lệnh test đầy đủ cho agent review. Đối chiếu từng tiêu chí; kiểm test có đỏ khi hành vi sai không bằng cách đọc test; chỉ khi nghi một tiêu chí mới thử ca biên (chạy riêng test liên quan) trên bản sao trong thư mục tạm, không trên worktree thật.
-   - Chế độ tài liệu ghép cuối lô: nói với agent review rằng tài liệu ghép chưa được cập nhật trên nhánh ticket là đúng thiết kế (người điều phối cập nhật ở cuối lô), không trượt vì lý do đó.
-   - Trả về đúng định dạng: `KẾT LUẬN: ĐẠT | TRƯỢT` / `Tiêu chí:` / `Lỗi phải sửa:` / `Ghi chú không chặn:`.
+2. Review độc lập: gọi agent `ticket-flow:reviewer` (chạy nền; phải đợi mới gọi được thì khoảng đợi tính vào thời gian chờ của ticket, không vào `--tg-review`) bằng lời giao review dạng `review` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). Lời giao đó chỉ có nội dung ticket (bỏ mục `## Kết quả`), tiêu chí, đường dẫn worktree và tệp ticket, tên nhánh lô và nhánh ticket; KHÔNG đưa hội thoại hay báo cáo của agent thực hiện, và người điều phối không thêm lời nào ngoài đầu ra. Đầu ra đã có sẵn: chỉ đọc; diff BA CHẤM; đối chiếu sự kiện trong ticket với code; luật test chứng minh hành vi; quy tắc tài liệu ghép (chế độ cuối lô: tài liệu ghép chưa được cập nhật trên nhánh ticket là đúng thiết kế, người điều phối cập nhật ở cuối lô, không trượt vì lý do đó); cờ giao diện web và Astryx.
+   - Quy tắc chạy test của agent review (khớp tệp agent review): Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô nên agent review không nhận và không chạy lệnh test đầy đủ. Chỉ khi nghi một tiêu chí mới chạy riêng test liên quan tới tiêu chí đó, và thử ca biên trên bản xuất bằng `git archive` sang thư mục tạm, không kéo theo thư mục phụ thuộc, không bao giờ trên worktree thật.
+   - Định dạng kết luận là định dạng DUY NHẤT của agent review (mục "Định dạng trả lời" của tệp agent review), trùng nguyên văn với khối dưới đây; người điều phối đọc kết luận theo đúng khối này:
+
+```text
+KẾT LUẬN: ĐẠT | TRƯỢT
+Tiêu chí:
+- [x|✗] <tiêu chí> — <bằng chứng: tệp/test, ca đã thử>
+Đối chiếu sự kiện:
+- <con số, tên hay sự kiện trong ticket> — khớp code | lệch — <vị trí>, làm sai tiêu chí <tiêu chí> | lệch — <vị trí>, không ảnh hưởng tiêu chí
+- không có lệch (chỉ ghi dòng này khi mọi con số, tên và sự kiện đều khớp code)
+Danh mục kiểm:
+- Bảo mật / Kiểm quyền: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Bảo mật / Dữ liệu vào: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Bảo mật / Bí mật: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Bảo mật / Chèn lệnh và chèn truy vấn: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Hiệu năng / Truy vấn lặp: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Hiệu năng / Tải thừa dữ liệu: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+- Hiệu năng / Việc nặng trong vòng lặp: đạt | vi phạm — <vị trí> | không áp dụng — <lý do>
+Lỗi phải sửa:
+- <lỗi cụ thể, cách tái hiện> (ghi "không có" nếu ĐẠT)
+Ghi chú không chặn:
+- <điều nên xem lại nhưng không chặn> (ghi "không có" nếu không có)
+```
+
+   Khối `Danh mục kiểm:` luôn có đủ bảy dòng; có dòng `vi phạm` thì kết luận phải là TRƯỢT. Kết luận thiếu tiêu đề hay thiếu dòng danh mục thì nhờ chính agent review (công cụ nhắn tin) trả lại đúng định dạng, không tự đoán ĐẠT hay TRƯỢT.
 3. Quyết theo kết luận review:
    - `KẾT LUẬN: ĐẠT`: sang bước 5.
-   - `TRƯỢT`: trượt loại `review` (bước 6) với "Lỗi phải sửa".
+   - `TRƯỢT`: trượt loại `review` (bước 6) với "Lỗi phải sửa". Mục "Đối chiếu sự kiện" ghi chỗ lệch làm sai tiêu chí vì ticket sai (không phải code sai) thì đó là ticket thiếu hay sai: dừng ticket theo mục "Lời giao việc do công cụ sinh", không gửi sửa lại.
 
 ## Bước 5: đạt — gộp vào nhánh lô, rồi lượt kiểm đầy đủ
 
@@ -308,7 +349,7 @@ Khi agent thực hiện báo xong (ghi mốc kết thúc chặng thực hiện h
 Trượt là một trong: thiếu commit (`thieu-commit`), test đỏ ngoài lượt kiểm đầy đủ (`test`), review `TRƯỢT` (`review`), xung đột khi gộp (`xung-dot`), gộp bị hook chặn (`hook`), lượt kiểm đầy đủ sau đợt gộp đỏ và ticket bị chỉ ra gây lỗi, tức "kiểm đợt gộp" (`kiem-dot-gop`). Mỗi lần trượt thêm đúng một loại vào danh sách của ticket (mục "Đo thời gian và loại lý do trượt").
 
 1. Đếm số lần sửa của ticket. Số lần sửa đã bằng `maxFixAttempts` của cấu hình (mặc định 2) mà vẫn trượt thì sang mục "Hết lượt".
-2. Gửi lại lý do CỤ THỂ cho CHÍNH agent thực hiện đó (tiếp tục agent cũ bằng công cụ nhắn tin để giữ ngữ cảnh; nền tảng không cho tiếp tục thì giao agent thực hiện mới kèm ticket và toàn bộ lý do trượt): đoạn lỗi test, mục "Lỗi phải sửa" của review, danh sách tệp xung đột, hoặc nguyên văn đầu ra lỗi của hook. Yêu cầu tạo commit MỚI trên nhánh ticket.
+2. Gửi lại lý do CỤ THỂ cho CHÍNH agent thực hiện đó (tiếp tục agent cũ bằng công cụ nhắn tin để giữ ngữ cảnh; nền tảng không cho tiếp tục thì giao agent thực hiện mới): nội dung gửi là NGUYÊN đầu ra của lệnh `giao-viec` dạng `sua-lai` (mục "Lời giao việc do công cụ sinh"), đã có ticket, cấu hình, chỉ dẫn lượt sửa lại (tạo commit MỚI trên nhánh ticket) và khối lý do trượt nguyên văn, nên agent mới không cần thêm gì. Lý do truyền cho `--ly-do-truot` là nguyên văn: đoạn lỗi test, mục "Lỗi phải sửa" của review, danh sách tệp xung đột, hoặc nguyên văn đầu ra lỗi của hook; người điều phối không thêm nhận định hay sự kiện về code vào lý do. Yêu cầu tạo commit MỚI trên nhánh ticket.
    - Gộp bị hook chặn: đưa nguyên văn lỗi hook, yêu cầu agent sửa nguyên nhân trên nhánh ticket (vd tài liệu ghép còn thiếu, định dạng thông điệp), không sửa hay bỏ qua hook.
    - Xung đột hoặc kiểm đợt gộp đỏ (`kiem-dot-gop`): yêu cầu agent cập nhật nhánh ticket theo nhánh lô (gộp `lo/<f>` vào nhánh ticket trong worktree của nó), giải xung đột, sửa, chạy lại test liên quan, commit đúng một lần. Với kiểm đợt gộp, đưa kèm lệnh đỏ, phần lỗi của đầu ra và test đỏ đã đối chiếu với thay đổi của ticket.
 3. Ghi mốc chặng sửa lại từ lúc gửi tới lúc agent báo xong. Tăng số lần sửa thêm 1, rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
