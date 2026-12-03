@@ -2,7 +2,9 @@
 
 Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm hai tầng (từng ticket qua review độc lập; cả đợt gộp qua một lượt kiểm đầy đủ trên nhánh lô), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
-Hướng dẫn chi tiết (thiết lập, định dạng ticket, `/ticket-flow:begin` làm gì, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+**Phiên bản hiện tại:** 0.4.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
+
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
 ## Cài
 
@@ -64,6 +66,18 @@ Ví dụ một dòng cho mỗi lệnh:
 - **Số đo mới:** tổng thời gian lô, phần làm, chờ, tạm dừng, vượt mục tiêu (chỉ để soi, không agent nào bị dừng vì vượt), phát hiện treo.
 - **Bốn trường cấu hình mới:** `ticketTargetSeconds` (420), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`). Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
 - **Chạy nhiều phiên cùng lúc:** nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; gói chưa xếp hàng bộ kiểm giữa các phiên.
+
+## Chính xác và tự thử
+
+Điều gói thêm để kết quả lô chính xác hơn và tự thử trước khi tới tay bạn (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
+
+- **Loại việc và các mục mới của ticket:** ticket khai `**Loại việc:**` (`thêm mới`, `chuyển đổi`, `logic`, `rà toàn bộ`, `tài liệu`) và có mục theo loại (`## Hiện trạng phải giữ`, `## Ca hỏng`, `## Danh sách`), kèm `## Sự kiện đã kiểm` (đối chiếu với code lúc viết, có commit) và `## Kịch bản thử`; công cụ kiểm lô từ chối ticket thiếu mục.
+- **Luật test chứng minh hành vi:** tiêu chí hành vi phải có test gọi code thật; agent thực hiện phải thấy test đỏ trước khi sửa; agent review trượt tiêu chí hành vi chỉ có test dò chuỗi trong mã nguồn, và trả kết luận theo một định dạng duy nhất có mục "Đối chiếu sự kiện".
+- **Lời giao việc do công cụ sinh:** lệnh con `giao-viec` của `bin/tf-lo.mjs` sinh lời giao việc từ tệp ticket và cấu hình; người điều phối đưa nguyên đầu ra, không thêm sự kiện về code. Ticket thiếu hay sai thì dừng ở `can-nguoi`; bạn sửa rồi đổi `Status` về `ready-for-agent` mới chạy lại.
+- **Môi trường thử và giới hạn ticket sửa:** `testEnv.target`, `testEnv.login`, `testEnv.allowWrite` (mặc định trống, trống, `false`) và `maxFixTickets` (3) trong `.claude/ticket-flow.json`. Gói không dựng môi trường thử.
+- **Vòng tự thử cuối lô và báo cáo thử:** hết việc của agent, người điều phối tự thử các kịch bản trên nhánh lô, ghi `bao-cao-thu.json`, viết ticket sửa cho lỗi do lô gây ra (tối đa `maxFixTickets` cho mỗi mã lỗi), rồi `/ticket-flow:review` báo kết quả vòng thử.
+- **Ba loại ticket cần người:** duyệt, kiểm mắt sau vòng tự thử, việc ngoài repo; việc soạn review bảo mật và hướng dẫn vận hành chia cho agent.
+- **Gói không làm:** dựng môi trường thử, đổi hook commit của dự án.
 
 ## Model theo chặng
 
