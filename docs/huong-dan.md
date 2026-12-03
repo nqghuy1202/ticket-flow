@@ -47,6 +47,7 @@ Các trường của `.claude/ticket-flow.json`:
 | `testEnv.allowWrite` | Cho phép bước ghi dữ liệu trong kịch bản thử chạy hay không. Tắt thì kịch bản có bước ghi được ghi là chưa thử. | `false` |
 | `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, tính bằng giây (số nguyên dương). Chỉ để soi, không agent nào bị dừng vì vượt. | 420 |
 | `silenceThresholdSeconds` | Ngưỡng im lặng của agent, tính bằng giây (số nguyên dương); quá ngưỡng thì người điều phối hỏi lại. | 600 |
+| `fullCheckTiming` | Lúc chạy lượt kiểm đầy đủ: `moi-dot` (sau mỗi đợt gộp, hành vi hiện nay) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp; khi đỏ phải dò qua mọi điểm gộp, worktree của ticket giữ tới cuối lô, lỗi của ticket đầu lô chỉ lộ ở cuối). | `moi-dot` |
 | `repo.docUpdateTiming` | Lúc sửa tài liệu ghép: `cung-commit` (cùng commit với code) hoặc `cuoi-lo` (gom về bước cuối lô). | `cung-commit` |
 | `repo.systemMap` | Đường dẫn tương đối tới tệp bản đồ hệ thống của repo, hoặc `null` nếu không có. | `null` |
 | `repo.hookChecks` | Danh sách lệnh kiểm mà hook commit chạy, dò từ nội dung hook (vd `["npm run lint", "npm test"]`). Lệnh begin chạy chúng trên nhánh đích trước khi giao và trong lượt kiểm đầy đủ sau mỗi đợt gộp (agent không chạy riêng chúng; hook chạy ở lần commit của agent). Hook chạy bằng một tập lệnh riêng thì để trống. | `[]` |
