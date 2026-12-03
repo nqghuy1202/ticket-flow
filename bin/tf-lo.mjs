@@ -9,14 +9,17 @@
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
+  ASSIGNMENT_FORMS,
   MARKS_FILE,
   PHASES,
   PHASE_NAMES,
   aggregateBatch,
   aggregateMetrics,
+  buildAssignment,
   collectScenarios,
   formatScenarios,
   batchMetrics,
@@ -249,6 +252,66 @@ const splitOption = (values) =>
     .map((s) => s.trim())
     .filter((s) => s !== '');
 
+/** Tên tệp bản đồ đã cập nhật của lô (cạnh thư mục `issues`), do người điều phối ghi, xem commands/begin.md. */
+const UPDATED_MAP_FILE = 'ban-do-cap-nhat.md';
+
+/** Đường dẫn tuyệt đối của bộ quy tắc giao diện đi kèm gói. */
+const UI_RULES_PATH = fileURLToPath(new URL('../docs/quy-tac-giao-dien.md', import.meta.url));
+
+const isAbsolutePath = (p) => path.isAbsolute(p) && !/(^|[\\/])\.\.([\\/]|$)/.test(p);
+
+/** Đọc "<nhãn>=<worktree>" của một ticket đang chạy song song, vd "06=/duong/dan/worktree". */
+function parseParallelSpec(raw) {
+  const eq = raw.indexOf('=');
+  const label = eq < 0 ? '' : raw.slice(0, eq).trim();
+  const worktree = eq < 0 ? '' : raw.slice(eq + 1).trim();
+  if (label === '' || worktree === '' || !isAbsolutePath(worktree)) {
+    throw new UsageError(`--chay-song-song phải có dạng "<nhãn>=<đường dẫn tuyệt đối của worktree>", vd "06=/duong/dan/worktree": ${raw}`);
+  }
+  return { label, worktree };
+}
+
+/**
+ * Cấu hình đầy đủ cho lời giao việc: `--repo`, hoặc repo chứa tệp ticket. Có tệp cấu hình thì phải hợp lệ trọn vẹn
+ * (sai ở trường nào cũng ném UsageError); không có thì dùng mặc định và nói rõ trong nguồn.
+ * @returns {{ config: object, source: string, repo: string | null }}
+ */
+function loadAssignmentConfig(ticketDir, values) {
+  const repo = values.repo !== undefined ? path.resolve(values.repo) : findRepoRoot(ticketDir);
+  if (values.repo !== undefined && !(fs.existsSync(repo) && fs.statSync(repo).isDirectory())) {
+    throw new UsageError(`--repo không phải thư mục: ${values.repo}`);
+  }
+  const file = repo === null ? null : path.join(repo, CONFIG_FILE);
+  if (file === null || !fs.existsSync(file)) {
+    return { config: DEFAULTS, source: `repo chưa có ${CONFIG_FILE}: dùng giá trị mặc định`, repo };
+  }
+  const resolved = resolveConfig(fs.readFileSync(file, 'utf8'));
+  if (!resolved.ok) throw new UsageError(`cấu hình ${file} sai: ${resolved.errors.map((e) => `${e.field}: ${e.message}`).join('; ')}`);
+  return { config: resolved.config, source: `cấu hình ${file}`, repo };
+}
+
+/**
+ * Bản đồ hệ thống của lời giao việc: `--ban-do`; không có thì bản đã cập nhật cạnh lô (`ban-do-cap-nhat.md`);
+ * không có thì `repo.systemMap` trong repo. Không có tệp nào thì { state: 'none' }; tệp không do gói lập thì { state: 'own' }.
+ */
+function loadAssignmentMap(ticketDir, values, config, repo) {
+  let file = null;
+  if (values['ban-do'] !== undefined) {
+    file = path.resolve(values['ban-do']);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new UsageError(`--ban-do không phải tệp: ${values['ban-do']}`);
+  } else {
+    const updated = path.resolve(ticketDir, '..', UPDATED_MAP_FILE);
+    const inRepo = repo !== null && config.repo?.systemMap ? path.resolve(repo, config.repo.systemMap) : null;
+    file = [updated, inRepo].find((f) => f !== null && fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
+    if (file === null) {
+      const reason = inRepo === null ? 'repo không có bản đồ hệ thống' : `repo.systemMap trỏ tới tệp không tồn tại (${inRepo}) và lô chưa có ${UPDATED_MAP_FILE}`;
+      return { state: 'none', reason };
+    }
+  }
+  const parsed = parseMap(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { state: 'ok', file, map: parsed.map } : { state: 'own', file };
+}
+
 /**
  * Lệnh-con: `run({ target, values })` trả { exitCode, json, text }.
  * `target` là thư mục lô (`target: 'dir'`, mặc định), tệp ticket (`target: 'file'`) hoặc tệp bản đồ (`target: 'map'`, chỉ đọc).
@@ -298,6 +361,86 @@ const COMMANDS = {
       }
       const collected = collectScenarios(batch.tickets);
       return { exitCode: 0, json: { ok: true, dir, ...collected }, text: formatScenarios(collected) };
+    },
+  },
+  'giao-viec': {
+    target: 'file',
+    usage:
+      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
+      '[--chay-song-song "<nhãn>=<worktree>"]... [--ly-do-truot "…"] [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc, không gọi git, không xem đồng hồ, không gọi mạng. In sẵn lời giao việc ở ba dạng: "thuc-hien" (cho agent thực hiện), ' +
+      '"review" (cho agent review), "sua-lai" (cho lượt sửa lại). Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
+      'của tệp ticket, worktree, nhánh lô, nhánh ticket, các trường cấu hình liên quan (lệnh test, hook commit, quy tắc tài liệu ghép, chế độ sửa tài liệu ghép, ' +
+      'cờ Astryx và giao diện web; cấu hình lấy từ --repo hoặc repo chứa tệp ticket, không có thì mặc định) và chỉ dẫn cố định của dạng đó. ' +
+      '--worktree phải là đường dẫn tuyệt đối. --chay-song-song là một ticket đang chạy song song, "<nhãn>=<đường dẫn tuyệt đối của worktree>", lặp được ' +
+      '(dạng thực hiện và sửa lại). --ly-do-truot là lý do trượt, BẮT BUỘC và chỉ dùng ở dạng "sua-lai": hiện nguyên văn trong khối riêng; thiếu hoặc trống thì thoát 2. ' +
+      'Dạng review chỉ nhận worktree và hai nhánh: không có tham số nào để đưa báo cáo của agent thực hiện vào. ' +
+      'Phần trích bản đồ theo vùng chạm của ticket tự có khi bản đồ do gói lập (--ban-do, hoặc "ban-do-cap-nhat.md" cạnh thư mục lô, hoặc repo.systemMap) và ticket khai vùng; ' +
+      '--trich-them đưa phần trích bản đồ riêng của repo vào, hiện trong khối đánh dấu "Phần người điều phối thêm". ' +
+      'Tệp ticket không tồn tại hoặc tuỳ chọn sai thì thoát 2, không in lời giao việc.',
+    options: {
+      dang: { type: 'string' },
+      worktree: { type: 'string' },
+      'nhanh-lo': { type: 'string' },
+      'nhanh-ticket': { type: 'string' },
+      'chay-song-song': { type: 'string', multiple: true },
+      'ly-do-truot': { type: 'string' },
+      'trich-them': { type: 'string' },
+      'ban-do': { type: 'string' },
+      repo: { type: 'string' },
+    },
+    run({ target: file, values }) {
+      const form = values.dang;
+      if (form === undefined) throw new UsageError(`Thiếu --dang (một trong: ${ASSIGNMENT_FORMS.join(', ')}).`);
+      if (!ASSIGNMENT_FORMS.includes(form)) throw new UsageError(`--dang lạ: ${form} (chỉ nhận: ${ASSIGNMENT_FORMS.join(', ')})`);
+      for (const [option, label] of [['worktree', 'worktree'], ['nhanh-lo', 'nhánh lô'], ['nhanh-ticket', 'nhánh ticket']]) {
+        if (values[option] === undefined || values[option].trim() === '') throw new UsageError(`Thiếu --${option} (${label}).`);
+      }
+      if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
+      if (form === 'review') {
+        for (const option of ['chay-song-song', 'trich-them', 'ban-do']) {
+          if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng review.`);
+        }
+      }
+      if (form === 'sua-lai' && (values['ly-do-truot'] === undefined || values['ly-do-truot'].trim() === '')) {
+        throw new UsageError('Dạng sua-lai cần --ly-do-truot (lý do trượt, không được trống).');
+      }
+      if (form !== 'sua-lai' && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai.');
+      const parallel = (values['chay-song-song'] ?? []).map(parseParallelSpec);
+
+      const ticketPath = path.resolve(file);
+      const ticketDir = path.dirname(ticketPath);
+      const ticketText = fs.readFileSync(ticketPath, 'utf8');
+      const { ticket } = parseTicket(path.basename(ticketPath), ticketText);
+      const { config, source, repo } = loadAssignmentConfig(ticketDir, values);
+      const map = form === 'review' ? { state: 'none', reason: 'dạng review không dùng phần trích bản đồ' } : loadAssignmentMap(ticketDir, values, config, repo);
+      const specPath = path.resolve(ticketDir, '..', 'spec.md');
+
+      let text;
+      try {
+        text = buildAssignment({
+          form,
+          ticketPath,
+          ticketText,
+          areas: ticket.areas,
+          specPath: fs.existsSync(specPath) ? specPath : null,
+          worktree: values.worktree,
+          lotBranch: values['nhanh-lo'],
+          ticketBranch: values['nhanh-ticket'],
+          parallel,
+          failureReason: values['ly-do-truot'],
+          config,
+          configSource: source,
+          map,
+          extra: values['trich-them'],
+          uiRulesPath: UI_RULES_PATH,
+        });
+      } catch (err) {
+        if (err instanceof RangeError) throw new UsageError(err.message);
+        throw err;
+      }
+      return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, text }, text };
     },
   },
   frontier: {
