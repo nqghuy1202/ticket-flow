@@ -133,8 +133,10 @@ test('cổng kiểm của ticket chỉ còn commit mới, sạch thay đổi và
   assert.match(s4, /`TRƯỢT`: trượt loại `review` \(bước 6\)/);
 });
 
+// Lời giao việc do công cụ sinh (`tf-lo giao-viec`): ý cũ không quay lại ở văn bản lệnh; đầu ra thật của công cụ cũng được kiểm
+// không có ý cũ ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs (test "ý cũ về hook và kiểm").
 test('lời giao việc cho agent thực hiện không còn dặn chạy lệnh kiểm của hook sau thay đổi đầu tiên và trước mỗi lần commit', () => {
-  const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
+  const s = section(TEXT, 'Lời giao việc do công cụ sinh');
   for (const re of [/ngay sau thay đổi đầu tiên/, /trước mỗi lần commit/, /dặn agent chạy chúng/]) assert.doesNotMatch(s, re, `lời giao việc còn ý cũ: ${re}`);
   // Hàm kiểm đỏ khi ý cũ quay lại.
   assert.match(`${s}\ndặn agent chạy chúng ngay sau thay đổi đầu tiên và trước mỗi lần commit`, /ngay sau thay đổi đầu tiên/);
@@ -219,7 +221,9 @@ test('loại trượt kiem-dot-gop có trong công cụ, được nêu ở mục
   assert.ok(FAILURE_KIND_NAMES.includes('kiem-dot-gop'));
   assert.ok(section(TEXT, 'Đo thời gian và loại lý do trượt').includes('`kiem-dot-gop`'));
   assert.ok(section(TEXT, 'Bước 6').includes('`kiem-dot-gop`'));
-  assert.match(section(TEXT, 'Bước 6'), /Xung đột hoặc kiểm đợt gộp đỏ \(`kiem-dot-gop`\): yêu cầu agent cập nhật nhánh ticket theo nhánh lô/);
+  // Lời dặn cập nhật nhánh ticket theo nhánh lô khi xung đột hoặc kiểm đợt gộp đỏ nay do công cụ sinh (đầu ra dạng sua-lai, canh ở
+  // lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs); văn bản chỉ nêu lý do truyền cho loại kiem-dot-gop.
+  assert.match(section(TEXT, 'Bước 6'), /Kiểm đợt gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
   const blame = item(section(TEXT, 'Bước 5'), 6);
   assert.match(blame, /ghi lại `--trang-thai dang-chay --nhanh "ticket\/<f>\/<NN>"`/);
   // Ticket hỏng vì kiểm đợt gộp được gỡ khỏi nhánh lô bằng đảo commit gộp, hook vẫn chạy.
@@ -271,27 +275,22 @@ test('các lệnh git của việc truy lỗi chạy thật: đối chiếu thay
 
 // ---------- Tiêu chí 4: lời giao việc về kiểm, kết quả "được kiểm bằng gì", hook không sửa không bỏ qua ----------
 
+// Lời giao việc do công cụ sinh: bảy ý đầu của danh sách tự soạn cũ (có hook commit hay không và hook chạy gì, danh sách hook trống,
+// chỉ chạy test liên quan, không chạy riêng lệnh của hook, commit một lần mỗi lượt, lượt kiểm đầy đủ do người điều phối chạy,
+// không sửa không bỏ qua hook) nay nằm trong đầu ra thật của lệnh `giao-viec` và được canh ở
+// lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs (test "ý cũ về hook và kiểm"). Ở văn bản lệnh còn lại ý cuối: dòng Test đã chạy.
 const ASSIGN_CHECK = [
-  { label: 'nói repo có hook commit hay không và hook chạy gì', tests: [/nói repo có hook commit hay không \(`repo\.commitHook`\)/, /hook chạy gì \(nguyên danh sách `repo\.hookChecks`/] },
-  { label: 'danh sách trống thì nói không có lệnh kiểm của hook', tests: [/nói rõ "không có lệnh kiểm của hook"/] },
-  { label: 'chỉ chạy test liên quan', tests: [/chỉ chạy test liên quan tới phần đang sửa \(không chạy cả bộ test/] },
-  { label: 'không chạy riêng các lệnh của hook', tests: [/không chạy riêng các lệnh của hook/] },
-  { label: 'commit đúng một lần mỗi lượt', tests: [/commit đúng một lần mỗi lượt, để hook chạy ở lần commit đó/] },
-  { label: 'lượt kiểm đầy đủ do người điều phối chạy sau gộp', tests: [/lượt kiểm đầy đủ do người điều phối chạy sau khi gộp/] },
-  { label: 'không sửa và không bỏ qua hook', tests: [/Không sửa và không bỏ qua hook/, /không sửa hook và không bỏ qua hook.*`repo\.commitHook`/] },
   { label: 'báo cáo có dòng Test đã chạy dùng để ghi được kiểm bằng gì', tests: [/dòng `Test đã chạy: …`/, /ghi ticket được kiểm bằng gì/] },
+  { label: 'lời giao việc do công cụ sinh, đưa nguyên đầu ra', tests: [/Người điều phối KHÔNG tự soạn lời giao việc/, /đưa NGUYÊN đầu ra cho agent/] },
+  { label: 'đầu ra có cấu hình hook và lệnh kiểm của hook', tests: [/hook commit và lệnh kiểm của hook/] },
 ];
 
-test('lời giao việc nói repo có hook commit hay không và hook chạy gì, dặn chỉ chạy test liên quan và commit một lần, không sửa không bỏ qua hook', () => {
-  const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
+test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có hook commit và lệnh kiểm của hook, báo cáo có dòng Test đã chạy để ghi ticket được kiểm bằng gì; hook không sửa không bỏ qua', () => {
+  const s = section(TEXT, 'Lời giao việc do công cụ sinh');
   assertDetects(s, ASSIGN_CHECK, [
-    ['nói repo có hook commit hay không và hook chạy gì', '`repo.commitHook`', 'cờ hook'],
-    ['chỉ chạy test liên quan', 'chỉ chạy test liên quan', 'chạy cả bộ test'],
-    ['không chạy riêng các lệnh của hook', 'không chạy riêng các lệnh của hook', 'chạy riêng các lệnh của hook'],
-    ['commit đúng một lần mỗi lượt', 'commit đúng một lần mỗi lượt', 'commit nhiều lần'],
-    ['lượt kiểm đầy đủ do người điều phối chạy sau gộp', 'lượt kiểm đầy đủ do người điều phối chạy sau khi gộp', ''],
-    ['không sửa và không bỏ qua hook', 'Không sửa và không bỏ qua hook', ''],
     ['báo cáo có dòng Test đã chạy dùng để ghi được kiểm bằng gì', 'ghi ticket được kiểm bằng gì', 'ghi gì cũng được'],
+    ['lời giao việc do công cụ sinh, đưa nguyên đầu ra', 'đưa NGUYÊN đầu ra cho agent', 'tự soạn lại'],
+    ['đầu ra có cấu hình hook và lệnh kiểm của hook', 'hook commit và lệnh kiểm của hook', 'cấu hình'],
   ]);
   // Giới hạn cứng của lệnh về hook vẫn còn.
   const g = section(TEXT, 'Giới hạn cứng');

@@ -195,7 +195,7 @@ test('lệnh frontier: các khoá JSON hiện có giữ nguyên, thêm khoá hel
   const out = json(['frontier', dir]);
   assert.deepEqual(Object.keys(out), [
     'ok', 'dir', 'parallel', 'parallelSource', 'slots', 'frontier', 'runnable', 'running', 'held',
-    'markBlocked', 'waiting', 'done', 'summary',
+    'markBlocked', 'waiting', 'done', 'selfTestDone', 'awaitingSelfTest', 'human', 'humanTurn', 'summary',
   ]);
   assert.deepEqual(out.held, []);
   assert.deepEqual(nums(out.frontier), [1, 2]);
