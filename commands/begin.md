@@ -7,13 +7,13 @@ argument-hint: "[thư mục lô] [số song song]"
 
 Tham số: $ARGUMENTS
 
-Dạng: `[thư mục lô] [số song song]`, cả hai đều bỏ trống được. Phiên này là người điều phối: không tự viết code của ticket, chỉ chuẩn bị worktree, giao việc, kiểm, gộp và ghi kết quả; thêm hai việc về tài liệu, đều không phải code của ticket: cập nhật bản đồ hệ thống ở bước đầu (bước 2 mục 5) và, khi cấu hình đặt tài liệu ghép về cuối lô, một bước cập nhật tài liệu trên nhánh lô (bước 5 mục 8).
+Dạng: `[thư mục lô] [số song song]`, cả hai đều bỏ trống được. Phiên này là người điều phối: không tự viết code của ticket, chỉ chuẩn bị worktree, giao việc, kiểm, gộp và ghi kết quả; thêm hai việc về tài liệu, đều không phải code của ticket: cập nhật bản đồ hệ thống ở bước đầu (bước 2 mục 5) và, khi cấu hình đặt tài liệu ghép về cuối lô, một bước cập nhật tài liệu trên nhánh lô (bước 5 mục 8). Cuối lô còn vòng tự thử (mục "Vòng tự thử cuối lô"): người điều phối tự thử chức năng trên nhánh lô, ghi báo cáo thử bằng công cụ, viết ticket sửa cho lỗi do lô gây ra và thêm mục bổ sung vào cuối spec; chỉ ticket sửa là tệp ticket, code sửa lỗi vẫn do agent làm qua ticket đó, người điều phối không tự sửa code.
 
 ## Giới hạn cứng
 
 - Không đụng nhánh đích: không checkout, không commit, không gộp, không reset nhánh đích. Nhánh đích chỉ được đọc, để cắt nhánh lô hoặc đưa nhánh lô lên đầu nó.
 - Không push, không mở PR, không deploy, không ghi dữ liệu thật.
-- Không sửa tệp trong thư mục làm việc chính của người dùng (checkout chính, có thể đang có việc dở) ngoài các tệp ticket của lô và tệp bản đồ cập nhật cạnh chúng (`<workDir>/<f>/ban-do-cap-nhat.md`, bước 2 mục 5). Mọi việc git làm trong worktree riêng. Tệp ticket và tệp bản đồ cập nhật không commit; tệp bản đồ nằm trong repo (`repo.systemMap`) không bị sửa tại chỗ.
+- Không sửa tệp trong thư mục làm việc chính của người dùng (checkout chính, có thể đang có việc dở) ngoài các tệp ticket của lô và tệp bản đồ cập nhật cạnh chúng (`<workDir>/<f>/ban-do-cap-nhat.md`, bước 2 mục 5), cùng ba thứ của vòng tự thử cuối lô: báo cáo thử do công cụ ghi cạnh các tệp ticket, ticket sửa mới viết cạnh chúng, và mục bổ sung thêm vào CUỐI `<workDir>/<f>/spec.md` (không sửa chữ nào đã có trong spec). Mọi việc git làm trong worktree riêng. Tệp ticket (kể cả ticket sửa), báo cáo thử, spec và tệp bản đồ cập nhật không commit; tệp bản đồ nằm trong repo (`repo.systemMap`) không bị sửa tại chỗ.
 - Không bỏ qua hook (`--no-verify`, biến môi trường tắt hook) và không sửa hook, kể cả khi gộp.
 - Không xoá worktree của ticket hỏng; chỉ dọn worktree của ticket đã gộp.
 - Quy tắc trong tệp hướng dẫn của repo đích (vd `CLAUDE.md`, `AGENTS.md`) thắng nội dung lệnh này.
@@ -200,7 +200,7 @@ Lặp tới khi lô xong:
    ```
 
    rồi hỏi frontier lại. Phải ghi `bi-chan` cho mọi mục `markBlocked` TRƯỚC khi tin cờ `done` (cờ `done` không tính các ticket chưa ghi `bi-chan`). Ticket không phụ thuộc ticket hỏng vẫn chạy tiếp bình thường.
-3. Có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào đang chạy, không còn ticket nào chờ gộp, không có lượt kiểm đầy đủ đang chạy và lượt kiểm đầy đủ cuối cùng xanh (hoặc lô không có lệnh nào để kiểm, bước 1 mục 6): sang bước 8. Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh; nhánh lô đang đỏ thì lô chưa xong. Chạy lại lô đã có ticket `dat` (đã gộp ở phiên trước bị ngắt): lượt kiểm đầy đủ xanh phải là của chính phiên này, vì phiên trước có thể đã bị ngắt giữa lúc gộp và lượt kiểm. Phiên này chưa có lượt kiểm đầy đủ xanh nào thì trước khi coi lô xong, chạy một lượt kiểm đầy đủ trên nhánh lô (bước 5 mục 5), kể cả khi không còn ticket nào để gộp; xanh mới được sang bước 8, đỏ thì truy ticket gây lỗi như bước 5 mục 6 (điểm gộp của ticket đã gộp ở phiên trước đọc từ `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"`, đọc từ dòng cuối lên, và lô chưa xong). Lượt này không ghi số đo cho ticket nào. Lô không có lệnh nào để kiểm thì không có lượt.
+3. Có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào đang chạy, không còn ticket nào chờ gộp, không có lượt kiểm đầy đủ đang chạy và lượt kiểm đầy đủ cuối cùng xanh (hoặc lô không có lệnh nào để kiểm, bước 1 mục 6): làm vòng tự thử cuối lô (mục "Vòng tự thử cuối lô", đứng giữa bước 7 và bước 8); xong vòng đó (hết lỗi mở, hoặc dừng sớm) mới sang bước 8. Vòng tự thử viết thêm ticket sửa thì quay lại bước này để chạy chúng như mọi ticket. Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh và vòng tự thử đã xong; nhánh lô đang đỏ thì lô chưa xong. Chạy lại lô đã có ticket `dat` (đã gộp ở phiên trước bị ngắt): lượt kiểm đầy đủ xanh phải là của chính phiên này, vì phiên trước có thể đã bị ngắt giữa lúc gộp và lượt kiểm. Phiên này chưa có lượt kiểm đầy đủ xanh nào thì trước khi coi lô xong, chạy một lượt kiểm đầy đủ trên nhánh lô (bước 5 mục 5), kể cả khi không còn ticket nào để gộp; xanh mới được vào vòng tự thử, đỏ thì truy ticket gây lỗi như bước 5 mục 6 (điểm gộp của ticket đã gộp ở phiên trước đọc từ `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"`, đọc từ dòng cuối lên, và lô chưa xong). Lượt này không ghi số đo cho ticket nào. Lô không có lệnh nào để kiểm thì không có lượt.
 4. Ticket `dang-chay` còn sót từ lần chạy trước bị ngắt (không có agent nào của phiên này đang làm): trước hết kiểm nó đã được gộp chưa (lần trước có thể bị ngắt sau khi gộp mà chưa kịp ghi `dat`).
    - Đã gộp khi CẢ BA đúng. Không dựa vào thông điệp commit: từ lô thứ hai, lịch sử nhánh đích đã chứa các commit "merge: ticket <NN> …" của lô cũ.
      1. Nhánh ticket nằm trọn trong nhánh lô: `git -C "<worktree-lô>" merge-base --is-ancestor "ticket/<f>/<NN>" "lo/<f>"` thoát 0.
@@ -370,15 +370,233 @@ Quay lại bước 3: ticket phụ thuộc ticket hỏng sẽ hiện trong `mark
 
 Ticket phụ thuộc (trực tiếp hoặc qua chuỗi) vào một ticket hỏng không chạy được: frontier liệt kê chúng ở `markBlocked` kèm lý do; ghi từng ticket là `bi-chan` với `--ly-do` đúng lý do đó (bước 3). Ticket không phụ thuộc ticket hỏng chạy tiếp, lô không dừng vì một ticket hỏng.
 
+## Vòng tự thử cuối lô
+
+Mục này nằm giữa bước 7 và bước 8: khi lô hết việc của agent, người điều phối tự thử chức năng trên nhánh lô trước khi lô tới tay người dùng, để người dùng không phải là người đầu tiên mở thử. Người điều phối thử, ghi kết quả bằng công cụ và viết ticket sửa cho lỗi do lô gây ra; code sửa lỗi vẫn do agent làm qua ticket đó. Công cụ đọc lô lo phần đếm và ghi; người điều phối không tự đếm kịch bản, không tự ghi tệp báo cáo thử.
+
+### Điều kiện bắt đầu
+
+- Bắt đầu khi bước 3 mục 3 cho phép: có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào chạy, không còn ticket chờ gộp, và lượt kiểm đầy đủ gần nhất xanh (hoặc lô không có lệnh nào để kiểm). Nhánh lô đang đỏ thì chưa vào vòng này.
+- Mọi việc thử chạy trên nhánh lô, trong worktree lô (đang đứng ở `lo/<f>`, cây sạch); không thử trên checkout chính, không thử trên nhánh đích.
+- Lượt thử đánh số `<lượt>`: lượt đầu là 1; mỗi lần thử lại sau khi ticket sửa gộp thì cộng 1. Chạy lại sau khi bị ngắt giữa vòng: lấy `attempt` lớn nhất trong `scenarios` của `bao-cao-thu --json` cộng 1 (chưa có dòng nào thì 1) và thử lại cả kịch bản đã đạt ở lượt cũ, vì nhánh lô có thể đã đổi. Báo cáo thử đã ghi vòng thử xong (`roundDone` đúng) ở phiên trước và phiên này chưa gộp ticket nào: không thử lại, sang bước 8.
+- Lượt 1 chạy MỌI kịch bản của lô. Lượt sau chỉ chạy kịch bản đang hỏng, mọi kịch bản của ticket sửa vừa gộp và kịch bản của các ticket liên quan: ticket sở hữu kịch bản hỏng, và ticket khai trùng một vùng chạm với ticket sửa.
+
+### Lấy kịch bản và mở môi trường thử
+
+Danh sách kịch bản lấy từ công cụ đọc lô, không tự đọc tệp ticket để dựng:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kich-ban "<lô>" --json
+```
+
+- Mã thoát 1: lô có lỗi. Nêu lỗi, dừng vòng, bảo người dùng sửa ticket; không thử gì. Mã thoát 0: `groups[]` gom theo vai trò, nhóm không cần đăng nhập (`loginRequired` false) đứng đầu; mỗi kịch bản có `ticket`, `name`, `steps[]` (mỗi bước có `text` và `writes`), `expected` và `writes`. `noScenarios[]` là ticket khai không có kịch bản thử (không thử gì, không có chỗ ghi). `withoutSection[]` là ticket cũ chưa có mục kịch bản thử: không thử, nêu ở tổng kết.
+- Kịch bản của ticket chưa `dat` (hỏng, bị chặn, cần người) chưa có code trên nhánh lô: ghi `chua-thu` với lý do nêu trạng thái ticket, không thử.
+- Môi trường thử đọc từ mục `testEnv` của cấu hình đã đọc ở bước 1: `testEnv.target` (địa chỉ để mở, hoặc lệnh bật), `testEnv.login` (cách đăng nhập), `testEnv.allowWrite` (có cho ghi dữ liệu khi thử không). Gói không dựng môi trường thử.
+  - `testEnv.target` là địa chỉ: mở địa chỉ đó. Gói không biết dịch vụ ở địa chỉ đó đang chạy bản nào; không có căn cứ rằng nó chạy bản của nhánh lô thì nói rõ điều đó trong bằng chứng và tổng kết, không khẳng định kết quả là của nhánh lô.
+  - `testEnv.target` là lệnh bật: chạy lệnh đó nền trong worktree lô (`cd "<worktree-lô>" && <testEnv.target>`), đợi tới khi sẵn sàng (đọc đầu ra của lệnh); không bật được thì các kịch bản cần nó ghi `chua-thu` kèm lý do là đầu ra lỗi, không sửa code hay cấu hình cho lệnh chạy được. Khi vòng kết thúc, kể cả dừng sớm hay lỗi giữa chừng, tắt tiến trình đã bật.
+  - Chỉ thử trên môi trường thử khai trong cấu hình; không mở địa chỉ khác, không ghi dữ liệu thật, không gọi dịch vụ ngoài.
+
+### Mục môi trường thử để trống
+
+`testEnv.target` trống thì repo chưa có môi trường thử: người điều phối chỉ làm phần không cần trình duyệt và ghi phần giao diện là chưa thử.
+
+- Không mở trình duyệt, không đoán địa chỉ, không dựng máy chủ thay cho cấu hình.
+- Kịch bản có bước cần mở trang trên trình duyệt hay đăng nhập vào giao diện: ghi `chua-thu` với lý do nói rõ mục môi trường thử trống nên phần giao diện chưa thử. Không ghi `dat` cho kịch bản đó.
+- Kịch bản chạy được bằng lệnh hoặc cửa vào trên máy (mục "Việc thử ngoài kịch bản") vẫn chạy thật. Việc xem bảng điều khiển trình duyệt và yêu cầu mạng không làm.
+- Nêu ở tổng kết (bước 8) rằng phần giao diện chưa thử.
+
+### Quy tắc đăng nhập
+
+Người điều phối theo quy tắc an toàn của phiên về mật khẩu và đăng nhập; lệnh này không nới quy tắc đó.
+
+- Kịch bản không khai vai trò (`loginRequired` false) không đăng nhập. Mỗi vai trò đăng nhập một lần, rồi chạy hết kịch bản của vai trò đó.
+- `testEnv.login` là `người dùng tự đăng nhập`: người điều phối không tự đăng nhập. Gặp kịch bản cần vai trò thì DỪNG, nêu vai trò và địa chỉ, nhờ người dùng đăng nhập vào cửa sổ trình duyệt đang mở, đợi người dùng báo đã xong rồi chạy tiếp.
+- `testEnv.login` là đường dẫn tệp tài khoản thử: chỉ dùng để đăng nhập tài khoản thử vào đúng địa chỉ `testEnv.target`, và chỉ khi quy tắc an toàn của phiên cho phép việc đó. Nội dung tệp không in ra, không chép vào báo cáo thử, ticket, lời giao việc, commit, bằng chứng hay lời nhắn.
+- Không tự đăng nhập được (quy tắc của phiên không cho, trang từ chối, đòi mã xác minh hay CAPTCHA): DỪNG và nhờ người dùng đăng nhập; KHÔNG tìm cách khác. Không thử mật khẩu khác hay đoán mật khẩu, không đọc cookie hay phiên đã lưu của người dùng, không dùng tài khoản khác, không bỏ qua bước đăng nhập, không sửa cấu hình hay code để mở đường.
+- Người dùng không đăng nhập (từ chối hoặc không đáp): kịch bản của vai trò đó ghi `chua-thu` với lý do cần đăng nhập vai trò đó mà người dùng chưa đăng nhập; kịch bản không cần đăng nhập vẫn chạy.
+
+### Quy tắc ghi dữ liệu
+
+- Bước có `writes` đúng (đuôi "(ghi dữ liệu)" trong ticket) chỉ chạy khi `testEnv.allowWrite` là true, và chỉ trên môi trường thử khai trong cấu hình.
+- `testEnv.allowWrite` tắt: KHÔNG chạy bước ghi đó, không chạy bản gần giống, không đi đường vòng. Kịch bản có bước ghi (`writes` đúng) ghi `chua-thu` với lý do nói rõ bước ghi dữ liệu và `testEnv.allowWrite` tắt; không ghi `dat` dù các bước còn lại ổn.
+
+### Chạy từng kịch bản và ghi kết quả
+
+Theo thứ tự nhóm của `kich-ban`. Mỗi kịch bản: làm từng bước đúng thứ tự, so với `expected`, rồi ghi NGAY kết quả bằng công cụ (không dồn tới cuối). `<số-ticket>` và `<tên-kịch-bản>` lấy nguyên từ `kich-ban`. Bằng chứng và lý do viết ngắn, nêu điều đã thấy (chữ trên trang, mã trạng thái, mã thoát, đầu ra của lệnh); không chép bí mật (tài khoản thử, token, cookie) hay dữ liệu cá nhân vào đó.
+
+Đạt, kèm bằng chứng:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-thu "<lô>" --ticket <số-ticket> --kich-ban "<tên-kịch-bản>" --ket-qua dat --luot <lượt> --bang-chung "<điều-đã-thấy>"
+```
+
+Hỏng, kèm mã lỗi và nguồn lỗi (`<nguồn>` là `lo`, `co-san` hoặc `khong-ro`; mục "Phân loại nguồn lỗi"):
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-thu "<lô>" --ticket <số-ticket> --kich-ban "<tên-kịch-bản>" --ket-qua hong --luot <lượt> --ma-loi "<mã-lỗi>" --bang-chung "<điều-đã-thấy>" --nguon <nguồn>
+```
+
+Chưa thử được, kèm lý do:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-thu "<lô>" --ticket <số-ticket> --kich-ban "<tên-kịch-bản>" --ket-qua chua-thu --luot <lượt> --ly-do "<vì-sao-chưa-thử>"
+```
+
+Mã lỗi là một chuỗi ngắn, ổn định, mô tả nguyên nhân (không phải triệu chứng của từng kịch bản): cùng một nguyên nhân dùng cùng một mã ở mọi kịch bản và mọi lượt, vì giới hạn ticket sửa đếm theo mã. Mã không chứa bí mật hay dữ liệu cá nhân.
+
+### Việc thử ngoài kịch bản
+
+Ngoài kịch bản, người điều phối làm thêm các việc sau (trừ khi mục môi trường thử trống, mục trên):
+
+- Bảng điều khiển trình duyệt và mạng: ở MỖI trang đã mở (kể cả trang chỉ đi ngang qua), xem lỗi trên bảng điều khiển trình duyệt và các yêu cầu mạng hỏng (trạng thái lỗi hoặc yêu cầu thất bại) bằng công cụ đọc bảng điều khiển và mạng của trình duyệt. Lỗi thấy ở trang nào thì ghi vào kịch bản đang chạy lúc đó bằng `ghi-thu --ket-qua hong` cùng lượt (dòng ghi sau thắng nên đó là kết quả mới nhất của kịch bản, dù các bước của nó đạt); lô không có kịch bản nào để gắn thì nêu ở tổng kết.
+- Ticket sửa lỗi: làm lại đúng các bước gây lỗi cũ mà ticket ghi (kịch bản của ticket đó), xem lỗi cũ còn hay không, ghi vào kịch bản đó. Ticket sửa lỗi không ghi bước gây lỗi nào thì nêu ở tổng kết, không tự suy bước từ trí nhớ.
+- Việc không có giao diện (lệnh, cửa vào dịch vụ, tác vụ nền): chạy thật lệnh hoặc gọi thật cửa vào đó trên máy này theo các bước của kịch bản, đọc mã thoát, đầu ra hay phản hồi; không giả lập, không dùng dữ liệu thật, không gọi dịch vụ ngoài.
+
+### Phân loại nguồn lỗi
+
+Trước khi ghi `--nguon`, xác định lỗi do ai:
+
+- `lo`: lỗi do lô gây ra. Hành vi sai nằm ở phần code lô đã đổi: đối chiếu nơi lỗi phát ra (tệp trong dấu vết lỗi, cửa vào bị gọi) với tệp mà các ticket đã gộp đổi (`git -C "<worktree-lô>" diff --name-only "<điểm-gộp>^1" "<điểm-gộp>"`, điểm gộp đọc như bước 3 mục 3) và đọc code; hoặc lỗi chỉ xuất hiện sau thay đổi của ticket của lô. Chỉ lỗi `lo` sinh ticket sửa.
+- `co-san`: lỗi có sẵn, không do lô: nơi lỗi phát ra không thuộc tệp nào ticket của lô đã đổi, kể cả lỗi bảng điều khiển hay mạng đã có trước lô. Người điều phối không chạy bản của nhánh đích để đối chiếu (giới hạn cứng: không đụng nhánh đích), nên chỉ kết luận `co-san` khi đọc code và thay đổi của lô đủ chắc.
+- `khong-ro`: không chắc nguồn. Ghi `khong-ro`, không đoán; để người dùng quyết.
+- Lỗi `co-san` và `khong-ro` KHÔNG sinh ticket sửa và không tính vào lỗi còn mở: chúng nằm ở mục riêng của báo cáo thử và được nêu ở tổng kết, để lô không phình ra ngoài phạm vi.
+
+### Sau mỗi lượt: đọc báo cáo, hỏi giới hạn, viết ticket sửa
+
+Sau khi ghi hết kịch bản của lượt, đọc tổng hợp từ công cụ:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu "<lô>" --json
+```
+
+Quyết theo `openErrors` (lỗi do lô còn mở), KHÔNG theo `counts.hong`: kịch bản hỏng vì lỗi có sẵn vẫn tính vào `counts.hong` nhưng không phải lỗi của lô.
+
+- `openErrors` rỗng: hết lỗi, kết thúc vòng (mục "Kết thúc vòng").
+- Mỗi mục `openErrors` còn lại, theo thứ tự:
+  1. Có `limitReached` đúng thì dừng sớm (điểm dừng 2). Còn lại hỏi công cụ mã đó đã có mấy ticket sửa và có được viết thêm không:
+
+     ```sh
+     node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" gioi-han-sua "<lô>" --ma-loi "<mã-lỗi>" --json
+     ```
+
+     `allowed` sai (số ticket sửa đã chạm `limit`, mặc định `maxFixTickets` là 3) thì dừng sớm (điểm dừng 2); ticket sửa ở mọi trạng thái đều tính, kể cả ticket sửa hỏng.
+  2. Cách sửa cần quyết định nghiệp vụ (có từ hai cách sửa hợp lý cho ra hành vi khác nhau mà người dùng thấy, hoặc đụng chính sách, quyền, tiền) thì dừng sớm (điểm dừng 3); không tự chọn thay người dùng.
+  3. Còn lại thì viết ticket sửa (mục dưới). Các kịch bản cùng một mã lỗi gom vào MỘT ticket sửa.
+
+### Ticket sửa từ vòng thử
+
+Ticket sửa là tệp ticket thường nằm trong `<lô>`, nên đi hết các bước 3 đến 6 như mọi ticket. Mọi sự kiện về code của ticket sửa nằm TRONG tệp ticket (mục `Sự kiện đã kiểm`, người điều phối tự đối chiếu với code); lời giao việc cho agent vẫn do `giao-viec` sinh, người điều phối vẫn không thêm câu nào vào đó (mục "Lời giao việc do công cụ sinh").
+
+- Số kế tiếp: số lớn nhất trong lô cộng 1, lấy từ `tickets[].number` của:
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem "<lô>" --json
+  ```
+
+  Tệp đặt tên `<NN>-sua-<tên-ngắn>.md` (`<NN>` hai chữ số) trong `<lô>`.
+- Hai dòng khai của ticket sửa, bắt buộc: `**Sinh từ vòng thử:** có` và `**Mã lỗi gốc:** <mã lỗi>` (đúng mã đã ghi ở `--ma-loi`; giới hạn ticket sửa đếm theo mã này).
+- Mẫu (đúng dạng công cụ kiểm lô chấp nhận; ticket sửa lỗi thường khai loại việc là `logic`, ca hỏng là chính các bước gây lỗi):
+
+  ```md
+  # <NN>: Sửa lỗi <tên-lỗi>
+
+  **What to build:** <hành vi sai người thử thấy, và hành vi đúng mong đợi>
+
+  **Blocked by:** None
+
+  **Status:** ready-for-agent
+
+  **Vùng chạm:** <vùng của ticket gây lỗi>
+
+  **Loại việc:** logic
+
+  **Sinh từ vòng thử:** có
+
+  **Mã lỗi gốc:** <mã-lỗi>
+
+  ## Ca hỏng
+
+  | Ca | Kết quả mong đợi |
+  | --- | --- |
+  | <ca gây lỗi> | <điều phải xảy ra> |
+
+  ## Sự kiện đã kiểm
+
+  - <con số, tên hay vị trí đã đối chiếu với code trên nhánh lô>
+  - Commit lúc kiểm: <mã-commit>
+
+  ## Kịch bản thử
+
+  ### <tên kịch bản gây lỗi>
+
+  **Vai trò:** <vai trò, hoặc Không>
+
+  1. <các bước gây lỗi cũ, từ lúc mở tới lúc lỗi hiện ra>
+
+  **Kết quả mong đợi:** lỗi không còn
+
+  - [ ] <tiêu chí hành vi, kiểm được bằng test gọi code thật>
+  ```
+
+  `Vùng chạm` lấy từ dòng cùng tên của ticket gây lỗi; `Commit lúc kiểm` là `git -C "<worktree-lô>" rev-parse --short HEAD`; `Sự kiện đã kiểm` do người điều phối tự đọc code trên nhánh lô, không chép từ trí nhớ. Các bước gây lỗi lấy từ chính kịch bản đã hỏng, để vòng thử sau kiểm đúng lỗi đó đã hết. Ticket sửa không ghi đường dẫn tệp ngoài mục `Sự kiện đã kiểm`. Tệp ticket sửa không commit.
+- Chạy ngay, không chờ người duyệt: trạng thái `ready-for-agent`, `Blocked by` là `None`, nên lần hỏi frontier kế tiếp (bước 3) giao nó. Chạy `kiem "<lô>"` (bước 1 mục 5): lô có lỗi thì sửa ticket cho tới khi thoát 0, không giao ticket lỗi.
+- Qua đủ cổng như ticket thường: agent thực hiện, review độc lập, gộp vào nhánh lô, lượt kiểm đầy đủ (bước 3 đến 6), kể cả sửa lại khi trượt. Người điều phối không tự sửa code của nó.
+- Thử lại: khi ticket sửa đã gộp và lượt kiểm đầy đủ xanh (bước 3 mục 3 lại cho phép), quay lại mục này với `<lượt>` cộng 1 và thử lại kịch bản hỏng cùng kịch bản của ticket liên quan (mục "Điều kiện bắt đầu"). Ticket sửa hỏng thì lỗi vẫn mở, vòng vẫn đếm nó vào giới hạn.
+- Bổ sung spec: ticket sửa cần hành vi đúng mà spec của lô chưa nói tới (đã cân nhắc, không phải quyết định nghiệp vụ) thì thêm vào CUỐI `<workDir>/<f>/spec.md` một mục, không sửa chữ nào của phần spec đã duyệt:
+
+  ```md
+  ## Bổ sung từ vòng thử (<ngày>)
+
+  Thêm từ vòng tự thử, không thuộc phần spec đã duyệt. Ticket sửa liên quan: <số ticket sửa>.
+
+  - <hành vi đúng mà spec chưa nói>
+  ```
+
+  `<ngày>` lấy bằng `date +%F`. Spec không có hành vi nào bị thiếu thì không thêm mục.
+
+### Điểm dừng sớm
+
+Vòng lặp thử rồi sửa chạy tới khi hết lỗi mở. Ba điểm dừng:
+
+1. Hết lỗi mở: `openErrors` rỗng, tức không còn kịch bản hỏng vì lỗi do lô gây ra.
+2. Một mã lỗi chạm giới hạn ticket sửa: công cụ nói `limitReached` đúng hoặc `allowed` sai (mặc định 3 ticket sửa mà lỗi còn nguyên). Dừng vòng ngay, không viết thêm ticket sửa cho mã nào.
+3. Cách sửa cần quyết định nghiệp vụ (mục trên): dừng vòng, không tự chọn.
+
+Hai điểm dừng sớm (2 và 3) phải được ghi lại cho người dùng:
+
+- Điểm dừng 2: lỗi còn nguyên đã nằm trong báo cáo thử (`openErrors` kèm `limitReached`); không ghi thêm gì làm mất nó.
+- Điểm dừng 3: báo cáo thử không có trường riêng cho lý do dừng, nên ghi bằng `ghi-thu --ket-qua chua-thu --ly-do "cần quyết định nghiệp vụ: <điều cần quyết>"` cho kịch bản hỏng của lỗi đó (cùng lượt), rồi nêu ở tổng kết.
+- Cả hai trường hợp đều nêu ở phần tổng kết lô (bước 8): lý do dừng, mã lỗi, các ticket sửa đã thử và việc người dùng cần quyết.
+
+### Lỗi có sẵn và lỗi không rõ nguồn
+
+Chỉ ghi vào mục riêng của báo cáo thử (`ghi-thu --ket-qua hong --nguon co-san` hoặc `--nguon khong-ro`), không viết ticket sửa, không chạy lại vì chúng, không làm vòng dài thêm. Nêu từng lỗi ở tổng kết để người dùng quyết có tạo việc riêng hay không. Không chắc nguồn thì ghi `khong-ro`, không đoán `lo` để có cớ viết ticket.
+
+### Kết thúc vòng
+
+Kết thúc khi hết lỗi mở hoặc khi dừng sớm:
+
+1. Tắt tiến trình môi trường thử đã bật.
+2. Ghi vòng thử xong (`<lượt>` là lượt thử cuối của vòng); từ đó ticket kiểm mắt khai `**Chờ vòng tự thử:** có` mới tới lượt người:
+
+   ```sh
+   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" thu-xong "<lô>" --luot <lượt>
+   ```
+
+3. Đọc `bao-cao-thu "<lô>" --json` lần cuối cho tổng kết, rồi sang bước 8. Thời gian của vòng tự thử không ghi vào số đo của ticket nào; ticket sửa đo như mọi ticket.
+
 ## Bước 8: tổng kết
 
-Khi frontier báo `done` và không còn agent nào chạy:
+Khi frontier báo `done`, không còn agent nào chạy và vòng tự thử cuối lô đã xong (hết lỗi mở, hoặc dừng sớm và đã ghi `thu-xong`):
 
 1. In tổng kết, mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model) và số ticket đạt / hỏng / bị chặn / cần người:
    - `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem "<lô>" --json` cho số, tiêu đề, trạng thái và vị trí mục kết quả (`result.start`, `result.end`) của từng ticket;
    - số lần sửa và model đọc ở dòng `Số lần sửa đã dùng` và `Model` trong mục kết quả của tệp ticket (đúng các dòng CLI chỉ ra); ticket không có dòng đó thì ghi "chưa có", không đoán;
    - số ticket theo trạng thái lấy từ `summary` của `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --song-song <N> --json`.
 2. Nêu kết quả lượt kiểm đầy đủ cuối cùng trên nhánh lô: các lệnh đã chạy (`testCommand` và lệnh kiểm của hook không trùng) và kết quả xanh. Lô không có lệnh nào để kiểm thì ghi rõ "không có lượt kiểm đầy đủ" thay vì nói xanh.
+   - Nêu kết quả vòng tự thử, đọc bằng `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu "<lô>" --json` (không tự đếm, không đoán; không có báo cáo thử thì ghi "chưa có" và nói vòng tự thử không chạy): số kịch bản đạt, hỏng, chưa thử (`counts`); lỗi còn mở (`openErrors`) kèm ticket sửa đã viết và số ticket sửa trên giới hạn (`fixTickets`, `fixCount`, `maxFixTickets`); kịch bản chưa thử kèm lý do nguyên văn, trong đó phần giao diện chưa thử vì mục môi trường thử trống, kịch bản chờ người đăng nhập và bước ghi dữ liệu bị bỏ vì `testEnv.allowWrite` tắt; lỗi có sẵn và lỗi không rõ nguồn (`preExisting`) để người dùng quyết, không có ticket sửa cho chúng; ticket cũ chưa có mục kịch bản thử (`withoutSection`).
+   - Nếu vòng tự thử dừng sớm, nêu rõ lý do và việc người dùng cần làm: mã lỗi đã chạm giới hạn ticket sửa (nói còn nguyên lỗi gì sau bao nhiêu ticket sửa), hoặc cách sửa cần quyết định nghiệp vụ (nói cần quyết điều gì, các cách sửa đã cân nhắc). Nêu các mục bổ sung đã thêm vào cuối spec (ngày, ticket sửa liên quan) và nói đó là phần thêm từ vòng thử, chưa commit.
+   - Nêu ticket kiểm mắt (khai `**Chờ vòng tự thử:** có`) đã tới lượt người chưa: đọc `selfTestDone`, `awaitingSelfTest` và `humanTurn` của `frontier --json` ở mục 1; người dùng chỉ cần thử lại phần cần mắt người.
 3. Nêu số đo của lô, đọc bằng `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json` (khoá `batch`; khoá `marks` là các mốc đã ghi). Nêu: tổng thời gian lô (`batchSeconds`, từ mốc bắt đầu tới mốc gộp ticket cuối), phần làm (`workSeconds`), phần chờ (`waitSeconds`), phần tạm dừng (`pausedSeconds`), thời gian các lượt kiểm đầy đủ (`fullCheckSeconds`, tách riêng, không vào ticket nào) và các ticket vượt mục tiêu (`overTargetCount` và từng mục của `overTarget`: số ticket, chặng dài nhất `phase` và `seconds`, tổng làm `total`, mục tiêu `target`). Giá trị `null` ghi "không có", không đọc thành 0 (ticket chạy ở phiên trước bị ngắt không có số đo chờ, tạm dừng; lô chạy lại thì tổng thời gian lô gồm cả khoảng bị ngắt). Nói rõ vượt mục tiêu chỉ là dữ liệu để soi, không agent nào bị dừng vì nó. Không đọc được thì nói người dùng chạy `/ticket-flow:review <thư mục lô>`, không đoán số.
 4. Nêu nhánh lô `lo/<f>` và worktree lô; liệt kê worktree giữ lại của ticket hỏng và lý do. Nếu có `<workDir>/<f>/ban-do-cap-nhat.md` (bước 2 mục 5): nói đây là bản đồ đã dò lại, chưa commit, người dùng sao nó đè lên `repo.systemMap` rồi commit khi muốn, và nêu các tệp `unmapped` đã gặp. Ở chế độ tài liệu ghép cuối lô: nêu commit cập nhật tài liệu (bước 5 mục 8) hoặc "không có tài liệu cần cập nhật".
 5. Nhắc: nhánh đích chưa bị đụng, chưa push gì; gộp nhánh lô vào nhánh đích và push là quyết định của người dùng.
