@@ -10,11 +10,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readSplit } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
 const TEXT = fm.body;
+// Tài liệu ghép cuối lô nằm ở tệp tách (lời chính chỉ giữ câu dẫn).
+const SPLIT = readSplit(ctx);
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
 function section(text, heading) {
@@ -304,7 +307,8 @@ test('lệnh mô tả cả hai chế độ sửa tài liệu ghép: cùng commit
   const brief = section(TEXT, 'Lời giao việc do công cụ sinh');
   const s4 = section(TEXT, 'Bước 4');
   const s5 = section(TEXT, 'Bước 5');
-  const all = [brief, s4, s5].join('\n');
+  // Gom danh sách tài liệu của mọi ticket nằm ở tệp tách tài liệu ghép cuối lô (lời chính chỉ giữ câu dẫn ở bước 4 và bước 5 mục 8).
+  const all = [brief, s4, s5, SPLIT.taiLieuGhep].join('\n');
   assertDetects(all, DOC_MODES, [
     ['cùng commit: cách làm hiện tại giữ nguyên, agent sửa tài liệu ghép cùng commit', '(mặc định; cách làm hiện tại giữ nguyên)', ''],
     ['cuối lô: agent không sửa tài liệu ghép mà liệt kê tài liệu cần cập nhật', 'dặn agent KHÔNG sửa tài liệu ghép', 'dặn agent sửa tài liệu ghép'],
@@ -317,12 +321,17 @@ test('lệnh mô tả cả hai chế độ sửa tài liệu ghép: cùng commit
 
 test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi mọi ticket đã gộp và trước lượt kiểm đầy đủ cuối cùng; một commit trên nhánh lô, không bỏ qua hook', () => {
   const s5 = section(TEXT, 'Bước 5');
-  const step = item(s5, 8);
-  assert.match(step, /^8\. Cập nhật tài liệu ghép cuối lô: chỉ khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
-  // Thứ tự trong chính mục 8: sau khi mọi ticket đã gộp, rồi mới tới trước lượt kiểm cuối.
-  const after = step.indexOf('sau khi MỌI ticket đã gộp');
-  const before = step.indexOf('TRƯỚC lượt kiểm đầy đủ cuối cùng');
-  assert.ok(after !== -1 && before !== -1 && after < before, 'mục 8 phải nói sau khi mọi ticket đã gộp rồi trước lượt kiểm đầy đủ cuối cùng');
+  // Mục 8 của lời chính chỉ giữ câu dẫn (điều kiện, tệp cần đọc, thời điểm); nội dung của bước nằm ở tệp tách.
+  const pointer = item(s5, 8);
+  assert.match(pointer, /^8\. Cập nhật tài liệu ghép cuối lô: khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
+  const step = section(SPLIT.taiLieuGhep, 'Cập nhật tài liệu ghép cuối lô');
+  assert.match(step, /Cập nhật tài liệu ghép cuối lô: chỉ khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
+  // Thứ tự trong chính bước (ở câu dẫn và ở tệp tách): sau khi mọi ticket đã gộp, rồi mới tới trước lượt kiểm cuối.
+  for (const text of [pointer, step]) {
+    const after = text.indexOf('sau khi MỌI ticket đã gộp');
+    const before = text.indexOf('TRƯỚC lượt kiểm đầy đủ cuối cùng');
+    assert.ok(after !== -1 && before !== -1 && after < before, 'bước phải nói sau khi mọi ticket đã gộp rồi trước lượt kiểm đầy đủ cuối cùng');
+  }
   // Đợt cuối: không còn agent chạy, không còn ticket chờ gộp, frontier done; bước này chạy TRƯỚC lượt của đợt đó.
   assert.match(step, /Đợt vừa gộp là đợt cuối khi frontier có cờ `done`[^\n]*không còn agent nào đang chạy và không còn ticket nào chờ gộp/);
   assert.match(step, /làm bước này rồi mới chạy lượt kiểm đầy đủ của đợt/);

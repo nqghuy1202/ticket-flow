@@ -9,11 +9,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readSplit } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
 const TEXT = fm.body;
+// Tài liệu ghép cuối lô và vòng tự thử nằm ở tệp tách (lời chính chỉ giữ câu dẫn).
+const SPLIT = readSplit(ctx);
 const MODE_SECTION = 'Thời điểm lượt kiểm đầy đủ';
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
@@ -138,7 +141,8 @@ const STEP_POINTS = [
 
 test('các bước 5 nhắc đúng nhánh cuoi-lo ở chỗ mình và vẫn giữ nguyên cách của moi-dot', () => {
   const s5 = section(TEXT, 'Bước 5');
-  assertDetects(s5, STEP_POINTS, [
+  // Mục 8 của bước 5 (tài liệu ghép cuối lô) nằm ở tệp tách; ý của nó vẫn được canh ở đó.
+  assertDetects([s5, SPLIT.taiLieuGhep].join('\n'), STEP_POINTS, [
     ['bước 5 mục 1: cuoi-lo gộp ngay, không điều kiện chờ lượt kiểm', 'không có điều kiện chờ nào ở trên', 'vẫn chờ lượt kiểm'],
     ['bước 5 mục 5: cuoi-lo chỉ một lượt khi mọi ticket đã gộp', 'chỉ chạy MỘT lượt khi mọi ticket đã gộp', 'chạy sau mỗi đợt'],
     ['bước 5 mục 5: moi-dot vẫn chạy sau mỗi đợt', 'Chế độ `moi-dot`: khi đã gộp xong', 'Khi đã gộp xong'],
@@ -280,7 +284,7 @@ test('vòng tự thử chỉ bắt đầu sau lượt kiểm đầy đủ xanh �
   assertDetects(section(TEXT, MODE_SECTION), SELF_TEST_POINTS, [
     ['mục thời điểm: vòng tự thử chỉ bắt đầu khi lượt gần nhất xanh ở cả hai chế độ', 'ở cả hai chế độ (bước 3 mục 3)', '(bước 3 mục 3)'],
   ]);
-  const cond = section(TEXT, 'Vòng tự thử cuối lô');
+  const cond = section(SPLIT.vongTuThu, 'Điều kiện bắt đầu');
   assert.match(cond, /lượt kiểm đầy đủ gần nhất xanh \(hoặc lô không có lệnh nào để kiểm\)\. Điều kiện này giống nhau ở cả hai chế độ `fullCheckTiming`; ở `cuoi-lo` lượt gần nhất là lượt cuối lô, chưa chạy lượt đó thì chưa vào vòng/);
   const done = item(section(TEXT, 'Bước 3'), 3);
   assert.match(done, /lượt kiểm đầy đủ cuối cùng xanh \(hoặc lô không có lệnh nào để kiểm, bước 1 mục 6\): làm vòng tự thử cuối lô/);

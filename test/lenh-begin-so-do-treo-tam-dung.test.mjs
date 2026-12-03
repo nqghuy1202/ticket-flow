@@ -11,12 +11,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { readExtraMetrics, readMetrics } from '../lib/tickets/index.mjs';
+import { readSplit } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
 const TEXT = fm.body;
 const MEASURE_HEADING = 'Số đo của lô, chờ, tạm dừng và phát hiện treo';
+// Vòng kiểm treo, tạm dừng và chạy lại sau khi bị ngắt nằm ở hai tệp tách (lời chính chỉ giữ câu dẫn): tệp treo và
+// tạm dừng có hai mục `## `, tệp chạy lại là cả tệp.
+const SPLIT = readSplit(ctx);
+const TREO_TAM_DUNG = SPLIT.treoTamDung;
+const CHAY_LAI = SPLIT.chayLai;
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (tiêu đề `### ` thuộc về phần này). */
 function section(text, heading) {
@@ -105,7 +111,8 @@ function lot(t) {
   return { dir, issues, file };
 }
 
-const MEASURE = section(TEXT, MEASURE_HEADING);
+// Mục số đo của lời chính cộng nội dung hai tệp tách: các ý và lệnh của vòng treo, tạm dừng, chạy lại vẫn được canh.
+const MEASURE = [section(TEXT, MEASURE_HEADING), TREO_TAM_DUNG, CHAY_LAI].join('\n');
 
 // ---------- Tiêu chí 1: mốc lô, thời gian lượt kiểm đầy đủ, chờ, tạm dừng và treo của ticket ----------
 
@@ -270,7 +277,7 @@ const HANG_LOOP = [
 ];
 
 test('lệnh mô tả vòng kiểm treo: chu kỳ, nguồn thời điểm hoạt động gần nhất, hỏi công cụ đọc lô, hỏi lại đúng một lần mỗi lần im lặng, không dừng và không thay agent', () => {
-  const s = subsection(MEASURE, 'Vòng kiểm treo');
+  const s = section(TREO_TAM_DUNG, 'Vòng kiểm treo');
   assertDetects(s, HANG_LOOP, [
     ['chu kỳ bằng ngưỡng im lặng silenceThresholdSeconds', 'ít nhất mỗi `silenceThresholdSeconds` giây', 'ít nhất mỗi giờ'],
     ['nguồn hoạt động gần nhất: lượt mới của agent hoặc đầu ra mới của lệnh nó đang chạy (mtime tệp đầu ra nền)', 'tệp ghi đầu ra nền của agent đổi `mtime`', 'tệp nhật ký'],
@@ -290,7 +297,7 @@ test('lệnh mô tả vòng kiểm treo: chu kỳ, nguồn thời điểm hoạt
 
 test('lệnh treo của tài liệu chạy thật: chỉ agent im lặng quá ngưỡng chưa được hỏi trong lần im lặng này mới vào ask (chạy CLI trên lô tạm)', (t) => {
   const { dir, issues } = lot(t);
-  const cmd = fencedCommand(subsection(MEASURE, 'Vòng kiểm treo'), /tf-lo\.mjs" treo "<lô>"/);
+  const cmd = fencedCommand(section(TREO_TAM_DUNG, 'Vòng kiểm treo'), /tf-lo\.mjs" treo "<lô>"/);
   // Phần trước --agent là phần cố định của lệnh; các --agent ghép theo dữ liệu mẫu (không dùng tên giữ chỗ).
   const head = cmd.slice(0, cmd.indexOf(' --agent'));
   assert.match(head, /--bay-gio <epoch-bây-giờ>$/);
@@ -327,7 +334,7 @@ const PAUSE = [
 ];
 
 test('lệnh mô tả cách xử lý khi người dùng tạm dừng và cho chạy tiếp, và khoảng đó không vào thời gian làm của ticket', () => {
-  const s = subsection(MEASURE, 'Tạm dừng theo yêu cầu');
+  const s = section(TREO_TAM_DUNG, 'Tạm dừng theo yêu cầu');
   assertDetects(s, PAUSE, [
     ['bảo tạm dừng: công cụ ghi mốc tạm dừng', 'để công cụ ghi mốc tạm dừng', 'nhớ lời người dùng'],
     ['cho chạy tiếp: công cụ ghi mốc tiếp tục, khoảng = tiếp tục trừ tạm dừng', 'từ mốc tạm dừng tới mốc chạy tiếp, do công cụ tính', 'mốc tạm dừng'],
@@ -455,7 +462,7 @@ const RERUN = [
 ];
 
 test('lệnh nói rõ khi chạy lại lô sau bị ngắt: số đo còn nguyên, bắt đầu phiên đóng chặng dở và ghi gián đoạn, tài liệu cần cập nhật đọc lại từ tệp số đo, lần trượt không rõ lý do', () => {
-  const s = subsection(MEASURE, 'Chạy lại lô sau khi bị ngắt');
+  const s = CHAY_LAI;
   assertDetects(s, RERUN, [
     ['số đo nằm trong tệp số đo trên đĩa nên còn nguyên khi bị ngắt', 'nằm trong tệp số đo trên đĩa', 'nằm trong bộ nhớ'],
     ['ticket không có sự kiện nào trong tệp số đo hiện "chưa có"; không bịa, không ghi 0', 'không bịa, không ghi `0`', 'ghi `0`'],

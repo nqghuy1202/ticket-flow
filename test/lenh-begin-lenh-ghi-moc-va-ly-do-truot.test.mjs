@@ -13,11 +13,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { readExtraMetrics, readFailureReasons, readMetrics } from '../lib/tickets/index.mjs';
+import { readSplit } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
 const TEXT = fm.body;
+// Bốn tình huống ít gặp nằm ở tệp tách; ALL là lời chính cộng bốn tệp đó (để canh lệnh và chữ ở mọi nơi).
+const SPLIT = readSplit(ctx);
+const ALL = [TEXT, ...Object.values(SPLIT)].join('\n');
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (tiêu đề `### ` thuộc về phần này). */
 function section(text, heading) {
@@ -200,17 +204,20 @@ const FAILURE_RECORDING = [
 ];
 
 test('lời lệnh không còn bảo xem đồng hồ, không còn tham số thời gian cũ và danh sách loại trượt ở lệnh ghi kết quả, và bảo ghi lý do ngay lúc trượt', () => {
-  assert.deepEqual(clockProblems(TEXT), []);
+  // Lời chính và cả bốn tệp tách đều phải sạch (các tệp tách cũng chứa lệnh ghi và lệnh hỏi giờ).
+  assert.deepEqual(clockProblems(ALL), []);
   // Hàm kiểm đỏ trên bản bị phá một ý.
-  const withClock = `${TEXT}\n- Mốc: ở đầu và cuối mỗi chặng chạy \`date +%s\` bằng lệnh shell.`;
+  const withClock = `${ALL}\n- Mốc: ở đầu và cuối mỗi chặng chạy \`date +%s\` bằng lệnh shell.`;
   assert.ok(clockProblems(withClock).some((p) => p.includes('xem đồng hồ')));
-  const withFlag = broken(TEXT, ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het', ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tg-review <s-review> --tich-het');
+  const withClockInSplit = `${SPLIT.treoTamDung}\n- Mốc: ở đầu và cuối mỗi chặng chạy \`date +%s\` bằng lệnh shell.`;
+  assert.ok(clockProblems(withClockInSplit).some((p) => p.includes('xem đồng hồ')));
+  const withFlag = broken(ALL, ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het', ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tg-review <s-review> --tich-het');
   assert.ok(clockProblems(withFlag).some((p) => p.includes('--tg-*')));
-  const withList = broken(TEXT, ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het', ' --nhanh "ticket/<f>/<NN> → lo/<f>" --truot "review" --tich-het');
+  const withList = broken(ALL, ' --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het', ' --nhanh "ticket/<f>/<NN> → lo/<f>" --truot "review" --tich-het');
   assert.ok(clockProblems(withList).some((p) => p.includes('--truot')));
-  const withHang = `${TEXT}\nGhi ... --treo "0,0".`;
+  const withHang = `${ALL}\nGhi ... --treo "0,0".`;
   assert.ok(clockProblems(withHang).some((p) => p.includes('--treo')));
-  const withDiff = `${TEXT}\nLấy hiệu hai mốc làm số giây.`;
+  const withDiff = `${ALL}\nLấy hiệu hai mốc làm số giây.`;
   assert.ok(clockProblems(withDiff).some((p) => p.includes('tự tính mốc')));
 
   // Phần nói về lần trượt và ghi kết quả có đủ các ý.
@@ -246,8 +253,9 @@ test('lệnh bắt đầu phiên của văn bản chạy thật trên lô tạm 
   const open = commandOf(MEASURING, / mo-chang "<lô>"/);
   const close = commandOf(MEASURING, / dong-chang "<lô>"/);
   const failed = commandOf(MEASURING, /ghi-truot "<lô>"/);
-  const docs = commandOf(section(TEXT, 'Bước 4'), /ghi-tai-lieu "<lô>"/);
-  const readBack = commandOf(subsection(MEASURE, 'Chạy lại lô sau khi bị ngắt'), /giay-chang "<lô>"/);
+  // Lệnh ghi danh sách tài liệu nằm ở tệp tách tài liệu ghép cuối lô, lệnh đọc lại ở tệp tách chạy lại sau khi bị ngắt.
+  const docs = commandOf(SPLIT.taiLieuGhep, /ghi-tai-lieu "<lô>"/);
+  const readBack = commandOf(SPLIT.chayLai, /giay-chang "<lô>"/);
 
   // Phiên trước: bắt đầu 1000, chặng thực hiện 1000-1300 đã xong, chặng review mở lúc 1300 rồi bị ngắt; một tài liệu đã ghi.
   step(startSession, 1000);
