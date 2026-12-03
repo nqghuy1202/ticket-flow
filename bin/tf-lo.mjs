@@ -27,6 +27,7 @@ import {
   closePhase,
   closeWait,
   endPause,
+  failureCountError,
   finishFullCheck,
   formatPhaseSeconds,
   formatSession,
@@ -41,6 +42,7 @@ import {
   startPause,
   startSession,
   ticketMeasures,
+  timelineResultMetrics,
   PHASES,
   PHASE_NAMES,
   aggregateBatch,
@@ -180,6 +182,9 @@ const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: 
 
 /** Tuỳ chọn thời gian từng chặng (giây) của lệnh-con `ghi`: tên tuỳ chọn → khoá chặng, theo thứ tự PHASES. */
 const DURATION_OPTIONS = Object.fromEntries(PHASES.map(([key], i) => [`tg-${PHASE_NAMES[i]}`, key]));
+
+/** Các tuỳ chọn thời gian cũ của lệnh-con `ghi`: có bất kỳ cái nào thì lệnh dùng đúng các tuỳ chọn đó, không đọc tệp số đo. */
+const LEGACY_TIMING_OPTIONS = [...Object.keys(DURATION_OPTIONS), 'truot', 'tg-cho', 'tg-tam-dung', 'treo'];
 
 /** Đọc số giây không âm ("120", "3.5"). */
 function parseSeconds(option, raw) {
@@ -1251,7 +1256,13 @@ const COMMANDS = {
       'Khi có --tg-* của các chặng và tổng làm (cộng các chặng đã truyền) lớn hơn mục tiêu thì ghi thêm dòng "Vượt mục tiêu" kèm chặng dài nhất và số giây; ' +
       `mục tiêu lấy từ --muc-tieu (giây), không có thì từ ticketTargetSeconds trong ${CONFIG_FILE} của repo ` +
       `(--repo hoặc repo chứa tệp ticket), không có thì ${DEFAULTS.ticketTargetSeconds}. ` +
-      'Mục kết quả được thay trọn mỗi lần ghi nên truyền đủ số đo ở lần ghi cuối. ' +
+      'Mục kết quả được thay trọn mỗi lần ghi (với các tham số thời gian cũ ở trên thì truyền đủ số đo ở lần ghi cuối). ' +
+      `Không truyền tham số thời gian nào (--tg-*, --truot, --tg-cho, --tg-tam-dung, --treo) thì lệnh tự lấy số đo từ tệp số đo ${TIMELINE_FILE} ` +
+      'trong thư mục chứa tệp ticket: số giây năm chặng (chặng không có mốc là 0), chờ, tạm dừng, sự cố treo, gián đoạn (dòng riêng, chỉ khi lớn hơn 0) ' +
+      'và các lần trượt kèm lý do; ticket còn chặng hay khoảng đang mở thì từ chối (nêu tên chặng); ghi trạng thái dat thì --sua phải bằng số lần trượt ' +
+      'đã ghi, trạng thái hong thì số lần trượt phải bằng --sua cộng một, lệch thì từ chối và nêu hai con số (ticket không có sự kiện nào trong tệp số đo ' +
+      'vẫn ghi được, phần số đo để trống, không áp luật khớp). Truyền bất kỳ tham số thời gian cũ nào thì lệnh dùng đúng chúng và không đọc tệp số đo ' +
+      '(các tham số cũ chỉ còn tạm thời). ' +
       'Trạng thái sai hay tuỳ chọn sai (số giây âm hay không phải số, loại lý do lạ, --treo sai dạng) thì thoát 2, không ghi.',
     options: {
       'trang-thai': { type: 'string' },
@@ -1284,11 +1295,29 @@ const COMMANDS = {
       for (const [option, key] of Object.entries(DURATION_OPTIONS)) {
         if (values[option] !== undefined) durations[key] = parseSeconds(option, values[option]);
       }
-      const failures =
+      let failures =
         values.truot === undefined ? undefined : values.truot.split(',').map((k) => k.trim()).filter((k) => k !== '');
-      const waitSeconds = values['tg-cho'] === undefined ? undefined : parseSeconds('tg-cho', values['tg-cho']);
-      const pausedSeconds = values['tg-tam-dung'] === undefined ? undefined : parseSeconds('tg-tam-dung', values['tg-tam-dung']);
-      const hangs = values.treo === undefined ? undefined : parseHangs(values.treo);
+      let waitSeconds = values['tg-cho'] === undefined ? undefined : parseSeconds('tg-cho', values['tg-cho']);
+      let pausedSeconds = values['tg-tam-dung'] === undefined ? undefined : parseSeconds('tg-tam-dung', values['tg-tam-dung']);
+      let hangs = values.treo === undefined ? undefined : parseHangs(values.treo);
+      let interruptions;
+      // Không truyền tham số thời gian cũ nào (tạm thời vẫn được nhận, ticket 09 sẽ bỏ): số đo lấy từ tệp số đo của lô.
+      // Truyền bất kỳ tham số cũ nào thì dùng đúng các tham số đó và không đọc tệp số đo.
+      const legacyTiming = LEGACY_TIMING_OPTIONS.some((o) => values[o] !== undefined);
+      const before = fs.readFileSync(file, 'utf8');
+      let fromTimeline = null;
+      if (!legacyTiming) {
+        const { ticket } = parseTicket(path.basename(file), before);
+        const dir = path.dirname(path.resolve(file));
+        const measured = timelineResultMetrics(readTimelineFile(dir), ticket.number);
+        if (!measured.ok) throw new UsageError(measured.errors.join('; '));
+        if (measured.hasEvents) {
+          fromTimeline = measured;
+          Object.assign(durations, measured.durations);
+          failures = measured.failures;
+          ({ waitSeconds, pausedSeconds, hangs, interruptions } = measured);
+        }
+      }
       // Mục tiêu chỉ cần khi có thời gian các chặng để so (dòng "vượt mục tiêu"); --muc-tieu sai vẫn báo lỗi.
       const target = Object.keys(durations).length || values['muc-tieu'] !== undefined ? resolveTargetSeconds(file, values) : null;
       const input = {
@@ -1298,6 +1327,7 @@ const COMMANDS = {
         waitSeconds,
         pausedSeconds,
         hangs,
+        interruptions: interruptions ?? undefined,
         verifiedBy: values['kiem-bang'],
         targetSeconds: target?.targetSeconds,
         fixAttempts,
@@ -1309,7 +1339,10 @@ const COMMANDS = {
       };
       const checked = validateResult(input);
       if (!checked.ok) throw new UsageError(checked.errors.join('; '));
-      const before = fs.readFileSync(file, 'utf8');
+      if (fromTimeline) {
+        const mismatch = failureCountError(checked.result.status, checked.result.fixAttempts ?? 0, fromTimeline.failures.length);
+        if (mismatch) throw new UsageError(mismatch);
+      }
       let after = writeResult(before, input);
       if (values['tich-het']) after = tickCriteria(after, 'all');
       else if (values.tich !== undefined) {
@@ -1337,6 +1370,8 @@ const COMMANDS = {
           // Chỉ có khóa số đo khi người gọi truyền số đo: đầu ra khi không truyền giữ nguyên như trước.
           ...(checked.result.durations ? { durations: checked.result.durations } : {}),
           ...(checked.result.failures ? { failures: checked.result.failures } : {}),
+          ...(checked.result.failureReasons ? { failureReasons: checked.result.failureReasons } : {}),
+          ...(checked.result.interruptions ? { interruptions: checked.result.interruptions } : {}),
           ...(checked.result.waitSeconds !== undefined ? { waitSeconds: checked.result.waitSeconds } : {}),
           ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
           ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
