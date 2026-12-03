@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../lib/check/index.mjs';
-import { MARKS_FILE, TIMELINE_FILE, addHang, endPause, finishFullCheck, openWait, setDocs, startFullCheck, startPause, ticketMeasures } from '../lib/tickets/index.mjs';
+import { MARKS_FILE, TIMELINE_FILE, addHang, formatMarks, endPause, finishFullCheck, openWait, setDocs, startFullCheck, startPause, ticketMeasures, updateMarks } from '../lib/tickets/index.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
 
@@ -206,16 +206,18 @@ test('kịch bản: bắt đầu lượt kiểm giờ 5000, kết thúc giờ 50
   assert.equal(JSON.parse(readText(dir, TIMELINE_FILE)).fullCheckStartedAt, undefined, 'mốc mở đã xoá khi kết thúc lượt');
 });
 
-test('bắt đầu lô và gộp ticket cuối do công cụ lấy giờ cho ra tệp mốc đúng định dạng cũ, giống dạng cũ truyền epoch', (t) => {
+test('bắt đầu lô và gộp ticket cuối do công cụ lấy giờ cho ra tệp mốc đúng định dạng cũ, giống tệp mốc có sẵn của lô chạy bằng bản cũ', (t) => {
   const fresh = makeBatch(t);
-  const old = makeBatch(t);
+  // Tệp mốc của lô cũ: viết bằng định dạng của gói (updateMarks rồi formatMarks), không qua lệnh nào của công cụ.
+  const oldMarks = updateMarks(null, { startedAt: 1000, finishedAt: 1700, addFullChecks: [{ seconds: 60, result: 'do' }, { seconds: 40, result: 'do' }] });
+  assert.ok(oldMarks.ok);
+  const old = makeBatch(t, { [MARKS_FILE]: formatMarks(oldMarks.marks) });
   ok(run(['bat-dau-lo', fresh, '--gio', '1000']));
   ok(run(['gop-cuoi', fresh, '--gio', '1700']));
   ok(run(['bat-dau-kiem', fresh, '--gio', '1800']));
   ok(run(['ket-thuc-kiem', fresh, '--ket-qua', 'do', '--gio', '1860']));
   ok(run(['bat-dau-kiem', fresh, '--gio', '1900']));
   ok(run(['ket-thuc-kiem', fresh, '--ket-qua', 'đỏ', '--gio', '1940']));
-  ok(run(['moc-lo', old, '--bat-dau', '1000', '--ket-thuc', '1700', '--kiem-day-du', '60,do', '--kiem-day-du', '40,do']));
   assert.equal(readText(fresh, MARKS_FILE), readText(old, MARKS_FILE));
   assert.deepEqual(JSON.parse(readText(fresh, MARKS_FILE)), {
     startedAt: 1000,
@@ -241,10 +243,10 @@ test('không có --gio: bat-dau-lo, gop-cuoi, bat-dau-kiem, ket-thuc-kiem chạy
   assert.ok(marks.finishedAt >= marks.startedAt);
 });
 
-test('dạng cũ vẫn chạy như trước khi trộn với dạng mới: moc-lo nối thêm vào mốc do dạng mới ghi', (t) => {
-  const dir = makeBatch(t);
-  ok(run(['bat-dau-lo', dir, '--gio', '100']));
-  ok(run(['moc-lo', dir, '--kiem-day-du', '30,xanh', '--ket-thuc', '900']));
+test('tệp mốc có sẵn của lô cũ được các lệnh ghi mốc nối thêm lượt kiểm, không mất mốc và lượt đã có', (t) => {
+  const dir = makeBatch(t, {
+    [MARKS_FILE]: formatMarks({ startedAt: 100, finishedAt: 900, fullChecks: [{ seconds: 30, result: 'xanh' }] }),
+  });
   ok(run(['bat-dau-kiem', dir, '--gio', '1000']));
   ok(run(['ket-thuc-kiem', dir, '--ket-qua', 'xanh', '--gio', '1020']));
   assert.deepEqual(JSON.parse(readText(dir, MARKS_FILE)), {
@@ -257,10 +259,11 @@ test('dạng cũ vẫn chạy như trước khi trộn với dạng mới: moc-l
   });
 });
 
-test('bat-dau-lo gọi lại thay mốc cũ như dạng cũ và giữ lượt kiểm đã ghi', (t) => {
+test('bat-dau-lo gọi lại thay mốc cũ và giữ lượt kiểm đã ghi', (t) => {
   const dir = makeBatch(t);
   ok(run(['bat-dau-lo', dir, '--gio', '100']));
-  ok(run(['moc-lo', dir, '--kiem-day-du', '30,xanh']));
+  ok(run(['bat-dau-kiem', dir, '--gio', '200']));
+  ok(run(['ket-thuc-kiem', dir, '--ket-qua', 'xanh', '--gio', '230']));
   ok(run(['bat-dau-lo', dir, '--gio', '150']));
   assert.deepEqual(JSON.parse(readText(dir, MARKS_FILE)), { startedAt: 150, fullChecks: [{ seconds: 30, result: 'xanh' }] });
 });

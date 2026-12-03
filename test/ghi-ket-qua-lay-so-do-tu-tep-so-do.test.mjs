@@ -1,6 +1,6 @@
-// Lệnh `ghi` của `bin/tf-lo.mjs` khi không truyền tham số thời gian: số đo lấy từ tệp số đo của lô (năm chặng, chờ, tạm dừng,
-// sự cố treo, gián đoạn, các lần trượt kèm lý do), từ chối khi còn chặng mở hay số lần trượt lệch số lần sửa, và giữ hiện trạng
-// khi truyền tham số cũ hay đọc lô dạng cũ. Chạy công cụ bằng Node trên thư mục lô tạm, giờ truyền cố định, không mạng, không git.
+// Lệnh `ghi` của `bin/tf-lo.mjs`: số đo luôn lấy từ tệp số đo của lô (năm chặng, chờ, tạm dừng, sự cố treo, gián đoạn, các lần
+// trượt kèm lý do), từ chối khi còn chặng mở hay số lần trượt lệch số lần sửa, không còn nhận tham số thời gian của bản cũ, và
+// giữ hiện trạng khi đọc mục kết quả dạng cũ. Chạy công cụ bằng Node trên thư mục lô tạm, giờ truyền cố định, không mạng, không git.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -207,14 +207,9 @@ test('tệp số đo hỏng thì từ chối ghi kết quả không kèm tham s�
 });
 
 // ---------------------------------------------------------------------------
-// Tiêu chí 3: hiện trạng giữ, tham số cũ cho mục kết quả giống hệt hiện nay và không đọc tệp số đo.
+// Tiêu chí 3: hiện trạng giữ, mục kết quả dạng cũ có đúng các dòng như trước; tham số cũ bị từ chối trước mọi việc khác.
 
-const LEGACY_ARGS = [
-  '--trang-thai', 'dat', '--sua', '1', '--test', 'ok',
-  '--tg-thuc-hien', '300', '--tg-test', '0', '--tg-review', '100', '--tg-gop', '5', '--tg-sua-lai', '100',
-  '--truot', 'review', '--tg-cho', '20', '--tg-tam-dung', '60', '--treo', '1,600', '--muc-tieu', '420', '--kiem-bang', 'test liên quan',
-];
-// Đầu ra của chính lệnh này trước khi mở rộng (chạy trên bản ở commit 7e38bd0), nguyên văn.
+// Đầu ra của chính lệnh này trước khi bỏ tham số cũ (chạy trên bản ở commit 7e38bd0), nguyên văn.
 const LEGACY_RESULT = [
   '- Trạng thái: dat',
   '- Số lần sửa đã dùng: 1',
@@ -227,27 +222,43 @@ const LEGACY_RESULT = [
   '- Được kiểm bằng: test liên quan',
 ];
 
-test('hiện trạng: tham số thời gian cũ cho đúng mục kết quả như trước (cùng dòng, cùng số, loại trượt không lý do)', (t) => {
-  const dir = makeBatch(t);
-  ok(ghi(dir, ...LEGACY_ARGS));
-  assert.deepEqual(resultLines(dir), LEGACY_RESULT);
+test('hiện trạng: mục kết quả dạng cũ (loại trượt không lý do) do phần logic viết ra có đúng các dòng như trước', () => {
+  const out = writeResult(ticketFile('01'), {
+    status: 'dat',
+    fixAttempts: 1,
+    test: 'ok',
+    durations: { implement: 300, test: 0, review: 100, merge: 5, fix: 100 },
+    failures: ['review'],
+    waitSeconds: 20,
+    pausedSeconds: 60,
+    hangs: { count: 1, seconds: 600 },
+    targetSeconds: 420,
+    verifiedBy: 'test liên quan',
+  });
+  assert.deepEqual(out.split('## Kết quả\n')[1].trim().split('\n').filter(Boolean), LEGACY_RESULT);
 });
 
-test('hiện trạng: truyền tham số cũ thì không đọc tệp số đo, kể cả tệp hỏng hay có sự kiện khác; không luật khớp', (t) => {
-  const dir = makeBatch(t);
-  fs.writeFileSync(path.join(dir, TIMELINE_FILE), '{ hỏng');
-  ok(ghi(dir, ...LEGACY_ARGS));
-  assert.deepEqual(resultLines(dir), LEGACY_RESULT);
-  // Có sự kiện (một chặng còn mở) trong tệp số đo nhưng tham số cũ vẫn thắng.
-  const other = makeBatch(t);
-  phase(other, 'mo-chang', 1, 'thuc-hien', 1000);
-  ok(ghi(other, ...LEGACY_ARGS));
-  assert.deepEqual(resultLines(other), LEGACY_RESULT);
-  // Chỉ một tham số cũ cũng đủ để dùng tham số cũ: không có dòng nào lấy từ tệp số đo.
+test('tham số thời gian cũ bị từ chối trước mọi việc khác: kể cả tệp số đo hỏng hay có chặng còn mở, tệp ticket và tệp số đo không đổi', (t) => {
+  const broken = makeBatch(t);
+  fs.writeFileSync(path.join(broken, TIMELINE_FILE), '{ hỏng');
+  const open = makeBatch(t);
+  phase(open, 'mo-chang', 1, 'thuc-hien', 1000);
+  const cleanBatch = makeBatch(t);
+  for (const dir of [broken, open, cleanBatch]) {
+    const before = snapshot(dir);
+    const r = ghi(dir, '--trang-thai', 'dat', '--sua', '1', '--tg-thuc-hien', '300', '--treo', '1,600', '--muc-tieu', '420');
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.match(message(r), /--tg-thuc-hien đã bỏ.*mo-chang.*dong-chang/);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  // Chỉ một tham số cũ cũng đủ để từ chối: không có dòng nào lấy từ tệp số đo.
   const single = makeBatch(t);
   recordPassAfterOneFix(single);
-  ok(ghi(single, '--trang-thai', 'dat', '--sua', '0', '--tg-cho', '7'));
-  assert.deepEqual(resultLines(single), ['- Trạng thái: dat', '- Số lần sửa đã dùng: 0', '- Chờ và tạm dừng (giây): chờ 7']);
+  const before = snapshot(single);
+  const r = ghi(single, '--trang-thai', 'dat', '--sua', '0', '--tg-cho', '7');
+  assert.equal(r.code, 2);
+  assert.match(message(r), /--tg-cho đã bỏ.*mo-cho.*dong-cho/);
+  assert.deepEqual(snapshot(single), before);
 });
 
 // ---------------------------------------------------------------------------
@@ -263,10 +274,13 @@ test('mục kết quả dạng cũ đọc được: loại trượt không lý d
 });
 
 test('dạng mới đọc được đủ: loại kèm lý do, dòng gián đoạn; lệnh tong-hop cho cùng con số trên lô dạng cũ và lô dạng mới', (t) => {
-  // Lô dạng cũ: hai ticket ghi bằng tham số cũ.
+  // Lô dạng cũ: hai ticket có mục kết quả dạng cũ (như lệnh ghi bản cũ viết ra), không tệp số đo.
   const old = makeBatch(t);
-  ok(run(['ghi', path.join(old, '01-a.md'), '--trang-thai', 'dat', '--sua', '1', '--tg-thuc-hien', '300', '--tg-review', '100', '--truot', 'review']));
-  ok(run(['ghi', path.join(old, '02-b.md'), '--trang-thai', 'dat', '--sua', '0', '--tg-thuc-hien', '200', '--truot', '']));
+  fs.writeFileSync(
+    path.join(old, '01-a.md'),
+    writeResult(ticketFile('01'), { status: 'dat', fixAttempts: 1, durations: { implement: 300, review: 100 }, failures: ['review'] }),
+  );
+  fs.writeFileSync(path.join(old, '02-b.md'), writeResult(ticketFile('02'), { status: 'dat', fixAttempts: 0, durations: { implement: 200 }, failures: [] }));
   const oldOut = JSON.parse(run(['tong-hop', old, '--json']).stdout);
   assert.equal(oldOut.summary.medianSeconds, 300);
   assert.equal(oldOut.summary.firstPass, 1);
