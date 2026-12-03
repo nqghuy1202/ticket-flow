@@ -1,4 +1,5 @@
-// Vòng tự thử cuối lô trong lệnh chạy lô (commands/begin.md, mục "Vòng tự thử cuối lô"):
+// Vòng tự thử cuối lô của lệnh chạy lô: lời chính (commands/begin.md, mục "Vòng tự thử cuối lô") chỉ giữ câu dẫn,
+// nội dung nằm ở docs/begin/vong-tu-thu.md; các kiểm dưới đây đọc nội dung ở tệp đó và vị trí mục ở lời chính:
 // - các lệnh của công cụ đọc lô ghi trong mục (in kịch bản, ghi kết quả, tổng hợp, hỏi giới hạn ticket sửa, ghi vòng thử xong, số kế tiếp)
 //   được lấy ra từ văn bản, thay chỗ giữ chỗ và chạy thật như tiến trình con trên lô tạm; mẫu ticket sửa trong văn bản cũng được lấy ra,
 //   điền và cho công cụ kiểm lô, công cụ giới hạn ticket sửa đọc thật;
@@ -11,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { SPLIT_SCENARIOS } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const BEGIN = (() => {
@@ -67,7 +69,8 @@ function fenced(text, lang) {
   );
 }
 
-const VONG = section(BEGIN, HEADING);
+// Nội dung vòng tự thử nằm ở tệp tách (lời chính chỉ giữ câu dẫn); các mục con của tệp là tiêu đề `## `.
+const VONG = ctx.read(SPLIT_SCENARIOS.find((s) => s.key === 'vongTuThu').file);
 
 // ---------- Hạ tầng: lô tạm và chạy lệnh của văn bản ----------
 

@@ -8,11 +8,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, checkPackage, createContext, formatProblems } from '../lib/check/index.mjs';
 import { extractInternalLinks } from '../lib/check/rules/lien-ket-noi-bo.mjs';
+import { SPLIT_SCENARIOS } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS, DOC_UPDATE_TIMINGS } from '../lib/config/index.mjs';
 import { parseMap } from '../lib/tickets/map.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const read = (f) => ctx.read(f);
+// Lời chính của lệnh chạy lô cộng bốn tệp tách của nó: các ý của hướng dẫn được đối chiếu với cả lời chính lẫn nội dung đã tách.
+const readBegin = () => [read('commands/begin.md'), ...SPLIT_SCENARIOS.map((s) => read(s.file))].join('\n');
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
 const HELP = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
@@ -57,7 +60,7 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   // Agent thực hiện chỉ chạy test liên quan và commit một lần.
   assert.match(s, /chỉ chạy test liên quan.*commit đúng một lần mỗi lượt/);
   // Khớp lệnh begin và tệp agent thật.
-  const begin = read('commands/begin.md');
+  const begin = readBegin();
   assert.match(begin, /Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn thay đổi chưa commit, và review độc lập đạt/);
   assert.match(begin, /Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm/);
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
@@ -142,7 +145,7 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   // Vượt mục tiêu: dữ liệu để soi, không agent nào bị dừng.
   assert.match(s, /`Vượt mục tiêu \(giây\)`/);
   assert.match(s, /\*\*không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu\.\*\*/);
-  assert.match(read('commands/begin.md'), /Không agent nào bị dừng vì vượt mục tiêu/);
+  assert.match(readBegin(), /Không agent nào bị dừng vì vượt mục tiêu/);
   // Kiểm đầy đủ tính riêng ở mức lô: --tg-test của ticket luôn 0, không chia lượt kiểm vào ticket nào.
   assert.match(s, /\*\*Kiểm đầy đủ tính riêng ở mức lô\.\*\*/);
   assert.match(s, /`--tg-test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ/);
@@ -151,7 +154,7 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.doesNotMatch(s, /chia đều cho các ticket của đợt|đếm hai lần phần kiểm đầy đủ|đã gồm phần chia của lượt kiểm đầy đủ/);
   assert.match(s, /phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó/);
   // begin.md cũng nói cùng một điều: chặng test luôn 0 (công cụ ghi), lượt kiểm đầy đủ không chia vào ticket nào.
-  const begin = read('commands/begin.md');
+  const begin = readBegin();
   assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
   assert.doesNotMatch(begin, /chia đều cho các ticket của đợt|được chia đều như trên/);
 });
@@ -170,7 +173,7 @@ test('hướng dẫn có mục phát hiện treo: đầu vào và ra, ngưỡng,
   assert.match(s, /\*\*Không dừng, không thay agent vì treo\.\*\*/);
   assert.match(s, /tạm dừng/);
   assert.match(s, /giữ máy thức/);
-  assert.match(read('commands/begin.md'), /KHÔNG dừng và KHÔNG thay agent vì treo/);
+  assert.match(readBegin(), /KHÔNG dừng và KHÔNG thay agent vì treo/);
 });
 
 // ---------- Tiêu chí 2: bốn trường cấu hình mới, mặc định khớp, lời nhắc chạy lại lệnh thiết lập ----------
@@ -235,7 +238,7 @@ test('hướng dẫn có mục chạy nhiều phiên cùng lúc với ba ý: gi�
   assert.match(items[2], /^3\. \*\*Gói chưa xếp hàng bộ kiểm giữa các phiên\.\*\*/);
   assert.match(items[2], /chỉ áp trong MỘT lô/);
   // Khớp lệnh begin: dòng nhắc giữ máy thức ở đầu lô.
-  assert.match(read('commands/begin.md'), /hãy giữ máy thức \(đừng để máy ngủ\)/);
+  assert.match(readBegin(), /hãy giữ máy thức \(đừng để máy ngủ\)/);
   // README nhắc đúng ba ý.
   const r = section(readme, 'Chạy lô nhanh hơn');
   assert.match(r, /nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; gói chưa xếp hàng bộ kiểm giữa các phiên/);
@@ -262,7 +265,7 @@ test('hai tệp agent nói rõ "trừ khi lời giao việc nói tài liệu đ�
   assert.match(line(implementer, /cập nhật trong cùng commit/), /trừ khi lời giao việc nói tài liệu được sửa ở cuối lô/);
   assert.match(line(reviewer, /tài liệu ghép được cập nhật cùng commit/), /trừ khi lời giao việc nói tài liệu được sửa ở cuối lô/);
   assert.match(reviewer, /không trượt vì lý do đó/);
-  assert.match(read('commands/begin.md'), /lời dặn này thay dòng "cập nhật tài liệu cùng commit" trong tệp agent/);
+  assert.match(readBegin(), /lời dặn này thay dòng "cập nhật tài liệu cùng commit" trong tệp agent/);
 });
 
 // ---------- Tiêu chí 4: số phiên bản ----------

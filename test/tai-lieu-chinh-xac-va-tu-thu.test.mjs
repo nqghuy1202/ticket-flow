@@ -14,12 +14,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
+import { SPLIT_SCENARIOS } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { BATCH_ERROR_CODES } from '../lib/tickets/batch.mjs';
 import { TICKET_KINDS, normalizeKind } from '../lib/tickets/ticket.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const read = (f) => ctx.read(f);
+// Lời chính của lệnh chạy lô cộng bốn tệp tách của nó: các ý của hướng dẫn được đối chiếu với cả lời chính lẫn nội dung đã tách.
+const readBegin = () => [read('commands/begin.md'), ...SPLIT_SCENARIOS.map((s) => read(s.file))].join('\n');
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
 const EXPECTED_VERSION = '0.4.0';
@@ -362,7 +365,7 @@ test('mục nêu định dạng kết luận duy nhất của agent review đún
 
 test('mục lời giao việc nêu đúng luật của lệnh begin: đưa nguyên đầu ra, không thêm sự kiện về code, ticket thiếu hay sai thì dừng ở can-nguoi và phải đổi Status', () => {
   const s = section(guide, H.assignment);
-  const begin = read('commands/begin.md');
+  const begin = readBegin();
   assert.match(s, /Người điều phối không tự soạn lời giao việc/);
   assert.match(begin, /Người điều phối KHÔNG tự soạn lời giao việc/);
   assert.match(s, /đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu/);
@@ -411,7 +414,7 @@ test('bảng cấu hình có đúng một hàng cho mỗi trường mới (maxFi
 
 test('mục môi trường thử nói gói không dựng môi trường thử, ba cách dùng testEnv.target/login/allowWrite và giới hạn ticket sửa, khớp lệnh begin và setup', () => {
   const s = section(guide, H.testEnv);
-  const begin = read('commands/begin.md');
+  const begin = readBegin();
   const setup = read('commands/setup.md');
   assert.match(s, /\*\*Gói không dựng môi trường thử, không tạo dữ liệu thử hay tài khoản thử; gói chỉ đọc mục này để biết thử ở đâu\.\*\*/);
   assert.match(setup, /gói không dựng môi trường thử, không tạo dữ liệu thử hay tài khoản thử; gói chỉ đọc mục này để biết thử ở đâu/);
@@ -455,7 +458,7 @@ test('ví dụ cấu hình trong hướng dẫn hợp lệ (công cụ cấu hì
 
 test('mục vòng tự thử nêu đúng hành vi của lệnh begin và review: điểm dừng, nguồn lỗi, giới hạn theo mã lỗi, đăng nhập, ghi dữ liệu, thu-xong, ticket kiểm mắt', () => {
   const s = section(guide, H.round);
-  const begin = read('commands/begin.md');
+  const begin = readBegin();
   const review = read('commands/review.md');
   assert.match(s, /Người điều phối quyết theo `openErrors`, không theo `counts\.hong`/);
   assert.match(begin, /Quyết theo `openErrors` \(lỗi do lô còn mở\), KHÔNG theo `counts\.hong`/);
