@@ -71,10 +71,14 @@ Khi grill đã chốt hết nhánh, ghi vào hội thoại các ràng buộc dư
 2. Chỉ đặt `ready-for-agent` khi ticket có ít nhất một tiêu chí `- [ ]` kiểm được bằng lệnh test của repo (`testCommand`). Không có lệnh test hoặc không có tiêu chí như vậy thì đặt `can-nguoi` và ghi lý do.
 3. Ticket còn cần người quyết (nghiệp vụ, chọn hướng, duyệt nội dung) thì đặt `can-nguoi`, ghi rõ cần quyết điều gì; không bao giờ đặt `ready-for-agent`.
 4. Tiêu chí không dựa vào mạng, dịch vụ ngoài hay thời gian thực; cần thời điểm hay dữ liệu ngoài thì test nhận chúng làm đầu vào cố định.
-5. Spec và ticket không ghi đường dẫn tệp hay đoạn code, để không chóng lỗi thời.
+5. Spec và ticket không ghi đường dẫn tệp hay đoạn code, để không chóng lỗi thời. Ngoại lệ duy nhất: mục "Sự kiện đã kiểm" của ticket (ràng buộc 9) được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ; mọi phần khác của ticket vẫn không ghi.
 6. Chỉ khi `repo.docCoupling` bật: mỗi ticket có một câu nhắc agent, với mỗi tệp code sửa, tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit.
 7. Chỉ khi `repo.commitHook` bật: mỗi ticket nhắc agent không sửa hook commit và không bỏ qua hook (không dùng `--no-verify` hay biến môi trường tắt hook).
 8. Spec ghi ở `<workDir>/<tính-năng>/spec.md`, ticket ở `<workDir>/<tính-năng>/issues/<NN>-<slug>.md`.
+9. Mỗi ticket khai loại việc (`thêm mới`, `chuyển đổi`, `logic`, `rà toàn bộ`, `tài liệu`) và có mục theo loại: chuyển đổi có "Hiện trạng phải giữ" (mỗi dòng thành tiêu chí có test), logic có bảng "Ca hỏng" (lỗi lạ hoặc phản hồi không mong đợi, rỗng, hết giờ, gửi lặp, đầu vào ghép vào đường dẫn hay câu truy vấn), rà toàn bộ có "Danh sách" đếm được kèm cách lập. Mọi ticket (trừ loại tài liệu) có mục "Sự kiện đã kiểm": người viết ticket tự đối chiếu với code lúc viết, kèm commit lúc kiểm.
+10. Ticket có hành vi nhìn thấy được có mục "Kịch bản thử"; ticket sửa lỗi ghi các bước gây lỗi cũ trong đó.
+11. Tiêu chí hành vi không viết dạng "chuỗi X có trong tệp": phải kiểm bằng cách chạy code thật. Tiêu chí bố cục không test được gom vào ticket kiểm mắt của lô, ticket đó chờ vòng tự thử. Tệp tài liệu dùng chung mà ticket chắc chắn sửa được khai thành vùng chạm.
+12. Việc soạn bản review bảo mật và soạn hướng dẫn vận hành chia thành ticket cho agent; ticket cần người chỉ gồm ba loại: duyệt, kiểm mắt sau vòng tự thử, việc ngoài repo.
 
 ## Bước 5: dòng "Bước tiếp theo"
 
