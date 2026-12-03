@@ -6,6 +6,10 @@
 // một ý (phải đỏ đúng chỗ), nên test đỏ khi lời agent thiếu ý.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
@@ -156,7 +160,11 @@ const MERGE = [
   { label: 'ràng buộc cứng cho phép gộp nhánh lô vào nhánh ticket trước commit cuối', section: 'Ràng buộc cứng', tests: [/gộp nhánh lô VÀO nhánh ticket/, /ngay trước lần commit cuối của mỗi lượt/] },
   { label: 'một commit cho mỗi lượt', section: 'Cách làm', tests: [/Commit trên nhánh ticket đúng một lần cho mỗi lượt làm/] },
   { label: 'lượt sửa lại cũng một commit mới', section: 'Cách làm', tests: [/tạo commit MỚI/, /đúng một commit cho lượt sửa đó/] },
-  { label: 'lượt sửa lại cũng kéo nhánh lô trước commit', section: 'Cách làm', tests: [/lượt sửa lại cũng kéo nhánh lô mới nhất vào trước commit/] },
+  { label: 'lượt sửa lại cũng kéo nhánh lô trước commit', section: 'Cách làm', tests: [/lượt sửa lại cũng kéo nhánh lô mới nhất vào ngay trước commit/] },
+  { label: 'cách thường: gộp khi thay đổi chưa staged, không git add trước', section: 'Cách làm', tests: [/để thay đổi của lượt ở trạng thái chưa staged \(chưa `git add`/, /`git merge --no-commit --no-ff <nhánh-lô>`/] },
+  { label: 'cách thường: một commit chứa cả gộp lẫn thay đổi', section: 'Cách làm', tests: [/một commit duy nhất chứa cả kết quả gộp lẫn thay đổi của lượt/, /ở cách thường commit này đồng thời là commit gộp/] },
+  { label: 'ngoại lệ: tệp trùng thì commit trước rồi gộp, nêu trong báo cáo', section: 'Cách làm', tests: [/would be overwritten by merge/, /commit thay đổi của lượt trước/, /commit gộp do git sinh ra/, /ghi rõ chuyện này trong báo cáo/] },
+  { label: 'dòng cấm gộp có ngoại lệ gộp nhánh lô vào nhánh ticket', section: 'Ràng buộc cứng', tests: [/không gộp \(trừ việc gộp nhánh lô vào nhánh ticket nêu ở dòng sau\)/] },
 ];
 
 test('lời agent yêu cầu kéo nhánh lô vào nhánh ticket trước lần commit cuối, tự giải xung đột, một commit cho mỗi lượt kể cả lượt sửa lại', () => {
@@ -169,8 +177,54 @@ test('lời agent yêu cầu kéo nhánh lô vào nhánh ticket trước lần c
     ['gộp nhánh lô VÀO nhánh ticket', 'gộp nhánh ticket vào nhánh lô', /ràng buộc cứng cho phép gộp/],
     ['Commit trên nhánh ticket đúng một lần cho mỗi lượt làm', 'Commit nhiều lần', /một commit cho mỗi lượt/],
     ['đúng một commit cho lượt sửa đó', 'vài commit cho lượt sửa đó', /lượt sửa lại cũng một commit/],
-    ['lượt sửa lại cũng kéo nhánh lô mới nhất vào trước commit', 'lượt sửa lại không cần kéo', /lượt sửa lại cũng kéo/],
+    ['lượt sửa lại cũng kéo nhánh lô mới nhất vào ngay trước commit', 'lượt sửa lại không cần kéo', /lượt sửa lại cũng kéo/],
+    ['để thay đổi của lượt ở trạng thái chưa staged (chưa `git add`', 'đưa thay đổi vào chỉ mục (`git add`', /cách thường: gộp khi thay đổi chưa staged/],
+    ['một commit duy nhất chứa cả kết quả gộp lẫn thay đổi của lượt', 'hai commit', /cách thường: một commit/],
+    ['commit thay đổi của lượt trước', 'cứ gộp tiếp', /ngoại lệ: tệp trùng/],
+    ['không gộp (trừ việc gộp nhánh lô vào nhánh ticket nêu ở dòng sau)', 'không gộp', /dòng cấm gộp/],
   ]);
+});
+
+/** Chạy git trong `cwd` với danh tính cố định; trả về đầu ra, ném lỗi nếu git thoát khác 0. */
+const git = (cwd, ...args) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
+
+test('chuỗi lệnh gộp ở cách thường chạy được thật: thay đổi chưa staged và tệp mới, một commit gộp chứa tất cả', () => {
+  // Lấy đúng lệnh gộp từ lời agent rồi chạy trên một repo tạm (không đụng repo thật, không dùng mạng).
+  const m = section(body(), 'Cách làm').match(/`git merge ((?:--[a-z-]+ )+)<nhánh-lô>`/);
+  assert.ok(m, 'lời agent phải nêu lệnh git merge với cờ cho cách thường');
+  const mergeArgs = m[1].trim().split(' ');
+  assert.deepEqual(mergeArgs, ['--no-commit', '--no-ff']);
+
+  const dir = mkdtempSync(join(tmpdir(), 'tf-gop-'));
+  try {
+    git(dir, 'init', '-q', '-b', 'main');
+    for (const f of ['a', 'b', 'c']) writeFileSync(join(dir, f), `${f}\n`);
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'base');
+    git(dir, 'branch', 'lo');
+    git(dir, 'checkout', '-q', '-b', 'ticket');
+    git(dir, 'checkout', '-q', 'lo');
+    writeFileSync(join(dir, 'a'), 'a-lo\n');
+    git(dir, 'commit', '-qam', 'lo moi');
+    git(dir, 'checkout', '-q', 'ticket');
+    // Thay đổi của lượt: sửa tệp đã có và thêm tệp mới, đều chưa staged.
+    writeFileSync(join(dir, 'b'), 'b-ticket\n');
+    writeFileSync(join(dir, 'moi'), 'moi\n');
+
+    git(dir, 'merge', ...mergeArgs, 'lo');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'work and merge');
+
+    assert.equal(git(dir, 'status', '--porcelain').trim(), '', 'cây phải sạch sau commit');
+    assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ').length, 3, 'commit cuối phải là commit gộp hai cha');
+    assert.equal(git(dir, 'rev-list', '--count', 'main..HEAD', '--no-merges').trim(), '1', 'chỉ một commit do người viết (commit gộp)');
+    assert.equal(readFileSync(join(dir, 'a'), 'utf8'), 'a-lo\n');
+    assert.equal(readFileSync(join(dir, 'b'), 'utf8'), 'b-ticket\n');
+    assert.equal(readFileSync(join(dir, 'moi'), 'utf8'), 'moi\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('bước kéo nhánh lô nằm trước bước commit trong thứ tự các bước', () => {

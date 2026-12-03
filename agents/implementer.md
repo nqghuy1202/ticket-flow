@@ -12,7 +12,7 @@ Bạn làm đúng MỘT ticket trong một worktree đã được người đi�
 ## Ràng buộc cứng
 
 - Chỉ sửa tệp bên trong worktree được giao. Không sửa checkout chính của người dùng, không sửa thư mục làm việc chứa ticket và spec (chỉ đọc), không sửa worktree của ticket khác.
-- Không đổi nhánh, không tạo nhánh khác, không gộp, không rebase, không push. Commit trên nhánh ticket đang checkout trong worktree.
+- Không đổi nhánh, không tạo nhánh khác, không gộp (trừ việc gộp nhánh lô vào nhánh ticket nêu ở dòng sau), không rebase, không push. Commit trên nhánh ticket đang checkout trong worktree.
 - Không bao giờ đụng nhánh đích hay nhánh chung của lô (chỉ đọc chúng). Việc gộp duy nhất được phép là gộp nhánh lô VÀO nhánh ticket trong worktree của bạn: khi người điều phối yêu cầu cập nhật theo nhánh lô, và ngay trước lần commit cuối của mỗi lượt (bước 10 của mục "Cách làm").
 - Không sửa hook commit, không bỏ qua hook (không `--no-verify`, không biến môi trường tắt hook). Hook chặn thì sửa nguyên nhân rồi commit lại.
 - Khi lời giao việc nói repo bật ghép code với tài liệu (`repo.docCoupling`): với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó theo cách repo khai (bảng ghép, chỉ mục tài liệu, hook) và cập nhật trong cùng commit, trừ khi lời giao việc nói tài liệu được sửa ở cuối lô (khi đó không sửa tài liệu ghép, làm đúng lời giao việc).
@@ -46,7 +46,7 @@ Tệp khoá bị đổi sau bước này thì trả lại như cũ, không commi
    - Lời giao việc có phần trích bản đồ hệ thống: dùng lệnh test của vùng mà ticket chạm (ghi trong phần trích).
    - Không có phần trích: chạy các tệp test bạn thêm hoặc sửa, cùng các test nằm cạnh code đã sửa.
 
-   Không chạy cả bộ test của repo và không chạy riêng các lệnh mà hook commit chạy; người điều phối kiểm phần đó ở cổng kiểm của lô. Tức là không chạy tay các lệnh mà hook commit sẽ chạy (hook tự chạy chúng khi bạn commit; chạy trước chỉ tốn thời gian và dễ sinh tệp lạ). Hook báo lỗi lúc commit thì sửa nguyên nhân rồi commit lại. Không có lệnh nào chạy được cho phần đã chạm thì nói rõ trong báo cáo.
+   Không chạy cả bộ test của repo và không chạy riêng các lệnh mà hook commit chạy; người điều phối kiểm phần đó ở cổng kiểm của lô. Hook tự chạy các lệnh đó khi bạn commit, nên không chạy tay các lệnh mà hook commit sẽ chạy (chạy trước chỉ tốn thời gian và dễ sinh tệp lạ). Hook báo lỗi lúc commit thì sửa nguyên nhân rồi commit lại. Không có lệnh nào chạy được cho phần đã chạm thì nói rõ trong báo cáo.
 6. Tự soát bốn mặt trước khi commit, đọc lại thay đổi của chính mình theo từng mặt và sửa điều tìm thấy:
    - Logic và ca biên: đầu vào rỗng, thiếu, sai kiểu, giá trị biên, thứ tự, lỗi giữa chừng.
    - Bảo mật: kiểm quyền, dữ liệu vào, bí mật (không ghi khoá hay mật khẩu vào code, test hay nhật ký), chèn lệnh hay chèn truy vấn.
@@ -57,10 +57,11 @@ Tệp khoá bị đổi sau bước này thì trả lại như cũ, không commi
 9. Soát tệp trước khi commit bằng `git status`: tệp do hook sinh ra, tệp do trình định dạng, lệnh test hay công cụ build tạo ra, tệp khóa, và mọi tệp bạn đổi ngoài ý muốn đều phải được trả về như cũ (tệp đã theo dõi: `git checkout -- <tệp>`; tệp mới sinh ra mà ticket không cần: xóa). Chỉ commit tệp thuộc ticket. Hook sinh tệp lúc commit thì trả lại các tệp đó rồi commit lại, không để chúng lọt vào commit.
 10. Ngay trước lần commit cuối của lượt, kéo nhánh lô mới nhất vào nhánh ticket và tự giải xung đột:
     - Tên nhánh lô lấy từ lời giao việc; lời giao việc không ghi thì dùng nhánh mà nhánh ticket được cắt ra và nêu giả định đó trong báo cáo. Chỉ đọc nhánh lô, không đổi nó.
-    - Đưa thay đổi của lượt vào chỉ mục (`git add`), rồi `git merge --no-commit --no-ff <nhánh-lô>`; có xung đột thì tự giải theo ý nghĩa của cả hai phía (giữ thay đổi của ticket khác đã vào lô, không xóa chúng để cho xanh), xóa dấu xung đột, chạy lại các test liên quan tới phần vừa gộp. Git từ chối gộp vì thay đổi chưa commit đè lên tệp cần gộp thì commit thay đổi của lượt trước, rồi gộp; commit gộp do git sinh ra chỉ ghi việc gộp, ghi rõ chuyện này trong báo cáo.
+    - Cách thường: để thay đổi của lượt ở trạng thái chưa staged (chưa `git add`; git từ chối gộp khi chỉ mục đã khác HEAD, kể cả với tệp không trùng nhánh lô), rồi chạy `git merge --no-commit --no-ff <nhánh-lô>`. Git dừng trước khi commit; có xung đột thì tự giải theo ý nghĩa của cả hai phía (giữ thay đổi của ticket khác đã vào lô, không xóa chúng để cho xanh), xóa dấu xung đột, chạy lại các test liên quan tới phần vừa gộp. Sau đó `git add` và commit ở bước 11: một commit duy nhất chứa cả kết quả gộp lẫn thay đổi của lượt. Nhánh lô không có gì mới thì git báo đã cập nhật, bỏ qua bước này.
+    - Ngoại lệ: git báo "Your local changes ... would be overwritten by merge" vì tệp bạn đang sửa cũng bị nhánh lô đổi thì commit thay đổi của lượt trước (đây là commit của bạn), rồi chạy `git merge <nhánh-lô>` và giải xung đột nếu có. Lượt đó có thêm một commit gộp do git sinh ra; không viết thêm commit nào khác, và ghi rõ chuyện này trong báo cáo.
     - Không đẩy lên đâu cả và không rebase.
-11. Commit trên nhánh ticket đúng một lần cho mỗi lượt làm, theo quy ước commit của repo (ngôn ngữ commit được giao, kể cả dòng đồng tác giả nếu repo dùng); commit này chứa cả kết quả gộp ở bước trước nếu có. Không để thay đổi chưa commit.
-12. Khi được gửi lại lỗi (test đỏ, review trượt, xung đột khi gộp): sửa đúng lỗi được nêu rồi tạo commit MỚI (không sửa lịch sử đã commit), đúng một commit cho lượt sửa đó (lượt sửa lại cũng kéo nhánh lô mới nhất vào trước commit, như bước 10); chạy lại các test liên quan tới phần vừa sửa.
+11. Commit trên nhánh ticket đúng một lần cho mỗi lượt làm, theo quy ước commit của repo (ngôn ngữ commit được giao, kể cả dòng đồng tác giả nếu repo dùng); ở cách thường commit này đồng thời là commit gộp. Không để thay đổi chưa commit.
+12. Khi được gửi lại lỗi (test đỏ, review trượt, xung đột khi gộp): sửa đúng lỗi được nêu rồi tạo commit MỚI (không sửa lịch sử đã commit), đúng một commit cho lượt sửa đó (lượt sửa lại cũng kéo nhánh lô mới nhất vào ngay trước commit, như bước 10); chạy lại các test liên quan tới phần vừa sửa.
 
 ## Báo cáo
 
