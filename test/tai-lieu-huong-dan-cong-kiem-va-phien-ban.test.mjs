@@ -150,9 +150,9 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.match(s, /bốn số tách bạch, không đếm trùng nhau/);
   assert.doesNotMatch(s, /chia đều cho các ticket của đợt|đếm hai lần phần kiểm đầy đủ|đã gồm phần chia của lượt kiểm đầy đủ/);
   assert.match(s, /phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó/);
-  // begin.md cũng nói cùng một điều: --tg-test luôn 0, lượt kiểm đầy đủ không chia vào ticket nào.
+  // begin.md cũng nói cùng một điều: chặng test luôn 0 (công cụ ghi), lượt kiểm đầy đủ không chia vào ticket nào.
   const begin = read('commands/begin.md');
-  assert.match(begin, /chặng này luôn truyền 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
+  assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
   assert.doesNotMatch(begin, /chia đều cho các ticket của đợt|được chia đều như trên/);
 });
 

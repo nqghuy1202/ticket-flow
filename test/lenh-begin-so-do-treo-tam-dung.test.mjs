@@ -69,7 +69,7 @@ function fencedCommand(text, re) {
 
 /** Các lần gọi `tf-lo.mjs" ghi …` (tới hết dòng hoặc dấu backtick) kèm cờ và trạng thái. */
 function ghiCalls(text) {
-  return [...text.matchAll(/tf-lo\.mjs"\s+ghi([^`\n]*)/g)].map((m) => ({
+  return [...text.matchAll(/tf-lo\.mjs"\s+ghi(\s[^`\n]*)/g)].map((m) => ({
     line: m[1],
     flags: [...m[1].matchAll(/(?<![\w-])--[a-z][a-z-]*/g)].map((x) => x[0]),
     status: /--trang-thai\s+([a-z-]+)/.exec(m[1])?.[1],
@@ -110,101 +110,123 @@ const MEASURE = section(TEXT, MEASURE_HEADING);
 // ---------- Tiêu chí 1: mốc lô, thời gian lượt kiểm đầy đủ, chờ, tạm dừng và treo của ticket ----------
 
 const BATCH_MARKS = [
-  { label: 'mốc bắt đầu lô ghi ở cuối bước 1 bằng moc-lo --bat-dau', tests: [/Mốc bắt đầu lô: ghi ở cuối bước 1 \(mục 7\)/, /moc-lo "<lô>" --bat-dau <epoch-bắt-đầu>/] },
-  { label: 'chạy lại lô đã có mốc bắt đầu thì giữ mốc cũ, đọc từ marks.startedAt', tests: [/`marks\.startedAt`/, /GIỮ mốc cũ, không ghi lại/, /gồm cả khoảng lô bị ngắt/] },
-  { label: 'mốc gộp ticket cuối ghi sau mỗi lần gộp bằng --ket-thuc, thay mốc cũ', tests: [/Mốc gộp ticket cuối: mỗi lần một ticket gộp vào nhánh lô xong/, /moc-lo "<lô>" --ket-thuc <epoch-gộp-xong>/, /mỗi lần thay mốc cũ/] },
-  { label: 'thời gian từng lượt kiểm đầy đủ ghi bằng --kiem-day-du, kể cả lượt đỏ', tests: [/Thời gian từng lượt kiểm đầy đủ/, /moc-lo "<lô>" --kiem-day-du "<giây>,<xanh\|do>"/, /kể cả lượt đỏ/] },
+  { label: 'mốc bắt đầu lô ghi ở cuối bước 1 bằng bat-dau-phien', tests: [/Bắt đầu phiên và mốc bắt đầu lô: gọi ở cuối bước 1 \(mục 7\)/, /bat-dau-phien "<lô>"/, /ở MỌI lần chạy lệnh này/] },
+  { label: 'chạy lại lô đã có mốc bắt đầu thì giữ mốc cũ, tổng thời gian lô gồm cả khoảng bị ngắt', tests: [/GIỮ mốc cũ, không ghi lại/, /gồm cả khoảng lô bị ngắt/] },
+  { label: 'mốc gộp ticket cuối ghi sau mỗi lần gộp bằng gop-cuoi, thay mốc cũ', tests: [/Mốc gộp ticket cuối: mỗi lần một ticket gộp vào nhánh lô xong/, /gop-cuoi "<lô>"/, /mỗi lần thay mốc cũ/] },
+  { label: 'thời gian từng lượt kiểm đầy đủ ghi bằng bat-dau-kiem và ket-thuc-kiem, kể cả lượt đỏ', tests: [/Thời gian từng lượt kiểm đầy đủ/, /bat-dau-kiem "<lô>"/, /ket-thuc-kiem "<lô>" --ket-qua <xanh\|do>/, /kể cả lượt đỏ/] },
   { label: 'thời gian lượt kiểm đầy đủ không vào ticket nào', tests: [/không vào thời gian làm của ticket nào/] },
 ];
 
 const TICKET_MEASURES = [
-  { label: 'chờ và tạm dừng ghi riêng, không cộng vào thời gian làm', tests: [/ghi RIÊNG, KHÔNG cộng vào thời gian làm/] },
+  { label: 'chờ, tạm dừng và treo ghi riêng, không cộng vào thời gian làm và không nằm trong chặng nào', tests: [/ghi RIÊNG, KHÔNG cộng vào thời gian làm/, /không nằm trong chặng nào/, /mỗi giây chỉ được tính vào một loại/] },
   { label: 'thời gian chờ gồm chờ review, chờ gộp vì lượt kiểm đang chạy hoặc nhánh lô đỏ, và khoảng treo', tests: [/Chờ review: từ lúc agent thực hiện/, /Chờ gộp: từ lúc review ĐẠT/, /đang có lượt kiểm đầy đủ chạy hoặc nhánh lô đang đỏ/, /Khoảng treo đã phát hiện/] },
-  { label: 'khoảng chờ không tính vào chặng nào và không đếm hai lần', tests: [/không được tính vào chặng nào của `--tg-\*`/, /không bị đếm hai lần/] },
-  { label: 'chờ ghi bằng --tg-cho', tests: [/`--tg-cho` là tổng các khoảng sau/] },
-  { label: 'sự cố treo cộng 1 lần và silentSeconds vào --treo', tests: [/cộng `1` lần và `silentSeconds` vào ô treo/, /`--treo "<số-lần-treo>,<tổng-giây-treo>"`/, /`"0,0"` khi không treo lần nào/] },
-  { label: 'bảng ghi chú theo ticket có cột chờ, tạm dừng, treo', tests: [/ba cột: chờ \(giây\), tạm dừng \(giây\) và treo/] },
+  { label: 'khoảng chờ không tính vào chặng nào và không đếm hai lần', tests: [/không được tính vào chặng nào/, /không bị đếm hai lần/] },
+  { label: 'chờ ghi bằng mo-cho và dong-cho, cộng dồn', tests: [/mo-cho "<lô>" --ticket <NN>/, /dong-cho "<lô>" --ticket <NN>/, /cộng dồn qua mọi lần làm lại/] },
+  { label: 'sự cố treo ghi bằng ghi-treo kèm silentSeconds, không phải lần trượt', tests: [/ghi-treo "<lô>" --ticket <NN> --giay <silentSeconds>/, /không phải lần trượt/, /MỘT sự cố/] },
+  { label: 'khoảng lặng của treo không nằm trong chặng: đóng chặng tại hoạt động gần nhất rồi mở lại', tests: [/dong-chang "<lô>" --ticket <NN> --chang <chặng-đang-mở> --gio <hoạt-động-gần-nhất>/, /mở lại chặng đó bằng `mo-chang`/] },
 ];
 
-test('lệnh mô tả ghi mốc bắt đầu, mốc gộp ticket cuối và thời gian từng lượt kiểm đầy đủ bằng công cụ đọc lô', () => {
+test('lệnh mô tả ghi bắt đầu phiên, mốc gộp ticket cuối và thời gian từng lượt kiểm đầy đủ bằng công cụ đọc lô', () => {
   assertDetects(MEASURE, BATCH_MARKS, [
-    ['mốc bắt đầu lô ghi ở cuối bước 1 bằng moc-lo --bat-dau', '--bat-dau <epoch-bắt-đầu>', ''],
-    ['chạy lại lô đã có mốc bắt đầu thì giữ mốc cũ, đọc từ marks.startedAt', 'GIỮ mốc cũ, không ghi lại', 'ghi lại mốc'],
-    ['mốc gộp ticket cuối ghi sau mỗi lần gộp bằng --ket-thuc, thay mốc cũ', '--ket-thuc <epoch-gộp-xong>', ''],
-    ['thời gian từng lượt kiểm đầy đủ ghi bằng --kiem-day-du, kể cả lượt đỏ', 'kể cả lượt đỏ', ''],
+    ['mốc bắt đầu lô ghi ở cuối bước 1 bằng bat-dau-phien', 'bat-dau-phien "<lô>"', 'ghi-mốc "<lô>"'],
+    ['chạy lại lô đã có mốc bắt đầu thì giữ mốc cũ, tổng thời gian lô gồm cả khoảng bị ngắt', 'GIỮ mốc cũ, không ghi lại', 'ghi lại mốc'],
+    ['mốc gộp ticket cuối ghi sau mỗi lần gộp bằng gop-cuoi, thay mốc cũ', 'gop-cuoi "<lô>"', ''],
+    ['thời gian từng lượt kiểm đầy đủ ghi bằng bat-dau-kiem và ket-thuc-kiem, kể cả lượt đỏ', 'kể cả lượt đỏ', ''],
     ['thời gian lượt kiểm đầy đủ không vào ticket nào', 'không vào thời gian làm của ticket nào', 'vào thời gian làm của ticket'],
   ]);
   // Bước 5 mục 4 và 5 và bước 1 nhắc đúng việc ghi mốc ở đúng chỗ.
-  assert.match(item(section(TEXT, 'Bước 5'), 4), /moc-lo --ket-thuc/);
-  assert.match(item(section(TEXT, 'Bước 5'), 5), /moc-lo --kiem-day-du "<giây>,<xanh\|do>"/);
-  assert.match(item(section(TEXT, 'Bước 1'), 7), /ghi mốc bắt đầu lô bằng công cụ đọc lô/);
+  assert.match(item(section(TEXT, 'Bước 5'), 4), /`gop-cuoi`/);
+  assert.match(item(section(TEXT, 'Bước 5'), 5), /`bat-dau-kiem`[^\n]*`ket-thuc-kiem --ket-qua <xanh\|do>`/);
+  assert.match(item(section(TEXT, 'Bước 1'), 7), /bắt đầu phiên bằng công cụ đọc lô/);
+  assert.match(item(section(TEXT, 'Bước 1'), 7), /`bat-dau-phien`/);
 });
 
 test('lệnh mô tả ghi thời gian chờ, thời gian tạm dừng và sự cố treo của ticket, riêng khỏi thời gian làm', () => {
   assertDetects(MEASURE, TICKET_MEASURES, [
-    ['chờ và tạm dừng ghi riêng, không cộng vào thời gian làm', 'ghi RIÊNG, KHÔNG cộng vào thời gian làm', 'cộng vào thời gian làm'],
+    ['chờ, tạm dừng và treo ghi riêng, không cộng vào thời gian làm và không nằm trong chặng nào', 'ghi RIÊNG, KHÔNG cộng vào thời gian làm', 'cộng vào thời gian làm'],
     ['thời gian chờ gồm chờ review, chờ gộp vì lượt kiểm đang chạy hoặc nhánh lô đỏ, và khoảng treo', 'Khoảng treo đã phát hiện', 'Khoảng khác'],
     ['khoảng chờ không tính vào chặng nào và không đếm hai lần', 'không bị đếm hai lần', 'có thể đếm hai lần'],
-    ['chờ ghi bằng --tg-cho', '`--tg-cho` là tổng các khoảng sau', '`--tg-cho` là khoảng sau'],
-    ['sự cố treo cộng 1 lần và silentSeconds vào --treo', 'cộng `1` lần và `silentSeconds`', 'cộng `silentSeconds`'],
-    ['bảng ghi chú theo ticket có cột chờ, tạm dừng, treo', 'chờ (giây), tạm dừng (giây) và treo', 'chờ (giây)'],
+    ['chờ ghi bằng mo-cho và dong-cho, cộng dồn', 'dong-cho "<lô>" --ticket <NN>', 'dong-cho'],
+    ['sự cố treo ghi bằng ghi-treo kèm silentSeconds, không phải lần trượt', '--giay <silentSeconds>', '--giay <giây>'],
+    ['khoảng lặng của treo không nằm trong chặng: đóng chặng tại hoạt động gần nhất rồi mở lại', 'mở lại chặng đó bằng `mo-chang`', 'để chặng chạy tiếp'],
   ]);
-  // Lệnh ghi đạt và hỏng truyền đủ chờ, tạm dừng, treo; lệnh ghi dở dang thì không bị ép.
-  const calls = ghiCalls(TEXT);
-  for (const status of ['dat', 'hong']) {
-    const c = calls.find((x) => x.status === status);
-    assert.ok(c, `không có lệnh ghi ${status}`);
-    for (const f of ['--tg-cho', '--tg-tam-dung', '--treo']) assert.ok(c.flags.includes(f), `lệnh ghi ${status} thiếu ${f}`);
-    assert.match(c.line, /--treo "[^"]+"/, `${status}: --treo phải có giá trị trong dấu nháy`);
+  // Số đo nằm trên đĩa nên không còn bảng ghi chú thời gian của ticket trong đầu người điều phối.
+  const measuring = section(TEXT, 'Đo thời gian và loại lý do trượt');
+  assert.match(measuring, /không giữ bảng ghi chú thời gian hay danh sách lý do trượt trong đầu/);
+  assert.ok(!/bảng ghi chú (riêng )?(cho|theo) ticket|bảng ghi chú của ticket/.test(TEXT), 'còn bảng ghi chú theo ticket');
+  // Lệnh ghi đạt và hỏng không còn tham số chờ, tạm dừng, treo (công cụ lấy từ tệp số đo); lệnh ghi dở dang cũng không có.
+  for (const c of ghiCalls(TEXT)) {
+    for (const f of ['--tg-cho', '--tg-tam-dung', '--treo']) assert.ok(!c.flags.includes(f), `lệnh ghi ${c.status} còn ${f}`);
   }
-  for (const c of calls.filter((x) => x.status === 'dang-chay' || x.status === 'bi-chan')) {
-    assert.ok(!c.flags.some((f) => ['--tg-cho', '--tg-tam-dung', '--treo'].includes(f)), `${c.status} không cần số đo chờ`);
-  }
-  // Hàm kiểm đỏ khi lệnh ghi bỏ --tg-cho.
-  assert.ok(!ghiCalls(TEXT.replaceAll(' --tg-cho <s-chờ>', '')).find((x) => x.status === 'dat').flags.includes('--tg-cho'));
-  // Lần ghi cuối truyền đủ cả chờ, tạm dừng, treo và kiểm-bằng (không có thì 0).
-  assert.match(section(TEXT, 'Đo thời gian và loại lý do trượt'), /`--tg-cho`, `--tg-tam-dung`, `--treo` và `--kiem-bang`: lần ghi cuối truyền đủ cả bốn/);
+  // Công cụ tự lấy chờ, tạm dừng, sự cố treo, gián đoạn từ tệp số đo ở lần ghi cuối.
+  assert.match(section(TEXT, 'Đo thời gian và loại lý do trượt'), /công cụ tự lấy số giây các chặng, thời gian chờ, tạm dừng, sự cố treo, gián đoạn và các lần trượt kèm lý do từ tệp số đo/);
 });
 
-test('các lệnh mốc lô và lệnh ghi của tài liệu chạy thật: mốc, lượt kiểm đầy đủ, chờ, tạm dừng, treo ghi đúng và không vào tổng làm (chạy CLI trên lô tạm)', (t) => {
+/** Mọi dòng lệnh `node "${CLAUDE_PLUGIN_ROOT}/…"` của một phần văn bản (khối ``` hay giữa dòng giữa hai dấu backtick), không trùng. */
+function commandsOf(text) {
+  const all = [...text.matchAll(/(?:```[^\n]*\n([\s\S]*?)```|`(node "\$\{CLAUDE_PLUGIN_ROOT\}[^`]*)`)/g)].flatMap((m) => (m[1] ?? m[2]).split('\n')).map((l) => l.trim());
+  return [...new Set(all.filter((l) => l.startsWith('node "${CLAUDE_PLUGIN_ROOT}')))];
+}
+
+/** Đúng một lệnh của phần văn bản khớp mẫu. */
+function commandOf(text, re) {
+  const found = commandsOf(text).filter((l) => re.test(l));
+  assert.equal(found.length, 1, `mong đúng một lệnh khớp ${re}, được ${found.length}`);
+  return found[0];
+}
+
+test('các lệnh mốc lô, chờ, tạm dừng, treo và lệnh ghi của tài liệu chạy thật với giờ cố định: số đo ghi đúng và không vào tổng làm (chạy CLI trên lô tạm)', (t) => {
   const { dir, issues, file } = lot(t);
-  const startCmd = fencedCommand(MEASURE, /moc-lo "<lô>" --bat-dau/);
-  const endCmd = fencedCommand(MEASURE, /moc-lo "<lô>" --ket-thuc/);
-  const checkCmd = fencedCommand(MEASURE, /moc-lo "<lô>" --kiem-day-du/);
-  const base = { '<lô>': issues };
-  const ok = (cmd) => {
-    const r = run(cmd, dir);
-    assert.equal(r.status, 0, `${cmd}\n${r.out}`);
+  const base = { '<lô>': issues, '<NN>': '01' };
+  const measuring = section(TEXT, 'Đo thời gian và loại lý do trượt');
+  /** Chạy lệnh của văn bản (đã điền chỗ giữ chỗ) với giờ cố định `gio`. */
+  const ok = (cmd, gio) => {
+    const full = `${fill(cmd, base)}${gio === undefined ? '' : ` --gio ${gio}`}`;
+    const r = run(full, dir);
+    assert.equal(r.status, 0, `${full}\n${r.out}`);
     return r;
   };
-  ok(fill(startCmd, { ...base, '<epoch-bắt-đầu>': '1000' }));
-  ok(fill(checkCmd, { ...base, '<giây>,<xanh|do>': '120,do' }));
-  ok(fill(checkCmd, { ...base, '<giây>,<xanh|do>': '95,xanh' }));
-  ok(fill(endCmd, { ...base, '<epoch-gộp-xong>': '1900' }));
-  // Mốc kết thúc ghi lại thì thay mốc cũ (ticket gộp cuối là ticket vừa gộp).
-  ok(fill(endCmd, { ...base, '<epoch-gộp-xong>': '2200' }));
-  // Mốc bắt đầu muộn hơn mốc kết thúc đã ghi bị công cụ từ chối: vì vậy chạy lại lô phải giữ mốc cũ.
-  const late = run(fill(startCmd, { ...base, '<epoch-bắt-đầu>': '5000' }), dir);
-  assert.equal(late.status, 2, late.out);
+  const startSession = commandOf(MEASURE, /bat-dau-phien "<lô>"/);
+  const lastMerge = commandOf(MEASURE, /gop-cuoi "<lô>"/);
+  const startCheck = commandOf(MEASURE, /bat-dau-kiem "<lô>"/);
+  const endCheck = commandOf(MEASURE, /ket-thuc-kiem "<lô>"/);
+  const openWait = commandOf(MEASURE, / mo-cho "<lô>"/);
+  const closeWait = commandOf(MEASURE, / dong-cho "<lô>"/);
+  const hang = commandOf(MEASURE, /ghi-treo "<lô>"/).replace('<silentSeconds>', '700');
+  const pause = commandOf(MEASURE, / tam-dung "<lô>"/);
+  const resume = commandOf(MEASURE, / chay-tiep "<lô>"/);
+  const openPhase = (chang) => commandOf(measuring, / mo-chang "<lô>"/).replace('<chặng>', chang);
+  const closePhase = (chang) => commandOf(measuring, / dong-chang "<lô>"/).replace('<chặng>', chang);
 
-  // Lệnh ghi đạt: điền số đo (chờ 90, tạm dừng 60, treo 1 lần 700 giây) và đọc lại.
-  const dat = ghiCalls(TEXT).find((c) => c.status === 'dat').line;
-  const values = {
-    '<số lần đã sửa>': '0',
-    '<s-thực-hiện>': '500',
-    '<s-test>': '10',
-    '<s-review>': '20',
-    '<s-gộp>': '5',
-    '<s-sửa-lại>': '0',
-    '<s-chờ>': '90',
-    '<s-tạm-dừng>': '60',
-    '<số-lần-treo>,<tổng-giây-treo>': '1,700',
-    '<loại-lý-do-các-lần-trượt>': '',
-  };
-  let line = dat;
-  for (const [k, v] of Object.entries(values)) line = line.replaceAll(k, v);
-  line = line.replace(/<[^>]+>/g, 'x');
-  const args = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+  // Bắt đầu phiên ghi mốc bắt đầu lô (1000); gọi lại thì giữ mốc cũ.
+  ok(startSession, 1000);
+  ok(startSession, 1005);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(issues, 'moc-lo.json'), 'utf8')).startedAt, 1000);
+  // Chặng thực hiện 1000 -> 1100, tạm dừng 1100 -> 1160 (đóng chặng khi tạm dừng, mở lại khi chạy tiếp), tiếp tục tới 1560.
+  ok(openPhase('thuc-hien'), 1000);
+  ok(pause, 1100);
+  ok(closePhase('thuc-hien'), 1100);
+  ok(resume, 1160);
+  ok(openPhase('thuc-hien'), 1160);
+  ok(closePhase('thuc-hien'), 1560);
+  // Chờ review 1560 -> 1650, review 1650 -> 1670, một sự cố treo 700 giây, gộp 1670 -> 1675.
+  ok(openWait, 1560);
+  ok(closeWait, 1650);
+  ok(openPhase('review'), 1650);
+  ok(closePhase('review'), 1670);
+  ok(hang);
+  ok(openPhase('gop'), 1670);
+  ok(closePhase('gop'), 1675);
+  ok(lastMerge, 1675);
+  // Hai lượt kiểm đầy đủ: một đỏ (120 giây), một xanh (95 giây).
+  ok(startCheck, 1675);
+  ok(endCheck.replace('<xanh|do>', 'do'), 1795);
+  ok(startCheck, 1800);
+  ok(endCheck.replace('<xanh|do>', 'xanh'), 1895);
+
+  // Lệnh ghi đạt của tài liệu: không truyền số đo nào, công cụ lấy hết từ tệp số đo.
+  const dat = ghiCalls(TEXT).find((c) => c.status === 'dat').line.replace('<số lần đã sửa>', '0').replace(/<[^>]+>/g, 'x');
+  const args = [...dat.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
   args[0] = file;
   const r = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
@@ -213,18 +235,22 @@ test('các lệnh mốc lô và lệnh ghi của tài liệu chạy thật: mố
   assert.equal(extra.waitSeconds, 90);
   assert.equal(extra.pausedSeconds, 60);
   assert.deepEqual(extra.hangs, { count: 1, seconds: 700 });
-  // Tổng làm chỉ là năm chặng (535), không cộng chờ và tạm dừng.
-  assert.equal(readMetrics(written).timing?.total, 535);
+  // Tổng làm chỉ là các chặng (100 + 400 + 20 + 5 = 525), không cộng chờ, tạm dừng, treo.
+  const m = readMetrics(written);
+  assert.equal(m.timing?.implement, 500);
+  assert.equal(m.timing?.review, 20);
+  assert.equal(m.timing?.merge, 5);
+  assert.equal(m.timing?.total, 525);
   // Vượt mục tiêu mặc định 420 giây do công cụ tự ghi, kèm chặng dài nhất; người điều phối không truyền gì.
   assert.equal(extra.overTarget?.phase, 'implement');
 
-  // Tổng hợp lô thấy mốc (2200 - 1000), hai lượt kiểm đầy đủ (215 giây, tách khỏi phần làm), chờ và tạm dừng của ticket.
+  // Tổng hợp lô thấy mốc (1675 - 1000), hai lượt kiểm đầy đủ (215 giây, tách khỏi phần làm), chờ và tạm dừng của ticket.
   const th = run(fill('node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json', base), dir);
   assert.equal(th.status, 0, th.out);
   const { batch } = JSON.parse(th.stdout);
-  assert.equal(batch.batchSeconds, 1200);
+  assert.equal(batch.batchSeconds, 675);
   assert.equal(batch.fullCheckSeconds, 215);
-  assert.equal(batch.workSeconds, 535);
+  assert.equal(batch.workSeconds, 525);
   assert.equal(batch.waitSeconds, 90);
   assert.equal(batch.pausedSeconds, 60);
 });
@@ -238,7 +264,7 @@ const HANG_LOOP = [
   { label: 'gửi agent đó MỘT tin hỏi tình trạng bằng công cụ nhắn tin và ghi thời điểm hỏi', tests: [/MỘT tin hỏi tình trạng bằng công cụ nhắn tin \(SendMessage/, /ghi thời điểm gửi làm `<đã-hỏi-lúc>`/] },
   { label: 'hỏi lại đúng một lần cho mỗi lần im lặng; hoạt động mới rồi lại im lặng thì hỏi lại', tests: [/Hỏi lại đúng một lần cho mỗi lần im lặng/, /công cụ không đưa agent vào `ask` nữa, nên không hỏi lần hai/, /có hoạt động mới rồi lại im lặng quá ngưỡng thì là một lần im lặng mới và hỏi lại/] },
   { label: 'không dừng và không thay agent vì treo', tests: [/KHÔNG dừng và KHÔNG thay agent vì treo/, /người điều phối không tự dừng hay giao agent khác/] },
-  { label: 'ghi sự cố treo vào ticket của agent', tests: [/Ghi sự cố treo vào ticket của agent đó/, /cộng `1` lần và `silentSeconds`/] },
+  { label: 'ghi sự cố treo vào ticket của agent', tests: [/Ghi sự cố treo vào ticket của agent đó/, /ghi MỘT sự cố, kèm `silentSeconds`/] },
   { label: 'agent chờ lệnh dài còn sinh đầu ra không bị coi là treo', tests: [/lệnh còn sinh đầu ra thì không bị coi là treo/] },
   { label: 'không kiểm treo trong lúc tạm dừng', tests: [/Không kiểm treo trong lúc tạm dừng/] },
 ];
@@ -252,7 +278,7 @@ test('lệnh mô tả vòng kiểm treo: chu kỳ, nguồn thời điểm hoạt
     ['gửi agent đó MỘT tin hỏi tình trạng bằng công cụ nhắn tin và ghi thời điểm hỏi', 'MỘT tin hỏi tình trạng', 'tin hỏi tình trạng'],
     ['hỏi lại đúng một lần cho mỗi lần im lặng; hoạt động mới rồi lại im lặng thì hỏi lại', 'Hỏi lại đúng một lần cho mỗi lần im lặng', 'Hỏi lại mỗi chu kỳ'],
     ['không dừng và không thay agent vì treo', 'KHÔNG dừng và KHÔNG thay agent vì treo', 'dừng agent vì treo'],
-    ['ghi sự cố treo vào ticket của agent', 'cộng `1` lần và `silentSeconds`', 'ghi gì đó'],
+    ['ghi sự cố treo vào ticket của agent', 'ghi MỘT sự cố, kèm `silentSeconds`', 'ghi gì đó'],
     ['không kiểm treo trong lúc tạm dừng', 'Không kiểm treo trong lúc tạm dừng', ''],
   ]);
   // Vòng điều phối (bước 3 mục 7) gọi vòng kiểm treo và nhắc không dừng, không thay agent.
@@ -291,23 +317,23 @@ test('lệnh treo của tài liệu chạy thật: chỉ agent im lặng quá ng
 // ---------- Tiêu chí 3: tạm dừng và chạy tiếp ----------
 
 const PAUSE = [
-  { label: 'bảo tạm dừng: ghi mốc tạm dừng', tests: [/Người dùng bảo tạm dừng: chạy `date \+%s` ghi mốc tạm dừng/] },
-  { label: 'cho chạy tiếp: ghi mốc tiếp tục, khoảng = tiếp tục trừ tạm dừng', tests: [/Người dùng cho chạy tiếp: ghi mốc tiếp tục/, /mốc tiếp tục trừ mốc tạm dừng/] },
-  { label: 'cộng khoảng vào thời gian tạm dừng của MỌI ticket đang chạy lúc đó, không cộng ticket đã xong hay chưa giao', tests: [/thời gian tạm dừng của MỌI ticket đang chạy lúc đó/, /không cộng cho ticket đã `dat`, `hong`, `bi-chan` hay chưa giao/] },
-  { label: 'tổng tạm dừng truyền ở --tg-tam-dung', tests: [/truyền tổng ở `--tg-tam-dung`/] },
-  { label: 'khoảng tạm dừng không vào thời gian làm: trừ khỏi chặng đang đo', tests: [/Khoảng đó KHÔNG vào thời gian làm/, /trừ khoảng tạm dừng ra khỏi chặng \(hoặc khoảng chờ\) đang đo/] },
-  { label: 'chạy tiếp thì đặt lại hoạt động gần nhất của agent để không hỏi lại nhầm', tests: [/đặt lại thời điểm hoạt động gần nhất của mọi agent đang chạy bằng mốc tiếp tục/, /không bị đo thành im lặng/] },
+  { label: 'bảo tạm dừng: công cụ ghi mốc tạm dừng', tests: [/Người dùng bảo tạm dừng: chạy `node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" tam-dung "<lô>"` để công cụ ghi mốc tạm dừng/] },
+  { label: 'cho chạy tiếp: công cụ ghi mốc tiếp tục, khoảng = tiếp tục trừ tạm dừng', tests: [/Người dùng cho chạy tiếp: chạy `node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" chay-tiep "<lô>"`/, /từ mốc tạm dừng tới mốc chạy tiếp, do công cụ tính/] },
+  { label: 'công cụ cộng khoảng vào thời gian tạm dừng của MỌI ticket đang chạy lúc đó, không cộng ticket đã xong hay chưa giao', tests: [/thời gian tạm dừng của MỌI ticket đang chạy lúc tạm dừng/, /không cộng cho ticket đã `dat`, `hong`, `bi-chan` hay chưa giao/] },
+  { label: 'tổng tạm dừng cộng dồn do công cụ cộng, không truyền tham số', tests: [/Cộng dồn nếu tạm dừng nhiều lần; công cụ cộng/] },
+  { label: 'khoảng tạm dừng không vào thời gian làm: đóng chặng đang mở rồi mở lại', tests: [/Khoảng đó KHÔNG vào thời gian làm/, /đóng chặng đang mở của từng ticket trong danh sách đó bằng `dong-chang`/, /mở lại các chặng đó bằng `mo-chang`/] },
+  { label: 'chạy tiếp thì đặt lại hoạt động gần nhất của agent để không hỏi lại nhầm', tests: [/đặt lại thời điểm hoạt động gần nhất của mọi agent đang chạy bằng giờ lúc chạy tiếp/, /không bị đo thành im lặng/] },
   { label: 'trong lúc tạm dừng không giao ticket mới, không tự dừng agent', tests: [/không giao ticket mới và không chạy vòng kiểm treo/, /agent đang chạy không bị gói tự dừng/] },
 ];
 
 test('lệnh mô tả cách xử lý khi người dùng tạm dừng và cho chạy tiếp, và khoảng đó không vào thời gian làm của ticket', () => {
   const s = subsection(MEASURE, 'Tạm dừng theo yêu cầu');
   assertDetects(s, PAUSE, [
-    ['bảo tạm dừng: ghi mốc tạm dừng', 'ghi mốc tạm dừng', 'nhớ lời người dùng'],
-    ['cho chạy tiếp: ghi mốc tiếp tục, khoảng = tiếp tục trừ tạm dừng', 'mốc tiếp tục trừ mốc tạm dừng', 'mốc tạm dừng'],
-    ['cộng khoảng vào thời gian tạm dừng của MỌI ticket đang chạy lúc đó, không cộng ticket đã xong hay chưa giao', 'MỌI ticket đang chạy lúc đó', 'ticket đầu tiên'],
-    ['tổng tạm dừng truyền ở --tg-tam-dung', '`--tg-tam-dung`', '`--tg-cho`'],
-    ['khoảng tạm dừng không vào thời gian làm: trừ khỏi chặng đang đo', 'Khoảng đó KHÔNG vào thời gian làm', 'Khoảng đó vào thời gian làm'],
+    ['bảo tạm dừng: công cụ ghi mốc tạm dừng', 'để công cụ ghi mốc tạm dừng', 'nhớ lời người dùng'],
+    ['cho chạy tiếp: công cụ ghi mốc tiếp tục, khoảng = tiếp tục trừ tạm dừng', 'từ mốc tạm dừng tới mốc chạy tiếp, do công cụ tính', 'mốc tạm dừng'],
+    ['công cụ cộng khoảng vào thời gian tạm dừng của MỌI ticket đang chạy lúc đó, không cộng ticket đã xong hay chưa giao', 'MỌI ticket đang chạy lúc tạm dừng', 'ticket đầu tiên'],
+    ['tổng tạm dừng cộng dồn do công cụ cộng, không truyền tham số', 'công cụ cộng.', 'người điều phối cộng.'],
+    ['khoảng tạm dừng không vào thời gian làm: đóng chặng đang mở rồi mở lại', 'mở lại các chặng đó bằng `mo-chang`', 'để các chặng chạy tiếp'],
     ['chạy tiếp thì đặt lại hoạt động gần nhất của agent để không hỏi lại nhầm', 'đặt lại thời điểm hoạt động gần nhất của mọi agent đang chạy', 'giữ thời điểm hoạt động cũ'],
     ['trong lúc tạm dừng không giao ticket mới, không tự dừng agent', 'agent đang chạy không bị gói tự dừng', 'agent đang chạy bị dừng'],
   ]);
@@ -355,8 +381,13 @@ test('lệnh nói rõ không dừng agent vì vượt mục tiêu: dòng vượt
   // Không lệnh ghi nào của tài liệu truyền cờ mục tiêu: công cụ tự lấy mục tiêu từ cấu hình.
   for (const c of ghiCalls(TEXT)) assert.ok(!c.flags.includes('--muc-tieu'), `lệnh ghi ${c.status} không được tự truyền --muc-tieu`);
   // Công cụ tự ghi dòng vượt mục tiêu khi tổng làm lớn hơn mục tiêu mặc định (420).
-  const { dir, file } = lot(t);
-  const r = run(`node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}" ghi "${file}" --trang-thai dat --tg-thuc-hien 600 --tg-test 0 --tg-review 0 --tg-gop 0 --tg-sua-lai 0 --truot "" --tich-het`, dir);
+  const { dir, issues, file } = lot(t);
+  const cli = `node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}"`;
+  for (const [cmd, gio] of [['mo-chang', 1000], ['dong-chang', 1600]]) {
+    const w = run(`${cli} ${cmd} "${issues}" --ticket 1 --chang thuc-hien --gio ${gio}`, dir);
+    assert.equal(w.status, 0, w.out);
+  }
+  const r = run(`${cli} ghi "${file}" --trang-thai dat --tich-het`, dir);
   assert.equal(r.status, 0, r.out);
   assert.equal(readExtraMetrics(fs.readFileSync(file, 'utf8')).overTarget?.seconds, 600);
 });
@@ -376,8 +407,27 @@ test('phần tổng kết lô nêu tổng thời gian lô, phần làm, chờ, t
 
   // Mọi khoá viết trong mục này có thật trong đầu ra của `tong-hop --json` (kể cả khoá của từng ticket vượt mục tiêu).
   const { dir, issues, file } = lot(t);
-  run(`node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}" ghi "${file}" --trang-thai dat --tg-thuc-hien 600 --tg-test 0 --tg-review 0 --tg-gop 0 --tg-sua-lai 0 --tg-cho 30 --tg-tam-dung 10 --treo "0,0" --truot "" --tich-het`, dir);
-  run(`node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}" moc-lo "${issues}" --bat-dau 1000 --ket-thuc 1700 --kiem-day-du "40,xanh"`, dir);
+  const cli = `node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}"`;
+  // Chặng thực hiện 1000 -> 1100 và 1110 -> 1610 (tạm dừng 10 giây ở giữa), chờ 30 giây, kiểm đầy đủ 40 giây xanh.
+  for (const step of [
+    'mo-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1000',
+    'tam-dung "<lô>" --gio 1100',
+    'dong-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1100',
+    'chay-tiep "<lô>" --gio 1110',
+    'mo-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1110',
+    'dong-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1610',
+    'mo-cho "<lô>" --ticket 1 --gio 1610',
+    'dong-cho "<lô>" --ticket 1 --gio 1640',
+    'bat-dau-lo "<lô>" --gio 1000',
+    'gop-cuoi "<lô>" --gio 1700',
+    'bat-dau-kiem "<lô>" --gio 1650',
+    'ket-thuc-kiem "<lô>" --ket-qua xanh --gio 1690',
+  ]) {
+    const w = run(`${cli} ${step.replace('<lô>', issues)}`, dir);
+    assert.equal(w.status, 0, `${step}\n${w.out}`);
+  }
+  const w = run(`${cli} ghi "${file}" --trang-thai dat --tich-het`, dir);
+  assert.equal(w.status, 0, w.out);
   const r = run(fill('node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json', { '<lô>': issues }), dir);
   assert.equal(r.status, 0, r.out);
   const out = JSON.parse(r.stdout);
@@ -397,21 +447,28 @@ test('phần tổng kết lô nêu tổng thời gian lô, phần làm, chờ, t
 // ---------- Chạy lại sau khi bị ngắt, và giữ nguyên bố cục ----------
 
 const RERUN = [
-  { label: 'bảng ghi chú nằm trong bộ nhớ phiên nên mất khi bị ngắt', tests: [/nằm trong bộ nhớ của phiên, nên mất khi lô bị ngắt/] },
-  { label: 'ticket đã dat ở phiên trước không có số đo chờ, tạm dừng, treo; không bịa', tests: [/ticket đã `dat` ở phiên trước không có số đo chờ, tạm dừng và treo; không bịa/, /ticket hiện "chưa có"/] },
-  { label: 'chế độ cuối lô: nhờ người dùng hoặc hỏi lại agent ticket đã gộp để có danh sách tài liệu', tests: [/nhờ người dùng nêu, hoặc hỏi lại agent của ticket đã gộp/, /không đoán danh sách/] },
+  { label: 'số đo nằm trong tệp số đo trên đĩa nên còn nguyên khi bị ngắt', tests: [/Số đo nằm trong tệp số đo trên đĩa, không nằm trong bộ nhớ của phiên, nên còn nguyên khi lô bị ngắt/] },
+  { label: 'ticket không có sự kiện nào trong tệp số đo hiện "chưa có"; không bịa, không ghi 0', tests: [/Ticket không có sự kiện nào trong tệp số đo/, /hiện "chưa có"/, /không bịa, không ghi `0` thay cho "không biết"/] },
+  { label: 'chế độ cuối lô: danh sách tài liệu đọc từ tệp số đo; chưa ghi thì nhờ người dùng hoặc hỏi lại agent, không đoán', tests: [/đọc lại từ tệp số đo/, /khoá `docs` là null/, /nhờ người dùng nêu, hoặc hỏi lại agent của ticket đã gộp/, /không đoán danh sách/] },
+  { label: 'bắt đầu phiên đóng chặng dở và ghi gián đoạn; mốc bắt đầu lô đã có thì giữ', tests: [/`bat-dau-phien` ở bước 1 đóng các chặng, khoảng chờ, khoảng tạm dừng còn mở từ phiên trước/, /ghi khoảng bị ngắt là gián đoạn \(không tính vào chặng nào\)/, /mốc bắt đầu lô đã có thì giữ/] },
+  { label: 'lần trượt của phiên trước không rõ lý do ghi lý do "không rõ (phiên trước bị ngắt)"', tests: [/ghi bằng `ghi-truot`/, /"không rõ \(phiên trước bị ngắt\)"/, /không bịa lý do/] },
 ];
 
-test('lệnh nói rõ khi chạy lại lô sau bị ngắt: ticket đã đạt ở phiên trước hiện "chưa có" số đo chờ và tạm dừng, danh sách tài liệu cuối lô phải hỏi lại', () => {
+test('lệnh nói rõ khi chạy lại lô sau bị ngắt: số đo còn nguyên, bắt đầu phiên đóng chặng dở và ghi gián đoạn, tài liệu cần cập nhật đọc lại từ tệp số đo, lần trượt không rõ lý do', () => {
   const s = subsection(MEASURE, 'Chạy lại lô sau khi bị ngắt');
   assertDetects(s, RERUN, [
-    ['bảng ghi chú nằm trong bộ nhớ phiên nên mất khi bị ngắt', 'nằm trong bộ nhớ của phiên', 'nằm trong tệp'],
-    ['ticket đã dat ở phiên trước không có số đo chờ, tạm dừng, treo; không bịa', 'không bịa', 'ghi 0'],
-    ['chế độ cuối lô: nhờ người dùng hoặc hỏi lại agent ticket đã gộp để có danh sách tài liệu', 'không đoán danh sách', 'tự đoán danh sách'],
+    ['số đo nằm trong tệp số đo trên đĩa nên còn nguyên khi bị ngắt', 'nằm trong tệp số đo trên đĩa', 'nằm trong bộ nhớ'],
+    ['ticket không có sự kiện nào trong tệp số đo hiện "chưa có"; không bịa, không ghi 0', 'không bịa, không ghi `0`', 'ghi `0`'],
+    ['chế độ cuối lô: danh sách tài liệu đọc từ tệp số đo; chưa ghi thì nhờ người dùng hoặc hỏi lại agent, không đoán', 'không đoán danh sách', 'tự đoán danh sách'],
+    ['bắt đầu phiên đóng chặng dở và ghi gián đoạn; mốc bắt đầu lô đã có thì giữ', 'ghi khoảng bị ngắt là gián đoạn', 'bỏ qua khoảng bị ngắt'],
+    ['lần trượt của phiên trước không rõ lý do ghi lý do "không rõ (phiên trước bị ngắt)"', '"không rõ (phiên trước bị ngắt)"', '"không có lý do"'],
   ]);
-  // Bước 3 mục 4 (ghi dat cho ticket đã gộp ở lần chạy bị ngắt) bỏ cả các số đo mới, không ghi 0.
+  // Bước 3 mục 4 (ghi dat cho ticket đã gộp ở lần chạy bị ngắt) không có tham số thời gian: số đo là phần đã ghi trên đĩa, không ghi 0.
   const s3 = item(section(TEXT, 'Bước 3'), 4);
-  for (const f of ['`--tg-cho`', '`--tg-tam-dung`', '`--treo`']) assert.ok(s3.includes(f), `bước 3 mục 4 thiếu ${f}`);
+  assert.match(s3, /không có tham số thời gian/);
+  assert.match(s3, /`--sua` bằng số lần trượt đã ghi/);
+  assert.match(s3, /không bịa/);
+  for (const f of ['`--tg-cho`', '`--tg-tam-dung`', '`--treo`', '`--truot`']) assert.ok(!s3.includes(f), `bước 3 mục 4 còn ${f}`);
 });
 
 test('bố cục lệnh giữ nguyên: tám bước đánh số liên tục, mục số đo mới đứng trước các bước và sau mục đo thời gian', () => {
