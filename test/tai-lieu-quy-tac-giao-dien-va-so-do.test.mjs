@@ -168,8 +168,11 @@ test('tài liệu nêu số đo trong kết quả ticket: năm chặng, đúng n
   const s = section(guide, 'Số đo và mục tiêu 5 đến 7 phút');
   assert.ok(s.includes(`\`${TIMING_LABEL}\``));
   assert.ok(s.includes(`\`${FAILURES_LABEL}\``));
-  for (const name of PHASE_NAMES) assert.ok(s.includes(`--tg-${name}`), `thiếu --tg-${name}`);
-  assert.ok(s.includes('--truot'));
+  // Số đo ghi bằng lệnh ghi mốc: mọi tên chặng có mốc nêu trong mục và có lệnh mo-chang, dong-chang, ghi-truot; tham số đã bỏ không còn.
+  for (const name of PHASE_NAMES.filter((n) => n !== 'test')) assert.ok(s.includes(name), `thiếu chặng ${name}`);
+  for (const cmd of ['tf-lo mo-chang', 'tf-lo dong-chang', 'tf-lo ghi-truot']) assert.ok(s.includes(cmd), `thiếu ${cmd}`);
+  for (const name of PHASE_NAMES) assert.ok(!s.includes(`--tg-${name}`), `còn nhắc --tg-${name}`);
+  assert.ok(!s.includes('--truot'));
   for (const [, label] of PHASES) assert.ok(s.includes(label), `thiếu chặng ${label}`);
   // Mọi tuỳ chọn dòng lệnh viết trong mục đều có thật trong cách dùng của công cụ.
   const help = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;

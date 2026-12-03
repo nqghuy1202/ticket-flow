@@ -125,11 +125,14 @@ test('hướng dẫn có mục danh mục kiểm của agent review: bảy mục
 
 test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không cộng đếm hai lần, vượt mục tiêu chỉ để soi', () => {
   const s = section(guide, 'Số đo mới của lô');
-  for (const opt of ['--tg-cho', '--tg-tam-dung', '--treo', '--kiem-bang', '--muc-tieu', '--bat-dau', '--ket-thuc', '--kiem-day-du']) {
-    assert.ok(s.includes(opt), `mục thiếu ${opt}`);
+  for (const opt of ['--kiem-bang', '--muc-tieu', '--ket-qua']) assert.ok(s.includes(opt), `mục thiếu ${opt}`);
+  for (const cmd of ['mo-cho', 'dong-cho', 'tam-dung', 'chay-tiep', 'ghi-treo', 'bat-dau-lo', 'gop-cuoi', 'bat-dau-kiem', 'ket-thuc-kiem']) {
+    assert.ok(s.includes(`tf-lo ${cmd}`), `mục thiếu lệnh ${cmd}`);
+    assert.ok(HELP.includes(`  ${cmd} <thư-mục-lô>`), `công cụ không có lệnh ${cmd}`);
   }
+  // Tham số đã bỏ không còn trong mục; mọi tuỳ chọn còn nêu có thật trong cách dùng.
+  for (const opt of ['--tg-cho', '--tg-tam-dung', '--treo', '--bat-dau', '--ket-thuc', '--kiem-day-du']) assert.ok(!s.includes(opt), `mục còn nhắc tham số đã bỏ ${opt}`);
   for (const opt of new Set(s.match(/--[a-z][a-z-]*/g))) assert.ok(HELP.includes(opt), `công cụ không có tuỳ chọn ${opt}`);
-  assert.ok(s.includes('`tf-lo moc-lo <thư mục lô>`') && HELP.includes('  moc-lo <thư-mục-lô>'));
   assert.match(s, /`moc-lo\.json`/);
   assert.match(s, /khoá `batch` và `marks`/);
   // Mọi khoá của `batch` nêu trong hướng dẫn có trong lệnh review (nguồn mô tả đầu ra của công cụ).
@@ -143,9 +146,9 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.match(s, /`Vượt mục tiêu \(giây\)`/);
   assert.match(s, /\*\*không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu\.\*\*/);
   assert.match(read('commands/begin.md'), /Không agent nào bị dừng vì vượt mục tiêu/);
-  // Kiểm đầy đủ tính riêng ở mức lô: --tg-test của ticket luôn 0, không chia lượt kiểm vào ticket nào.
+  // Kiểm đầy đủ tính riêng ở mức lô: chặng test của ticket luôn 0, không chia lượt kiểm vào ticket nào.
   assert.match(s, /\*\*Kiểm đầy đủ tính riêng ở mức lô\.\*\*/);
-  assert.match(s, /`--tg-test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ/);
+  assert.match(s, /Chặng `test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ/);
   assert.match(s, /`fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ, một số riêng không thuộc ticket nào/);
   assert.match(s, /bốn số tách bạch, không đếm trùng nhau/);
   assert.doesNotMatch(s, /chia đều cho các ticket của đợt|đếm hai lần phần kiểm đầy đủ|đã gồm phần chia của lượt kiểm đầy đủ/);

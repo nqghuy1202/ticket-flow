@@ -60,8 +60,11 @@ test('số đo cả lô lấy từ khoá batch của tong-hop: mọi khoá của
   );
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
   const tfLo = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
-  const mark = spawnSync(process.execPath, [tfLo, 'moc-lo', dir, '--bat-dau', '1', '--ket-thuc', '9', '--kiem-day-du', '3,xanh'], { cwd: os.tmpdir(), env, encoding: 'utf8' });
-  assert.equal(mark.status, 0, mark.stderr);
+  // Mốc lô ghi bằng các lệnh ghi mốc (giờ cố định): bắt đầu 1, một lượt kiểm xanh dài 3 giây, gộp ticket cuối 9.
+  for (const args of [['bat-dau-lo', '--gio', '1'], ['bat-dau-kiem', '--gio', '2'], ['ket-thuc-kiem', '--ket-qua', 'xanh', '--gio', '5'], ['gop-cuoi', '--gio', '9']]) {
+    const mark = spawnSync(process.execPath, [tfLo, args[0], dir, ...args.slice(1)], { cwd: os.tmpdir(), env, encoding: 'utf8' });
+    assert.equal(mark.status, 0, mark.stderr);
+  }
   const r = spawnSync(process.execPath, [tfLo, 'tong-hop', dir, '--json'], { cwd: os.tmpdir(), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);

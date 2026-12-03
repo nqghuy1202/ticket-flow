@@ -268,7 +268,8 @@ test('giờ hiện tại sớm hơn mốc cuối cùng trên đĩa bị từ ch�
 
 test('giờ lùi so với mốc của tệp mốc lô cũng bị từ chối, không đổi tệp', (t) => {
   const dir = makeBatch(t);
-  ok(run(['moc-lo', dir, '--bat-dau', '1000', '--ket-thuc', '2000']));
+  ok(run(['bat-dau-lo', dir, '--gio', '1000']));
+  ok(run(['gop-cuoi', dir, '--gio', '2000']));
   const before = snapshot(dir);
   const r = session(dir, 1500);
   bad(r);
