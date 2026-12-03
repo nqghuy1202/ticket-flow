@@ -272,26 +272,32 @@ test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); workt
   assert.ok(s3.indexOf('--trang-thai dang-chay') < s3.indexOf('`ticket-flow:implementer`'));
 });
 
-test('lời giao việc cho agent thực hiện tự đủ: worktree tuyệt đối, ticket, lệnh test, ngôn ngữ, lời dặn theo cấu hình, commit trên nhánh ticket', () => {
-  const s = section(body(), 'Lời giao việc cho agent thực hiện');
+// Lời giao việc không còn do người điều phối tự soạn mà do công cụ sinh (`tf-lo giao-viec`). Văn bản lệnh nêu công cụ đưa gì vào
+// đầu ra; nội dung thật của đầu ra (worktree tuyệt đối, ticket, ticket song song, lệnh test, ngôn ngữ, hook, ghép tài liệu,
+// commit trên nhánh ticket, diff ba chấm của lời giao review) được canh ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs
+// bằng cách chạy thật các lệnh lấy từ văn bản.
+test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có worktree tuyệt đối, ticket, ticket song song, lệnh test, ngôn ngữ, hook, ghép tài liệu, chỉ dẫn của dạng; người điều phối đưa nguyên đầu ra', () => {
+  const s = section(body(), 'Lời giao việc do công cụ sinh');
   for (const [what, re] of [
-    ['worktree tuyệt đối', /Đường dẫn TUYỆT ĐỐI của worktree/],
-    ['nội dung ticket', /Nội dung đầy đủ của tệp ticket/],
-    ['ticket song song', /Ticket nào đang chạy song song/],
-    ['lệnh test', /`testCommand`/],
-    ['ngôn ngữ', /`language\.docs`.*`language\.commit`/],
-    ['hook', /không sửa hook và không bỏ qua hook.*`repo\.commitHook`/],
-    ['ghép tài liệu', /`repo\.docCoupling` bật.*tài liệu ghép/],
-    ['commit trên nhánh ticket', /Commit trên nhánh ticket/],
+    ['worktree tuyệt đối', /đường dẫn tuyệt đối của tệp ticket, spec, worktree và hai nhánh/],
+    ['nội dung ticket', /nguyên văn tệp ticket/],
+    ['ticket song song', /--chay-song-song "ticket-<NN>=<worktree-tuyệt-đối>"/],
+    ['lệnh test, ngôn ngữ, hook', /cấu hình liên quan \(lệnh test, ngôn ngữ, hook commit và lệnh kiểm của hook/],
+    ['ghép tài liệu', /`repo\.docCoupling` bật/],
+    ['chỉ dẫn cố định của từng dạng', /chỉ dẫn cố định của từng dạng/],
+    ['đưa nguyên đầu ra', /đưa NGUYÊN đầu ra cho agent/],
   ]) assert.match(s, re, `lời giao việc thiếu: ${what}`);
 });
 
-test('cổng kiểm của ticket: review độc lập không kèm hội thoại agent thực hiện (người điều phối không chạy test từng ticket, xem lenh-begin-cong-kiem-hai-tang.test.mjs)', () => {
+test('cổng kiểm của ticket: review độc lập không kèm hội thoại agent thực hiện, lời giao review do công cụ sinh, kết luận đủ các tiêu đề của agent review (người điều phối không chạy test từng ticket, xem lenh-begin-cong-kiem-hai-tang.test.mjs)', () => {
   const s4 = section(body(), 'Bước 4');
   assert.match(s4, /`ticket-flow:reviewer`/);
   assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
-  assert.match(s4, /diff BA CHẤM `git -C "<worktree>" diff "lo\/<f>\.\.\.ticket\/<f>\/<NN>"`/);
-  assert.match(s4, /`KẾT LUẬN: ĐẠT \| TRƯỢT` \/ `Tiêu chí:` \/ `Lỗi phải sửa:` \/ `Ghi chú không chặn:`/);
+  assert.match(s4, /lời giao review dạng `review` do công cụ sinh, đưa nguyên đầu ra/);
+  // So từng ký tự với tệp agent review nằm ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs; ở đây kiểm đủ tiêu đề.
+  for (const line of ['KẾT LUẬN: ĐẠT | TRƯỢT', 'Tiêu chí:', 'Đối chiếu sự kiện:', 'Danh mục kiểm:', 'Lỗi phải sửa:', 'Ghi chú không chặn:']) {
+    assert.ok(s4.split('\n').includes(line), `định dạng kết luận của lệnh thiếu: ${line}`);
+  }
 });
 
 test('đạt thì gộp --no-ff trong worktree lô, ghi đạt, rồi lượt kiểm đầy đủ và dọn worktree; xung đột huỷ gộp và tính là một lần trượt', () => {
@@ -311,7 +317,10 @@ test('trượt thì trả lại chính agent thực hiện kèm lý do cụ th�
   assert.match(s6, /CHÍNH agent thực hiện đó \(tiếp tục agent cũ bằng công cụ nhắn tin/);
   assert.match(s6, /commit MỚI/);
   assert.match(s6, /CHÍNH agent review cũ.*kiểm lại đúng các ca/);
-  assert.match(s6, /xung đột.*gộp `lo\/<f>` vào nhánh ticket/i);
+  // Lời dặn "gộp `lo/<f>` vào nhánh ticket, giải xung đột…" không còn do người điều phối viết: nằm trong đầu ra dạng sua-lai,
+  // canh bằng đầu ra thật ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs. Ở văn bản chỉ còn lý do truyền cho từng loại trượt.
+  assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
+  assert.match(s6, /chỉ dẫn của dạng `sua-lai` do công cụ sinh/);
   assert.match(s6, /ghi hỏng kèm lý do, GIỮ worktree/);
   assert.match(s6, /--trang-thai hong --sua <số lần đã sửa> --ly-do/);
 });

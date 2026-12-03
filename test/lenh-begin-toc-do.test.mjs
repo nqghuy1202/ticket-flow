@@ -147,39 +147,35 @@ test('điều kiện "nhánh lô vừa cắt" của bước kiểm nhánh đích
 
 // ---------- Tiêu chí 2: lời giao việc theo cấu hình ----------
 
+// Lời giao việc do công cụ sinh: cách tìm tài liệu ghép (nguyên văn quy tắc hoặc tự tìm), hook commit và lệnh của hook, cờ Astryx,
+// bộ quy tắc giao diện khi repo.webUi bật (không nhắc khi tắt), hướng dẫn repo đích thắng nay nằm trong đầu ra thật của lệnh `giao-viec`
+// và được canh ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs (test "ý cũ về cấu hình"). Văn bản lệnh còn nêu công cụ đưa những gì.
 const ASSIGNMENT = [
-  { label: 'hook commit và lệnh của hook từ repo.commitHook, repo.hookChecks', tests: [/`repo\.commitHook`/, /`repo\.hookChecks`/, /không có lệnh kiểm của hook/] },
-  { label: 'cách tìm tài liệu ghép từ repo.docCouplingRule', tests: [/`repo\.docCouplingRule`/, /không trống/] },
-  { label: 'cờ Astryx từ repo.astryx', tests: [/`repo\.astryx`/, /Astryx/, /không thêm thư viện giao diện khác/] },
-  { label: 'bộ quy tắc giao diện khi repo.webUi bật', tests: [/`repo\.webUi` bật/, /\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/quy-tac-giao-dien\.md/, /GD-1 đến GD-5/] },
-  { label: 'repo.webUi tắt thì không nhắc bộ quy tắc', tests: [/`repo\.webUi` tắt thì không nhắc bộ quy tắc/] },
-  { label: 'hướng dẫn repo đích thắng', tests: [/hướng dẫn của repo đích thắng/] },
+  { label: 'hook commit và lệnh kiểm của hook', tests: [/hook commit và lệnh kiểm của hook/] },
+  { label: 'cách tìm tài liệu ghép và chế độ sửa tài liệu ghép', tests: [/cách tìm tài liệu ghép và chế độ sửa tài liệu ghép/] },
+  { label: 'cờ Astryx', tests: [/cờ Astryx/] },
+  { label: 'cờ giao diện web kèm đường dẫn bộ quy tắc giao diện', tests: [/cờ giao diện web kèm đường dẫn bộ quy tắc giao diện/] },
 ];
 
-test('lời giao việc nêu cách tìm tài liệu ghép, hook commit và lệnh của hook, cờ Astryx và bộ quy tắc giao diện theo cấu hình', () => {
-  const s = section(TEXT, 'Lời giao việc cho agent thực hiện');
+test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có cách tìm tài liệu ghép, hook commit và lệnh của hook, cờ Astryx và bộ quy tắc giao diện theo cấu hình', () => {
+  const s = section(TEXT, 'Lời giao việc do công cụ sinh');
   assertDetects(s, ASSIGNMENT, [
-    ['hook commit và lệnh của hook từ repo.commitHook, repo.hookChecks', '`repo.hookChecks`', 'danh sách'],
-    ['cách tìm tài liệu ghép từ repo.docCouplingRule', '`repo.docCouplingRule`', 'cách tìm'],
-    ['cờ Astryx từ repo.astryx', '`repo.astryx`', 'cờ'],
-    ['bộ quy tắc giao diện khi repo.webUi bật', '`repo.webUi` bật', 'repo có giao diện'],
-    ['repo.webUi tắt thì không nhắc bộ quy tắc', '`repo.webUi` tắt thì không nhắc bộ quy tắc', ''],
-    ['hướng dẫn repo đích thắng', 'hướng dẫn của repo đích thắng', ''],
+    ['hook commit và lệnh kiểm của hook', 'hook commit và lệnh kiểm của hook', 'cấu hình'],
+    ['cách tìm tài liệu ghép và chế độ sửa tài liệu ghép', 'cách tìm tài liệu ghép và chế độ sửa tài liệu ghép', 'cách làm'],
+    ['cờ Astryx', 'cờ Astryx', 'cờ'],
+    ['cờ giao diện web kèm đường dẫn bộ quy tắc giao diện', 'cờ giao diện web kèm đường dẫn bộ quy tắc giao diện', 'cờ'],
   ]);
 });
 
-test('mọi trường repo.* nhắc trong lệnh là trường cấu hình có thật; tài liệu quy tắc và mã GD nhắc tới có thật', () => {
+test('mọi trường repo.* nhắc trong lệnh là trường cấu hình có thật; tài liệu quy tắc và mã GD có thật (đường dẫn bộ quy tắc trong đầu ra của công cụ trỏ vào tệp này)', () => {
   for (const field of new Set([...TEXT.matchAll(/`repo\.([A-Za-z]+)`/g)].map((m) => m[1]))) {
     assert.ok(Object.hasOwn(DEFAULTS.repo, field), `repo.${field} không có trong cấu hình`);
   }
-  for (const field of ['hookChecks', 'docCouplingRule', 'astryx', 'webUi']) assert.ok(TEXT.includes(`\`repo.${field}\``), `lệnh không nhắc repo.${field}`);
-  const doc = /\$\{CLAUDE_PLUGIN_ROOT\}\/(docs\/quy-tac-giao-dien\.md)/.exec(TEXT);
-  assert.ok(doc, 'lệnh không đưa đường dẫn bộ quy tắc');
-  assert.ok(ctx.exists(doc[1]), `${doc[1]} không có trong gói`);
+  const doc = 'docs/quy-tac-giao-dien.md';
+  assert.ok(ctx.exists(doc), `${doc} không có trong gói`);
   assert.equal(CODES.length, 5);
-  const rules = ctx.read(doc[1]);
+  const rules = ctx.read(doc);
   for (const code of CODES) assert.ok(rules.includes(code), `tài liệu quy tắc thiếu ${code}`);
-  assert.ok(TEXT.includes(`${CODES[0]} đến ${CODES.at(-1)}`), 'lệnh nên nêu dải mã quy tắc');
 });
 
 // ---------- Tiêu chí 3: cổng kiểm của ticket chỉ còn commit và review ----------
