@@ -6,7 +6,7 @@
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo`, `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
-// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
+// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
 // `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
@@ -16,10 +16,13 @@ import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
   ASSIGNMENT_FORMS,
+  FAILURE_KIND_NAMES,
   MARKS_FILE,
+  MAX_FAILURE_REASON,
   REPORT_FILE,
   TIMELINE_FILE,
   TIMELINE_PHASE_NAMES,
+  addFailure,
   addHang,
   closePhase,
   closeWait,
@@ -826,6 +829,32 @@ const COMMANDS = {
       };
     },
   },
+  'ghi-truot': {
+    usage: `ghi-truot <thư-mục-lô> --ticket N --loai <${FAILURE_KIND_NAMES.join('|')}> --ly-do "<một dòng, tối đa ${MAX_FAILURE_REASON} ký tự>" [--json]`,
+    description:
+      `Ghi MỘT lần trượt của một ticket ngay lúc trượt vào tệp số đo ${TIMELINE_FILE}: loại trượt (${FAILURE_KIND_NAMES.join(', ')}; nhận cả khoá tiếng Anh và tên có dấu) ` +
+      `và một dòng lý do. Lý do không rỗng, không xuống dòng hay ký tự điều khiển, tối đa ${MAX_FAILURE_REASON} ký tự (đếm theo ký tự, không theo byte), giữ nguyên văn ` +
+      '(dấu phẩy, chấm phẩy, ngoặc được nhận); "không rõ (phiên trước bị ngắt)" được nhận như mọi lý do khác, dùng khi phiên này không biết lý do của lần trượt ở phiên trước. ' +
+      'Mỗi lần gọi thêm một lần trượt, giữ đúng thứ tự ghi, kể cả khi trùng loại và lý do với lần trước. Không xem đồng hồ. ' +
+      'Lý do bắt đầu bằng dấu "-" thì viết --ly-do=<lý do> (dính liền dấu =). Đọc lại bằng lệnh-con giay-chang. ' +
+      'Loại lạ (nêu danh sách loại hợp lệ), lý do sai (nêu độ dài nếu quá dài), ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, loai: { type: 'string' }, 'ly-do': { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      if (values.loai === undefined) throw new UsageError(`Cần --loai <${FAILURE_KIND_NAMES.join('|')}>.`);
+      if (values['ly-do'] === undefined) throw new UsageError('Cần --ly-do "<một dòng lý do>".');
+      const { file, timeline } = applyTimeline(dir, (existing) =>
+        addFailure(existing, { ticket, kind: values.loai, reason: values['ly-do'] }, batchTicketNumbers(dir)),
+      );
+      const failures = ticketMeasures(timeline, ticket).failures;
+      const last = failures[failures.length - 1];
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, kind: last.kind, name: last.name, reason: last.reason, failures: failures.length },
+        text: `Đã ghi lần trượt ${last.name} của ticket ${ticket}: ${last.reason} (đã ghi ${failures.length} lần trượt, ${file}).`,
+      };
+    },
+  },
   'ghi-tai-lieu': {
     usage: 'ghi-tai-lieu <thư-mục-lô> --ticket N [--tai-lieu "<tên tài liệu>"]... [--json]',
     description:
@@ -941,11 +970,11 @@ const COMMANDS = {
     usage: 'giay-chang <thư-mục-lô> --ticket N [--json]',
     description:
       `Chỉ đọc: in số giây từng chặng của một ticket từ tệp số đo ${TIMELINE_FILE} (tổng các khoảng đã đóng), rồi thời gian chờ, thời gian tạm dừng ` +
-      '(khoảng tạm dừng tính cho ticket có chặng mở lúc tạm dừng), sự cố treo (số lần và tổng giây), gián đoạn của ticket (chỉ in khi có; xem bat-dau-phien) ' +
-      'và danh sách tài liệu cần cập nhật. ' +
-      'Chặng chưa có khoảng đã đóng nào in "chưa có", không in 0; chờ, tạm dừng, sự cố treo và tài liệu chưa ghi gì in "chưa ghi" ' +
+      '(khoảng tạm dừng tính cho ticket có chặng mở lúc tạm dừng), sự cố treo (số lần và tổng giây), gián đoạn của ticket (chỉ in khi có; xem bat-dau-phien), ' +
+      'các lần trượt (loại và lý do nguyên văn, đúng thứ tự ghi; xem ghi-truot) và danh sách tài liệu cần cập nhật. ' +
+      'Chặng chưa có khoảng đã đóng nào in "chưa có", không in 0; chờ, tạm dừng, sự cố treo, lần trượt và tài liệu chưa ghi gì in "chưa ghi" ' +
       '(tài liệu đã ghi danh sách rỗng in "không có"). JSON có "phases" cùng "waitSeconds", "waitOpen", "pausedSeconds", "pausedOpen", ' +
-      '"hangs" ({ count, seconds } hay null), "interruptions" ({ count, seconds } hay null) và "docs" (danh sách hay null). Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
+      '"hangs" ({ count, seconds } hay null), "interruptions" ({ count, seconds } hay null), "failures" (danh sách { kind, name, reason } hay null) và "docs" (danh sách hay null). Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
     options: { ticket: { type: 'string' } },
     run({ target: dir, values }) {
       if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
