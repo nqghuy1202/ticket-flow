@@ -213,7 +213,8 @@ test('tài liệu nêu mục tiêu 5 đến 7 phút là mục tiêu đo được
   assert.match(s, /trung bình và cho trung vị/);
   assert.match(s, /tỉ lệ đạt ngay lượt đầu/);
   assert.match(s, /"chưa có"/);
-  assert.match(s, /tf-lo tong-hop <thư mục lô>/);
+  // Lệnh mẫu viết ở dạng chạy được (đường dẫn công cụ đầy đủ); test lệnh-mẫu-chạy-được chạy nó thật.
+  assert.match(s, /bin\/tf-lo\.mjs" tong-hop "<lô>"/);
   assert.match(s, /--tieu-chi-toi-da N/);
   // Khớp lệnh review: cùng ngưỡng và cùng nguồn số.
   const review = read('commands/review.md');
