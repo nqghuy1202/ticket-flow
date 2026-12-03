@@ -189,7 +189,7 @@ const oldConstraintProblems = (text) => {
   const out = lacking(section(text, 'Ràng buộc cứng'), [
     { label: 'chỉ đọc, không sửa tệp', tests: [/Chỉ đọc\. Không sửa, tạo hay xoá tệp/] },
     { label: 'không commit, đổi nhánh, gộp, push', tests: [/Không commit, không đổi nhánh, không gộp, không push/] },
-    { label: 'thử ca biên chỉ trên bản sao tạm', tests: [/sao chép worktree sang một thư mục tạm/, /Không bao giờ thử trên worktree thật/] },
+    { label: 'thử ca biên chỉ trên bản sao tạm', tests: [/tạo một thư mục tạm mới/, /KHÔNG sao chép cả worktree và không kéo theo thư mục phụ thuộc/, /Không bao giờ thử trên worktree thật/] },
   ]);
   out.push(...lacking(section(text, 'Cách review'), [
     { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/, /lượt kiểm đầy đủ do người điều phối chạy sau khi/] },
