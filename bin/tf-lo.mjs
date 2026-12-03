@@ -5,7 +5,8 @@
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Chỉ hai lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ) và `moc-lo` (đúng tệp mốc trong thư mục lô); các lệnh-con khác chỉ đọc.
+// Chỉ bốn lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo` (đúng tệp mốc trong thư mục lô), `ghi-thu` và `thu-xong`
+// (đúng tệp báo cáo thử trong thư mục lô); các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,11 +15,22 @@ import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
   ASSIGNMENT_FORMS,
   MARKS_FILE,
+  REPORT_FILE,
   PHASES,
   PHASE_NAMES,
   aggregateBatch,
+  addRun,
   aggregateMetrics,
   buildAssignment,
+  fixTicketLimit,
+  formatFixLimit,
+  formatReport,
+  formatReportSummary,
+  foldLabel,
+  markRoundDone,
+  parseReport,
+  selfTestDone,
+  summarizeReport,
   collectScenarios,
   formatScenarios,
   batchMetrics,
@@ -189,6 +201,44 @@ function readMarksFile(dir) {
   return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
 }
 
+/** Đọc báo cáo thử của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
+function readReportFile(dir) {
+  const file = path.join(dir, REPORT_FILE);
+  if (!fs.existsSync(file)) return { report: null };
+  const parsed = parseReport(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { report: parsed.report } : { report: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Ghi báo cáo thử vào thư mục lô, qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp ghi dở. */
+function writeReportFile(dir, report) {
+  const file = path.join(dir, REPORT_FILE);
+  const tmp = `${file}.tf-tmp`;
+  fs.writeFileSync(tmp, formatReport(report));
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+/** Số nguyên không âm từ tuỳ chọn dòng lệnh (số ticket, lượt thử). */
+function parseCount(option, raw, min) {
+  const n = /^\d+$/.test(String(raw).trim()) ? Number(String(raw).trim()) : NaN;
+  if (!Number.isSafeInteger(n) || n < min) throw new UsageError(`--${option} phải là số nguyên từ ${min} trở lên: ${raw}`);
+  return n;
+}
+
+/**
+ * Giới hạn số ticket sửa cho một mã lỗi: `--sua-toi-da` thắng; không có thì `maxFixTickets` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ maxFixTickets: number, source: string }}
+ */
+function resolveMaxFixTickets(dir, values) {
+  if (values['sua-toi-da'] !== undefined) {
+    return { maxFixTickets: parsePositiveInt('sua-toi-da', values['sua-toi-da']), source: '--sua-toi-da' };
+  }
+  const config = readRepoConfig(dir, values, 'maxFixTickets');
+  if (config === null) return { maxFixTickets: DEFAULTS.maxFixTickets, source: 'mặc định' };
+  return { maxFixTickets: config.maxFixTickets, source: `cấu hình ${CONFIG_FILE}` };
+}
+
 /** Đọc một thời điểm epoch giây từ tuỳ chọn: chuỗi chữ số; giá trị quá lớn để là số nguyên an toàn sẽ bị phần kiểm đầu vào từ chối. */
 function parseEpoch(what, raw) {
   if (!/^\d+$/.test(String(raw).trim())) throw new UsageError(`${what} phải là số giây epoch nguyên từ 0 trở lên: ${raw}`);
@@ -324,6 +374,8 @@ const COMMANDS = {
       'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
       'Ticket khai "**Loại việc:**" (thêm mới, chuyển đổi, logic, rà toàn bộ, tài liệu) mà thiếu mục bắt buộc của loại đó, hoặc khai loại lạ, cũng là lỗi lô ' +
       '(mỗi trường hợp một mã riêng, xem BATCH_ERROR_CODES); ticket không khai loại việc là ticket cũ, không kiểm thêm; JSON có "kind" của từng ticket. ' +
+      'Ticket sửa sinh từ vòng thử khai "**Sinh từ vòng thử:** có" và "**Mã lỗi gốc:** <mã>" (JSON có "fromTestRound", "originError"); ' +
+      'thiếu mã lỗi gốc, có mã mà không khai sinh từ vòng thử, hay giá trị có/không sai (kể cả dòng "**Chờ vòng tự thử:**" của ticket kiểm mắt, JSON "awaitsSelfTest") là lỗi lô. ' +
       'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
@@ -449,6 +501,10 @@ const COMMANDS = {
       'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
       'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
       `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
+      'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
+      `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
+      'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +
+      '(khoá "done" vẫn chỉ nói về việc của agent). Báo cáo hỏng thì tính là chưa xong và có khoá "reportError". ' +
       'Lô có lỗi (kể cả ticket sẵn sàng vượt giới hạn tiêu chí, xem lệnh-con kiem) thì thoát 1.',
     options: { 'song-song': { type: 'string' }, ...LIMIT_OPTIONS },
     run({ target: dir, values }) {
@@ -462,7 +518,9 @@ const COMMANDS = {
           text: `${formatBatch(batch)}\nSửa lỗi lô trước khi tính frontier.`,
         };
       }
-      const state = batchState(batch.tickets, { parallel });
+      // Báo cáo thử hỏng không làm hỏng frontier: coi như vòng thử chưa xong và nói rõ.
+      const { report, error: reportError } = readReportFile(dir);
+      const state = batchState(batch.tickets, { parallel, selfTestDone: selfTestDone(report) });
       return {
         exitCode: 0,
         json: {
@@ -478,9 +536,14 @@ const COMMANDS = {
           markBlocked: state.markBlocked.map((b) => ({ ...brief(b.ticket), roots: b.roots, reason: b.reason })),
           waiting: state.waiting.map((w) => ({ ...brief(w.ticket), waitingOn: w.waitingOn })),
           done: state.done,
+          selfTestDone: state.selfTestDone,
+          awaitingSelfTest: state.awaitingSelfTest.map(brief),
+          human: state.human.map(brief),
+          humanTurn: state.humanTurn,
+          ...(reportError ? { reportError } : {}),
           summary: state.summary,
         },
-        text: formatBatchState(state, { parallelSource: source }),
+        text: [formatBatchState(state, { parallelSource: source }), ...(reportError ? [`Báo cáo thử không đọc được, coi như vòng thử chưa xong: ${reportError}`] : [])].join('\n'),
       };
     },
   },
@@ -570,6 +633,150 @@ const COMMANDS = {
         json: { ok: true, dir, file, marks: m },
         text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
       };
+    },
+  },
+  'ghi-thu': {
+    usage:
+      'ghi-thu <thư-mục-lô> --ticket N --kich-ban "<tên kịch bản>" --ket-qua <dat|hong|chua-thu> --luot N ' +
+      '[--bang-chung "…"] [--ly-do "…"] [--ma-loi "…"] [--nguon <lo|co-san|khong-ro>] [--json]',
+    description:
+      `Ghi kết quả MỘT kịch bản vào báo cáo thử ${REPORT_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket; mỗi lần gọi nối thêm một dòng, ` +
+      'không xóa dòng cũ). Kịch bản tham chiếu theo --ticket (số ticket) và --kich-ban (tên kịch bản trong mục "Kịch bản thử" của ticket đó, ' +
+      'so không phân biệt hoa thường và dấu); ticket hay kịch bản không có trong lô thì thoát 2. --ket-qua là dat (đạt), hong (hỏng) hoặc chua-thu (chưa thử). ' +
+      '--luot là lượt thử thứ mấy (số nguyên từ 1, do người gọi đếm; công cụ không xem đồng hồ); không được thấp hơn lượt đã ghi của cùng kịch bản. ' +
+      'Kết quả đạt phải có --bang-chung; chưa thử phải có --ly-do; hỏng phải có --ma-loi (mã lỗi, thiếu thì thoát 2, không ghi), kèm --bang-chung hoặc --ly-do nếu có. ' +
+      '--nguon chỉ dùng khi hỏng: lo (lỗi do lô gây ra, mặc định), co-san (lỗi có sẵn) hoặc khong-ro (không rõ nguồn); ' +
+      'lỗi co-san và khong-ro nằm ở mục riêng của lệnh-con bao-cao-thu và không tính vào lỗi còn mở của lô. ' +
+      'Tệp báo cáo cũ hỏng thì thoát 2, không ghi đè. Xem kết quả bằng lệnh-con bao-cao-thu.',
+    options: {
+      ticket: { type: 'string' },
+      'kich-ban': { type: 'string' },
+      'ket-qua': { type: 'string' },
+      luot: { type: 'string' },
+      'bang-chung': { type: 'string' },
+      'ly-do': { type: 'string' },
+      'ma-loi': { type: 'string' },
+      nguon: { type: 'string' },
+    },
+    run({ target: dir, values }) {
+      for (const [option, label] of [['ticket', 'số ticket'], ['kich-ban', 'tên kịch bản'], ['ket-qua', 'kết quả'], ['luot', 'lượt thử']]) {
+        if (values[option] === undefined) throw new UsageError(`Thiếu --${option} (${label}).`);
+      }
+      const ticketNumber = parseCount('ticket', values.ticket, 0);
+      const attempt = parseCount('luot', values.luot, 1);
+      const { tickets } = readBatch(loadBatchFiles(dir));
+      const ticket = tickets.find((t) => t.number === ticketNumber);
+      if (!ticket) throw new UsageError(`lô không có ticket số ${formatTicketNumber(ticketNumber)}.`);
+      const wanted = foldLabel(values['kich-ban'].replace(/`/g, ''));
+      const scenarios = ticket.scenarios?.list ?? [];
+      const scenario = scenarios.find((s) => foldLabel(s.name) === wanted);
+      if (!scenario) {
+        const known = scenarios.length ? scenarios.map((s) => `"${s.name}"`).join(', ') : 'ticket không có kịch bản nào';
+        throw new UsageError(`ticket ${formatTicketNumber(ticketNumber)} không có kịch bản "${values['kich-ban']}" (có: ${known}).`);
+      }
+      const existing = readReportFile(dir);
+      if (existing.error) throw new UsageError(`báo cáo thử hiện có không đọc được, không ghi đè: ${existing.error}`);
+      const added = addRun(existing.report, {
+        ticket: ticketNumber,
+        scenario: scenario.name,
+        result: values['ket-qua'],
+        attempt,
+        evidence: values['bang-chung'],
+        reason: values['ly-do'],
+        errorCode: values['ma-loi'],
+        origin: values.nguon,
+      });
+      if (!added.ok) throw new UsageError(added.errors.join('; '));
+      const file = writeReportFile(dir, added.report);
+      const run = added.report.runs[added.report.runs.length - 1];
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, run, runs: added.report.runs.length },
+        text: `Đã ghi kết quả ${run.result} của kịch bản "${run.scenario}" (ticket ${formatTicketNumber(run.ticket)}, lượt ${run.attempt}) vào ${file}.`,
+      };
+    },
+  },
+  'thu-xong': {
+    usage: 'thu-xong <thư-mục-lô> --luot N [--json]',
+    description:
+      `Ghi "vòng thử xong" vào báo cáo thử ${REPORT_FILE} (tạo nếu chưa có). --luot là lượt thử cuối của vòng (số nguyên từ 1, do người gọi truyền); ` +
+      'ghi lại lượt đã có thì không đổi gì. Người điều phối gọi lệnh này khi vòng tự thử kết thúc (hết kịch bản hỏng, hoặc dừng vì chạm giới hạn hay cần quyết định nghiệp vụ). ' +
+      'Từ đó ticket kiểm mắt khai "**Chờ vòng tự thử:** có" hiện là cần người trong lệnh-con frontier (xem khoá "humanTurn"). ' +
+      'Thiếu --luot, lượt sai hay báo cáo cũ hỏng thì thoát 2, không ghi.',
+    options: { luot: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values.luot === undefined) throw new UsageError('Thiếu --luot (lượt thử cuối của vòng).');
+      const attempt = parseCount('luot', values.luot, 1);
+      const existing = readReportFile(dir);
+      if (existing.error) throw new UsageError(`báo cáo thử hiện có không đọc được, không ghi đè: ${existing.error}`);
+      const marked = markRoundDone(existing.report, attempt);
+      if (!marked.ok) throw new UsageError(marked.errors.join('; '));
+      const file = writeReportFile(dir, marked.report);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, doneRounds: marked.report.doneRounds },
+        text: `Đã ghi vòng thử xong (lượt ${attempt}) vào ${file}.`,
+      };
+    },
+  },
+  'bao-cao-thu': {
+    usage: 'bao-cao-thu <thư-mục-lô> [--sua-toi-da N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      `Chỉ đọc. Tổng hợp báo cáo thử ${REPORT_FILE} của lô (xem lệnh-con ghi-thu): số kịch bản đạt, hỏng, chưa thử theo lượt thử mới nhất của từng kịch bản ` +
+      '(khoá "counts": dat, hong, chuaThu, total; kịch bản của lô chưa có dòng nào tính là chưa thử), danh sách lỗi còn mở của lô (khoá "openErrors": ' +
+      'mã lỗi, các kịch bản đang hỏng vì mã đó, ticket sửa đã có "fixTickets", "fixCount", "limitReached") và mục riêng cho lỗi có sẵn hoặc không rõ nguồn ' +
+      '(khoá "preExisting": không tính vào lỗi còn mở, không sinh ticket sửa; kịch bản đó vẫn tính vào "counts.hong"). ' +
+      'Khoá "roundDone" cho biết vòng thử đã ghi xong chưa (lệnh-con thu-xong); khoá "scenarios" liệt kê từng kịch bản với kết quả mới nhất. ' +
+      `Chưa có báo cáo thì "hasReport" false và mọi kịch bản là chưa thử. Giới hạn ticket sửa lấy từ --sua-toi-da, không có thì từ maxFixTickets trong ${CONFIG_FILE} ` +
+      `của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.maxFixTickets}. ` +
+      'Lô có lỗi (xem lệnh-con kiem) thì thoát 1; báo cáo hỏng thì thoát 2.',
+    options: { ...LIMIT_OPTIONS, 'sua-toi-da': { type: 'string' } },
+    run({ target: dir, values }) {
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const { maxFixTickets, source } = resolveMaxFixTickets(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      if (!batch.ok) {
+        return {
+          exitCode: 1,
+          json: { ok: false, dir, errors: batch.errors },
+          text: `${formatBatch(batch)}\nSửa lỗi lô trước khi tổng hợp báo cáo thử.`,
+        };
+      }
+      const existing = readReportFile(dir);
+      if (existing.error) throw new UsageError(`báo cáo thử không đọc được: ${existing.error}`);
+      const summary = summarizeReport(batch.tickets, existing.report, { maxFixTickets });
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, hasReport: existing.report !== null, maxFixTicketsSource: source, ...summary },
+        text: formatReportSummary(summary, { hasReport: existing.report !== null }),
+      };
+    },
+  },
+  'gioi-han-sua': {
+    usage: 'gioi-han-sua <thư-mục-lô> --ma-loi "<mã lỗi>" [--sua-toi-da N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. Trả lời một mã lỗi đã có mấy ticket sửa và có được viết thêm không. Ticket sửa là ticket khai "**Sinh từ vòng thử:** có" kèm ' +
+      '"**Mã lỗi gốc:** <mã>"; mã so không phân biệt hoa thường, dấu và khoảng trắng thừa; ticket ở mọi trạng thái đều tính. Khoá "count", "limit", "fixTickets" ' +
+      'và "allowed" trong JSON: allowed true khi số ticket sửa đã có NHỎ HƠN giới hạn, false khi đã chạm giới hạn (khi đó dừng vòng lặp, ghi vào báo cáo, không viết thêm). ' +
+      `Cả hai trả lời đều thoát 0. Giới hạn lấy từ --sua-toi-da, không có thì từ maxFixTickets trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
+      `không có thì ${DEFAULTS.maxFixTickets}. Ticket sửa thiếu mã lỗi gốc là lỗi lô (xem lệnh-con kiem): lô có lỗi thì thoát 1, không trả lời. Thiếu --ma-loi hay mã trống thì thoát 2.`,
+    options: { ...LIMIT_OPTIONS, 'sua-toi-da': { type: 'string' }, 'ma-loi': { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values['ma-loi'] === undefined || values['ma-loi'].replace(/`/g, '').trim() === '') {
+        throw new UsageError('Thiếu --ma-loi (mã lỗi cần hỏi, không được trống).');
+      }
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const { maxFixTickets, source } = resolveMaxFixTickets(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      if (!batch.ok) {
+        return {
+          exitCode: 1,
+          json: { ok: false, dir, errors: batch.errors },
+          text: `${formatBatch(batch)}\nSửa lỗi lô trước khi hỏi giới hạn ticket sửa.`,
+        };
+      }
+      const answer = fixTicketLimit(batch.tickets, values['ma-loi'], maxFixTickets);
+      return { exitCode: 0, json: { ok: true, dir, limitSource: source, ...answer }, text: formatFixLimit(answer) };
     },
   },
   treo: {
