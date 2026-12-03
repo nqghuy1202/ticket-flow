@@ -7,7 +7,7 @@
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo`, `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
-// `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
+// `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ import {
   endPause,
   finishFullCheck,
   formatPhaseSeconds,
+  formatSession,
   formatTicketMeasures,
   formatTimeline,
   openPhase,
@@ -35,6 +36,7 @@ import {
   setDocs,
   startFullCheck,
   startPause,
+  startSession,
   ticketMeasures,
   PHASES,
   PHASE_NAMES,
@@ -908,14 +910,42 @@ const COMMANDS = {
       };
     },
   },
+  'bat-dau-phien': {
+    usage: 'bat-dau-phien <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      'Gọi ở đầu mỗi lần chạy lệnh chạy lô. Giờ như lệnh-con bat-dau-lo (không có --gio thì lấy giờ hệ thống, có thì dùng giờ đó và không xem đồng hồ). ' +
+      `Lần đầu chạy lô: ghi mốc bắt đầu lô vào ${MARKS_FILE} nếu chưa có (đã có thì giữ, không ghi lại). ` +
+      `Nếu tệp số đo ${TIMELINE_FILE} còn chặng, khoảng chờ, khoảng tạm dừng hay lượt kiểm đầy đủ đang mở từ phiên trước: đóng chúng tại mốc cuối cùng ` +
+      'có trong tệp số đo và tệp mốc lô (lượt kiểm đang mở bị bỏ, không ghi thành một lượt), rồi ghi khoảng từ mốc đó tới giờ hiện tại là gián đoạn ' +
+      'cho từng ticket có chặng hay khoảng bị đóng và một lần cho cả lô; gián đoạn không tính vào chặng nào. In những gì đã đóng và số giây gián đoạn. ' +
+      'Không có gì đang mở thì không ghi gián đoạn (gọi lặp không ghi thêm). Giờ sớm hơn mốc cuối cùng trên đĩa (nêu cả hai mốc), giờ sai, ' +
+      'tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì. Mở lại cùng chặng sau đó thành một khoảng mới của chặng đó.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const marks = readMarksForWrite(dir);
+      const started = startSession(readTimelineFile(dir), marks, { at });
+      if (!started.ok) throw new UsageError(started.errors.join('; '));
+      const files = {};
+      if (started.startedBatch) files.marks = writeMarksFile(dir, started.marks);
+      if (started.changedTimeline) files.timeline = writeTimelineFile(dir, started.timeline);
+      const { startedBatch, closed, interruption } = started;
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, at, startedBatch, closed, interruption, files },
+        text: formatSession(started, at),
+      };
+    },
+  },
   'giay-chang': {
     usage: 'giay-chang <thư-mục-lô> --ticket N [--json]',
     description:
       `Chỉ đọc: in số giây từng chặng của một ticket từ tệp số đo ${TIMELINE_FILE} (tổng các khoảng đã đóng), rồi thời gian chờ, thời gian tạm dừng ` +
-      '(khoảng tạm dừng tính cho ticket có chặng mở lúc tạm dừng), sự cố treo (số lần và tổng giây) và danh sách tài liệu cần cập nhật. ' +
+      '(khoảng tạm dừng tính cho ticket có chặng mở lúc tạm dừng), sự cố treo (số lần và tổng giây), gián đoạn của ticket (chỉ in khi có; xem bat-dau-phien) ' +
+      'và danh sách tài liệu cần cập nhật. ' +
       'Chặng chưa có khoảng đã đóng nào in "chưa có", không in 0; chờ, tạm dừng, sự cố treo và tài liệu chưa ghi gì in "chưa ghi" ' +
       '(tài liệu đã ghi danh sách rỗng in "không có"). JSON có "phases" cùng "waitSeconds", "waitOpen", "pausedSeconds", "pausedOpen", ' +
-      '"hangs" ({ count, seconds } hay null) và "docs" (danh sách hay null). Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
+      '"hangs" ({ count, seconds } hay null), "interruptions" ({ count, seconds } hay null) và "docs" (danh sách hay null). Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
     options: { ticket: { type: 'string' } },
     run({ target: dir, values }) {
       if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
