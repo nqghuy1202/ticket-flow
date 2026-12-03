@@ -17,6 +17,8 @@ import {
   PHASE_NAMES,
   aggregateBatch,
   aggregateMetrics,
+  collectScenarios,
+  formatScenarios,
   batchMetrics,
   batchState,
   formatBatch,
@@ -272,6 +274,30 @@ const COMMANDS = {
         json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
       };
+    },
+  },
+  'kich-ban': {
+    usage: 'kich-ban <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. In danh sách kịch bản thử của cả lô (mục "Kịch bản thử" của ticket: mỗi kịch bản một đề mục "###" với "**Vai trò:**", các bước đánh số, ' +
+      '"**Kết quả mong đợi:**"; bước có đuôi "(ghi dữ liệu)" là bước ghi dữ liệu) để vòng tự thử dùng. Khoá "groups" trong JSON gom theo vai trò: nhóm ' +
+      'không cần đăng nhập ("role" null, "loginRequired" false) đứng đầu, rồi từng vai trò; mỗi kịch bản có "ticket", "name", "steps" ' +
+      '(mỗi bước có "text" và "writes"), "expected", "writes". Ticket ghi "Không có kịch bản thử" kèm lý do nằm ở "noScenarios" (không sinh kịch bản); ' +
+      'ticket chưa có mục này (ticket cũ) liệt kê ở "withoutSection". Kịch bản thiếu bước hoặc thiếu kết quả mong đợi là lỗi lô (kèm tên tệp và tên kịch bản): ' +
+      'lô có lỗi thì thoát 1, như lệnh-con kiem.',
+    options: LIMIT_OPTIONS,
+    run({ target: dir, values }) {
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      if (!batch.ok) {
+        return {
+          exitCode: 1,
+          json: { ok: false, dir, errors: batch.errors },
+          text: `${formatBatch(batch)}\nSửa lỗi lô trước khi in kịch bản.`,
+        };
+      }
+      const collected = collectScenarios(batch.tickets);
+      return { exitCode: 0, json: { ok: true, dir, ...collected }, text: formatScenarios(collected) };
     },
   },
   frontier: {
