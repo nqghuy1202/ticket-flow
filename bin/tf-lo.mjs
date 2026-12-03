@@ -240,6 +240,14 @@ function readTimelineFile(dir) {
   return parsed.timeline;
 }
 
+/** Đọc tệp số đo để tổng hợp (chỉ đọc): null nếu chưa có tệp; tệp hỏng thì { error } nêu trường sai, không ném. */
+function readTimelineForSummary(dir) {
+  const file = path.join(dir, TIMELINE_FILE);
+  if (!fs.existsSync(file)) return { timeline: null };
+  const parsed = parseTimeline(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { timeline: parsed.timeline } : { timeline: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
 /** Ghi tệp số đo vào thư mục lô, qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp ghi dở. */
 function writeTimelineFile(dir, timeline) {
   const file = path.join(dir, TIMELINE_FILE);
@@ -683,7 +691,10 @@ const COMMANDS = {
     usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
-      'mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại; ticket thiếu số đo liệt kê riêng, không tính. ' +
+      'mỗi ticket (giây; chỉ tính năm chặng, không gồm chờ, tạm dừng, gián đoạn), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại, ' +
+      'các lý do trượt nhóm theo loại kèm số ticket (khoá "summary.failureReasons"; lần trượt của lô cũ không lý do hiện "không có lý do"); ' +
+      'ticket thiếu số đo liệt kê riêng, không tính. ' +
+      `Phần cả lô có thêm tổng gián đoạn và số lần lô bị ngắt (đọc từ các khoảng gián đoạn trong tệp số đo ${TIMELINE_FILE}; lô không có tệp đó hiện "không có", không phải 0; tệp hỏng thì nêu lỗi ở khoá "timelineError" và bỏ qua gián đoạn). ` +
       `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
       'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
       '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
@@ -704,7 +715,8 @@ const COMMANDS = {
       const entries = batchMetrics(batch.tickets, files);
       const summary = aggregateMetrics(entries);
       const { marks, error: marksError } = readMarksFile(dir);
-      const batchSummary = aggregateBatch(entries, marks);
+      const { timeline, error: timelineError } = readTimelineForSummary(dir);
+      const batchSummary = aggregateBatch(entries, marks, timeline);
       return {
         exitCode: 0,
         json: {
@@ -722,11 +734,13 @@ const COMMANDS = {
           batch: batchSummary,
           marks,
           ...(marksError ? { marksError } : {}),
+          ...(timelineError ? { timelineError } : {}),
         },
         text: [
           formatMetricsSummary(summary),
           formatBatchSummary(batchSummary),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
+          ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
       };
     },

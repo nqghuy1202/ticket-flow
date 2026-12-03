@@ -183,6 +183,8 @@ test('tong-hop --json trên lô mẫu trả đúng tổng thời gian lô, làm,
     workMissing: [4],
     waitMissing: [3, 4],
     pausedMissing: [3, 4],
+    interruptionSeconds: null,
+    interruptionCount: null,
     fullChecks: [{ seconds: 60, result: 'do' }, { seconds: 45, result: 'xanh' }],
     fullCheckSeconds: 105,
     overTargetCount: 2,
@@ -250,6 +252,13 @@ test('lô cũ không mốc, không số đo mới: phần tổng hợp cũ y ngu
     firstPassRate: 0.33,
     failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1, 'merge-check': 0 },
     failureTotal: 5,
+    failureReasons: [
+      { kind: 'hook', reason: null, tickets: [2] },
+      { kind: 'test', reason: null, tickets: [2] },
+      { kind: 'review', reason: null, tickets: [3] },
+      { kind: 'conflict', reason: null, tickets: [3] },
+      { kind: 'no-commit', reason: null, tickets: [3] },
+    ],
   });
   const b = out.batch;
   for (const key of ['batchSeconds', 'waitSeconds', 'pausedSeconds', 'fullCheckSeconds', 'overTargetCount']) {

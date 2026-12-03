@@ -284,7 +284,12 @@ test('dạng mới đọc được đủ: loại kèm lý do, dòng gián đoạ
   ok(run(['ghi', path.join(fresh, '01-a.md'), '--trang-thai', 'dat', '--sua', '1']));
   ok(run(['ghi', path.join(fresh, '02-b.md'), '--trang-thai', 'dat', '--sua', '0']));
   const freshOut = JSON.parse(run(['tong-hop', fresh, '--json']).stdout);
-  assert.deepEqual(freshOut.summary, oldOut.summary);
+  // Mọi số như lô cũ; chỉ phần lý do trượt khác: lô cũ không lý do, lô mới có lý do nguyên văn.
+  const { failureReasons: freshReasons, ...freshNumbers } = freshOut.summary;
+  const { failureReasons: oldReasons, ...oldNumbers } = oldOut.summary;
+  assert.deepEqual(freshNumbers, oldNumbers);
+  assert.deepEqual(oldReasons, [{ kind: 'review', reason: null, tickets: [1] }]);
+  assert.deepEqual(freshReasons, [{ kind: 'review', reason: 'lý do, có dấu phẩy', tickets: [1] }]);
 });
 
 test('ticket không có sự kiện nào trong tệp số đo vẫn ghi được: phần số đo để trống, luật khớp không áp', (t) => {

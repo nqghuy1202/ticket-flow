@@ -150,6 +150,13 @@ test('tổng hợp lô mẫu: trung bình, trung vị, tỉ lệ đạt ngay, s�
     firstPassRate: 0.33,
     failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1, 'merge-check': 0 },
     failureTotal: 5,
+    failureReasons: [
+      { kind: 'hook', reason: null, tickets: [2] },
+      { kind: 'test', reason: null, tickets: [2] },
+      { kind: 'review', reason: null, tickets: [3] },
+      { kind: 'conflict', reason: null, tickets: [3] },
+      { kind: 'no-commit', reason: null, tickets: [3] },
+    ],
   });
 });
 
@@ -164,6 +171,7 @@ test('trung vị của số chẵn ticket là trung bình hai giá trị giữa;
   assert.deepEqual(aggregateMetrics(batchMetrics(readBatch(none).tickets, none)), {
     finished: 2, measured: 0, unmeasured: [1, 2], timed: 0, meanSeconds: null, medianSeconds: null,
     firstPass: 0, firstPassRate: null, failuresByKind: { hook: 0, test: 0, review: 0, conflict: 0, 'no-commit': 0, 'merge-check': 0 }, failureTotal: 0,
+    failureReasons: [],
   });
 });
 
