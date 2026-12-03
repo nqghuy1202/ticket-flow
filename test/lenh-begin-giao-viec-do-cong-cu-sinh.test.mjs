@@ -284,6 +284,59 @@ test('lệnh ghi can-nguoi của văn bản chạy thật: ticket ra khỏi fron
   assert.equal(state.summary['can-nguoi'], 1);
 });
 
+test('ticket đã ghi can-nguoi chỉ chạy lại khi người dùng đổi Status về ready-for-agent: văn bản dặn đúng điều đó (chạy thật với frontier)', (t) => {
+  const s = section(BEGIN, HEADING);
+  assert.match(s, /họ cần sửa tệp ticket VÀ đổi dòng `\*\*Status:\*\*` về `ready-for-agent`/);
+  assert.match(s, /chỉ sửa nội dung thì chạy lại lô vẫn bỏ qua nó và lô báo xong/);
+  // Hàm kiểm đỏ khi câu dặn bị bỏ.
+  assert.doesNotMatch(broken(s, 'VÀ đổi dòng `**Status:**` về `ready-for-agent`', ''), /đổi dòng `\*\*Status:\*\*` về `ready-for-agent`/);
+
+  const { lot, ticketFile } = makeRepo(t, { config: FULL_CONFIG });
+  const cmd = fenced(s, 'sh').find((c) => c.includes('--trang-thai can-nguoi'));
+  assert.equal(sh(fill(cmd, lot, { '<ticket thiếu hay sai ở đâu>': 'Tiêu chí hai nêu hàm không có' })).status, 0);
+  const frontierOf = () => JSON.parse(sh(`node "\${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "${lot}" --song-song 3 --json`).out).frontier.map((x) => x.number);
+  assert.deepEqual(frontierOf(), [], 'vừa ghi can-nguoi: không vào frontier');
+  // Người dùng chỉ sửa nội dung ticket: vẫn không vào frontier (lô báo xong mà bỏ qua ticket).
+  fs.writeFileSync(ticketFile, `${fs.readFileSync(ticketFile, 'utf8')}\nĐã sửa nội dung.\n`);
+  assert.deepEqual(frontierOf(), [], 'chỉ sửa nội dung thì ticket vẫn nằm ngoài frontier');
+  // Đổi Status về ready-for-agent thì chạy lại được.
+  fs.writeFileSync(ticketFile, fs.readFileSync(ticketFile, 'utf8').replace(/^\*\*Status:\*\*.*$/m, '**Status:** ready-for-agent'));
+  assert.deepEqual(frontierOf(), [3], 'đổi Status về ready-for-agent thì vào frontier');
+});
+
+/** Dấu vết lời dặn do người điều phối tự viết ở bước trượt (công cụ đã sinh các lời dặn này trong đầu ra dạng sua-lai). */
+const FIX_SELF_WRITTEN = [
+  [/yêu cầu agent (cập nhật nhánh ticket|sửa nguyên nhân)/, 'lời dặn "yêu cầu agent …" do người điều phối viết'],
+  [/đưa kèm lệnh đỏ[^\n]*test đỏ đã đối chiếu/, 'đưa test đỏ đã đối chiếu (suy luận của người điều phối) vào lý do'],
+  [/test đỏ đã đối chiếu với thay đổi của ticket/, 'test đỏ đã đối chiếu với thay đổi của ticket'],
+];
+const fixSelfWritten = (text) => FIX_SELF_WRITTEN.filter(([re]) => re.test(text)).map(([, label]) => label);
+
+test('bước trượt không bảo người điều phối viết thêm lời dặn vào lời giao việc: lý do truyền nguyên văn, kiem-dot-gop chỉ gồm lệnh đỏ và phần lỗi', () => {
+  const s6 = section(BEGIN, 'Bước 6');
+  assert.deepEqual(fixSelfWritten(s6), []);
+  // Hàm kiểm đỏ khi các câu cũ quay lại.
+  const old = '- Xung đột hoặc kiểm đợt gộp đỏ: yêu cầu agent cập nhật nhánh ticket theo nhánh lô. Với kiểm đợt gộp, đưa kèm lệnh đỏ, phần lỗi của đầu ra và test đỏ đã đối chiếu với thay đổi của ticket.\n- Gộp bị hook chặn: yêu cầu agent sửa nguyên nhân';
+  assert.equal(fixSelfWritten(old).length, 3);
+  assert.match(s6, /Kiểm đợt gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
+  assert.match(s6, /KHÔNG đưa vào lý do/);
+  assert.match(s6, /Gộp bị hook chặn: `--ly-do-truot` là nguyên văn đầu ra lỗi của hook/);
+  assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
+  // Phần người điều phối tự làm ở bước 5 mục 6 (đối chiếu để chọn ticket) vẫn còn.
+  assert.match(item(section(BEGIN, 'Bước 5'), 6), /1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket/);
+});
+
+test('lý do trượt nhiều dòng có dấu nháy đơn, đặt trong nháy đơn nối bằng \'\\\'\' như văn bản dặn, đi nguyên văn qua shell vào lời giao việc sửa lại', (t) => {
+  assert.match(section(BEGIN, HEADING), /dấu nháy đơn bên trong nối bằng `'\\''`/);
+  const { lot } = makeRepo(t, { config: FULL_CONFIG });
+  const reason = "Lỗi phải sửa:\n- test 'a' đỏ: mong \"1\", nhận $HOME `x`\n  thụt lề giữ nguyên";
+  const quoted = `'${reason.replaceAll("'", "'\\''")}'`;
+  const command = giaoViecCommands(BEGIN).find((c) => c.form === 'sua-lai').command.replace('"<lý-do-trượt>"', quoted);
+  const r = sh(fill(command, lot));
+  assert.equal(r.status, 0, r.err);
+  assert.ok(r.out.includes(reason), 'lý do nguyên văn, shell không đổi ký tự nào');
+});
+
 // ---------- Tiêu chí 3: định dạng kết luận trùng với lời agent review (so trực tiếp hai tệp) ----------
 
 /** Khối ```text duy nhất của văn bản; không đúng một khối thì lỗi. */

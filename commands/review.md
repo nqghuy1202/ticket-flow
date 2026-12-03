@@ -17,6 +17,7 @@ Luật chung cho cả lệnh:
 - Không chạy lệnh test của repo: kết quả test lấy từ mục kết quả của ticket; việc chạy lại test thuộc phần "Không kiểm được".
 - Trạng thái và mục kết quả của ticket đọc bằng lệnh dòng lệnh của gói (bước 3), không tự suy diễn từ markdown.
 - Số đo (thời gian từng chặng, lần trượt, phần tổng hợp của lô) lấy nguyên từ lệnh dòng lệnh của gói (bước 3), không tự cộng, không tự tính trung bình, trung vị hay tỉ lệ, không đoán số thiếu.
+- Kết quả vòng thử (số kịch bản đạt, hỏng, chưa thử, lỗi còn mở, lỗi có sẵn) lấy nguyên từ `bao-cao-thu` (bước 3), chỉ đọc: lệnh này không ghi, không bổ sung, không sửa báo cáo thử. Lô không có báo cáo thử thì ghi "chưa có", không đoán.
 - Lệnh git chỉ dùng loại đọc: `git log`, `git diff`, `git show`, `git status`, `git rev-parse`, `git worktree list`.
 - Hội thoại bằng ngôn ngữ hội thoại của cấu hình (`language.conversation`).
 - Quy tắc trong tệp hướng dẫn của repo đích (vd `CLAUDE.md`, `AGENTS.md`) thắng nội dung lệnh này, trừ luật chỉ đọc ở trên: không quy tắc nào biến lệnh này thành lệnh ghi.
@@ -44,7 +45,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" show --json
 ## Bước 2: chọn lô
 
 - Tham số là thư mục: đó là thư mục lô (thư mục chứa các tệp ticket `NN-….md`, thường là `<workDir>/<tính-năng>/issues`).
-- Tham số là số: ticket số đó trong lô gần nhất. Vẫn đọc cả lô (để biết ticket chặn và ticket bị chặn), nhưng bảng và nhận định chỉ nói ticket đó; riêng phần tổng hợp của lô vẫn là của cả lô (ghi rõ điều đó), không tính lại cho riêng ticket đó.
+- Tham số là số: ticket số đó trong lô gần nhất. Vẫn đọc cả lô (để biết ticket chặn và ticket bị chặn), nhưng bảng và nhận định chỉ nói ticket đó; riêng phần tổng hợp của lô vẫn là của cả lô (ghi rõ điều đó), không tính lại cho riêng ticket đó; phần kết quả vòng thử cũng vẫn là của cả lô.
 - Bỏ trống: lô gần nhất là thư mục `<workDir>/*/issues` có tệp ticket sửa gần nhất (vd `ls -td <workDir>/*/issues`). Nói rõ đã chọn lô nào và vì sao. Không có lô nào thì nói rõ, dòng cuối là `Bước tiếp theo: /ticket-flow:start <làm gì> | <thế nào> | <kết quả mong muốn>`.
 
 Từ thư mục lô suy ra theo quy ước của `/ticket-flow:begin`:
@@ -59,6 +60,7 @@ Từ thư mục lô suy ra theo quy ước của `/ticket-flow:begin`:
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop <thư mục lô> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu <thư mục lô> --json
 ```
 
 `kiem`:
@@ -84,6 +86,16 @@ Thiếu số đo thì ghi "chưa có", không đoán: ticket có `timing` là `n
 - `summary`: số ticket theo trạng thái, đưa vào đầu báo cáo.
 - `markBlocked`: ticket đáng lẽ phải ghi `bi-chan` (vì ticket chặn nó hỏng) mà chưa ghi; nêu kèm `reason`.
 - `runnable`, `running`, `waiting`: ticket còn chạy được, đang chạy, đang chờ.
+
+`bao-cao-thu` (chỉ đọc; đọc phần tổng hợp của báo cáo thử `bao-cao-thu.json` nằm trong thư mục lô; lệnh này không ghi kết quả thử và không ghi vòng thử xong): nguồn duy nhất của kết quả vòng thử trong báo cáo. Không tự đọc tệp `bao-cao-thu.json`, không tự đếm, không đoán. Đầu ra JSON:
+
+- Mã thoát 1: lô có lỗi, không tổng hợp được; ghi vào "Không kiểm được". Mã thoát 2: báo cáo thử hỏng hoặc không đọc được; nêu đúng thông báo lỗi, không đoán kết quả thử, và coi như chưa kết luận được kết quả vòng thử.
+- `hasReport`: `false` là lô không có báo cáo thử. Khi đó phần kết quả vòng thử ghi "chưa có" và nói rõ không có báo cáo thử, không đoán, không coi các kịch bản là đạt.
+- `counts`: `dat`, `hong`, `chuaThu` và `total` (số kịch bản đạt, hỏng, chưa thử, tổng; tính theo lượt thử mới nhất của từng kịch bản), lấy nguyên, không tự tính lại.
+- `openErrors[]`: các lỗi còn mở của lô, mỗi mục có `code`, `scenarios` (các kịch bản đang hỏng vì mã đó), `fixTickets` (các ticket sửa đã xử lý mã đó, có thể rỗng), `fixCount` và `limitReached` (`true` là mã lỗi đã chạm giới hạn ticket sửa).
+- `preExisting[]`: lỗi có sẵn (`co-san`) hoặc không rõ nguồn (`khong-ro`), mỗi mục có `code`, `origin`, `ticket`, `name`, `attempt` và có thể có `evidence`. Không tính vào `openErrors`.
+- `maxFixTickets` và `maxFixTicketsSource` (giới hạn ticket sửa cho mỗi mã lỗi và nơi lấy giá trị đó), `roundDone` và `doneRounds` (vòng thử đã ghi xong chưa, và các lượt đã ghi xong), `scenarios[]` (từng kịch bản với `result` mới nhất là `dat`, `hong` hay `chua-thu`, có thể kèm `reason`).
+- Báo cáo thử không có trường riêng cho lý do vòng thử dừng sớm, nên chỉ nêu những gì đọc được từ các khoá trên: `limitReached` đúng là dừng vì chạm giới hạn ticket sửa của mã lỗi đó; kịch bản `chua-thu` kèm `reason` thì nêu nguyên văn lý do; `roundDone` sai thì vòng thử chưa ghi xong; `roundDone` đúng mà `openErrors` còn mục thì chỉ nói vòng thử đã ghi xong nhưng còn lỗi mở. Không đọc ra lý do thì ghi "không đọc ra lý do dừng sớm trong báo cáo thử", không đoán.
 
 ## Bước 4: xem thay đổi thật trên nhánh lô
 
@@ -148,19 +160,25 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    - **thời gian các lượt kiểm đầy đủ** sau đợt gộp (`fullCheckSeconds`, kèm từng lượt xanh hay đỏ trong `fullChecks`): ghi rõ đây không phải thời gian của ticket nào;
    - **danh sách ticket vượt mục tiêu** (`overTarget`, kèm `overTargetCount`): mỗi ticket nêu số, chặng dài nhất (`phase` và `seconds`), tổng và mục tiêu của nó; không ticket nào vượt (danh sách rỗng, `overTargetCount` là 0) thì nói không ticket nào vượt. Vượt mục tiêu chỉ để soi, không ticket nào bị dừng hay bị coi là trượt vì vượt;
    - số nào là `null` thì ghi "không có" (lô cũ chưa có mốc hay chưa có số đo mới), không điền 0, không so sánh; ticket trong `workMissing`, `waitMissing`, `pausedMissing` nêu riêng là không tính vào tổng tương ứng.
-5. **Nhận định code thật** (bước 5), theo từng ticket.
-6. **Thư mục làm việc** (bước 6).
-7. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
-8. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
+5. **Kết quả vòng thử** (từ `bao-cao-thu`, không tự đếm, không đoán; luôn là của cả lô, kể cả khi người dùng chỉ hỏi một ticket). Phải hiện đủ:
+   - **số kịch bản đạt, hỏng, chưa thử** (`counts.dat`, `counts.hong`, `counts.chuaThu`, kèm `counts.total`);
+   - **lỗi còn mở** (`openErrors`): mỗi mã lỗi nêu các kịch bản đang hỏng vì nó và **ticket sửa đã xử lý** nó (`fixTickets`; rỗng thì ghi chưa có ticket sửa), kèm số ticket sửa so với `maxFixTickets` và ghi rõ khi `limitReached`; không còn lỗi mở thì nói không còn;
+   - **lỗi có sẵn hoặc không rõ nguồn** (`preExisting`): nêu riêng, ghi rõ nguồn là có sẵn hay không rõ, và nói chúng không tính vào lỗi còn mở;
+   - **lý do vòng thử dừng sớm** nếu đọc ra được theo cách đã nêu ở bước 3 (chạm giới hạn ticket sửa, kịch bản chưa thử kèm lý do, vòng thử chưa ghi xong); không đọc ra thì nói rõ không đọc ra lý do, không đoán;
+   - lô không có báo cáo thử (`hasReport` là `false`): ghi "chưa có" cho cả phần này; báo cáo thử hỏng (`bao-cao-thu` thoát 2) hay lô có lỗi (thoát 1): ghi lý do không có số và không điền số nào.
+6. **Nhận định code thật** (bước 5), theo từng ticket.
+7. **Thư mục làm việc** (bước 6).
+8. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
+9. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
    - Đã kiểm: những gì đã đọc và đối chiếu thật (CLI, nhánh, commit, tệp).
-   - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier và `tong-hop`, mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
-9. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
+   - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier và `tong-hop`, cũng không tính `bao-cao-thu`, lô không có báo cáo thử hoặc báo cáo thử hỏng (kết quả vòng thử là "chưa có"), mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
+10. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
 
 ## Bước 8: dòng "Bước tiếp theo"
 
 Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, kể cả khi lệnh dừng sớm. Chọn theo kết quả; khi nhiều trường hợp cùng đúng thì lấy trường hợp đứng trước trong thứ tự ưu tiên: thiếu cấu hình → gọi sai thư mục lô → hỏng hoặc thiếu → lô chưa xong → lô xong còn ticket cần người → ổn. Nghĩa là lô vừa có ticket hỏng vừa chưa xong thì hỏng thắng: dòng cuối là `/ticket-flow:start` kèm mô tả việc sửa (có thể nói thêm trong báo cáo rằng các ticket còn lại chạy tiếp được bằng `/ticket-flow:begin`).
 
-- **Ổn** (lô xong, mọi ticket `dat`, không thấy vấn đề ở bước 4 tới 6): người dùng tự gộp nhánh lô vào nhánh đích rồi push. Lệnh này không chạy các lệnh dưới đây; đưa sẵn để người dùng tự chạy (thay chỗ giữ chỗ bằng giá trị thật của lô):
+- **Ổn** (lô xong, mọi ticket `dat`, không thấy vấn đề ở bước 4 tới 6, và vòng thử không còn lỗi mở: `openErrors` của `bao-cao-thu` rỗng; còn lỗi mở, hoặc báo cáo thử hỏng nên không biết còn lỗi mở hay không, thì KHÔNG phải ổn, thuộc trường hợp "Hỏng hoặc thiếu"; lỗi có sẵn hoặc không rõ nguồn không chặn ổn nhưng vẫn nêu trong báo cáo): người dùng tự gộp nhánh lô vào nhánh đích rồi push. Lệnh này không chạy các lệnh dưới đây; đưa sẵn để người dùng tự chạy (thay chỗ giữ chỗ bằng giá trị thật của lô):
 
   ```sh
   git switch <targetBranch>
@@ -173,7 +191,7 @@ Kết câu trả lời bằng đúng một dòng `Bước tiếp theo: …`, k�
   ```
 
   Dòng cuối: `Bước tiếp theo: tự gộp lo/<tính-năng> vào <targetBranch> rồi push (lệnh ở trên), sau đó dọn worktree còn lại`.
-- **Hỏng hoặc thiếu** (có ticket `hong`, `bi-chan`, thay đổi sai phạm vi, test không kiểm hành vi thật, thay đổi lạ): `Bước tiếp theo: /ticket-flow:start <mô tả việc sửa>`, mô tả việc sửa cụ thể theo dạng `<làm gì> | <thế nào> | <kết quả mong muốn>`, nêu ticket nào và sai ở đâu.
+- **Hỏng hoặc thiếu** (có ticket `hong`, `bi-chan`, thay đổi sai phạm vi, test không kiểm hành vi thật, thay đổi lạ, lỗi còn mở từ vòng thử trong `openErrors`, hoặc báo cáo thử hỏng): `Bước tiếp theo: /ticket-flow:start <mô tả việc sửa>`, mô tả việc sửa cụ thể theo dạng `<làm gì> | <thế nào> | <kết quả mong muốn>`, nêu ticket nào và sai ở đâu; với lỗi còn mở thì nêu mã lỗi và kịch bản đang hỏng, và nếu `limitReached` là `true` thì nói rõ mã lỗi đã chạm giới hạn ticket sửa nên cần người quyết hướng xử lý.
 - **Lô chưa xong** (còn ticket chạy được hoặc đang chạy): `Bước tiếp theo: /ticket-flow:begin <thư mục lô>` để chạy tiếp, hoặc chờ lô chạy xong rồi gọi lại `/ticket-flow:review <thư mục lô>`.
 - **Lô xong, còn ticket cần người** (lô xong, không ticket nào `hong` hay `bi-chan`, không thấy vấn đề ở bước 4 tới 6, nhưng còn ticket `can-nguoi`, có thể kèm ticket `ready-for-agent` đang chờ chúng): trong báo cáo nêu từng ticket `can-nguoi`, người phải quyết hay làm gì (lấy đúng lý do ghi trong ticket, không bịa), và ticket nào đang chờ nó. Phần đã `dat` trên nhánh lô vẫn gộp được: đưa sẵn các lệnh tự gộp như trường hợp "Ổn". Dòng cuối: `Bước tiếp theo: quyết định cho ticket <NN> (<cần quyết gì>), đổi trạng thái thành ready-for-agent rồi chạy /ticket-flow:begin <thư mục lô>; phần đã đạt vẫn tự gộp được (lệnh ở trên)`.
 - **Gọi sai thư mục lô** (`kiem` thoát 2): `Bước tiếp theo: /ticket-flow:review <thư mục lô>` với một thư mục có thật chứa các tệp `NN-….md`, nêu sẵn thư mục `<workDir>/*/issues` tìm được nếu có.

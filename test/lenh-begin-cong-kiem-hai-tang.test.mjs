@@ -221,7 +221,9 @@ test('loại trượt kiem-dot-gop có trong công cụ, được nêu ở mục
   assert.ok(FAILURE_KIND_NAMES.includes('kiem-dot-gop'));
   assert.ok(section(TEXT, 'Đo thời gian và loại lý do trượt').includes('`kiem-dot-gop`'));
   assert.ok(section(TEXT, 'Bước 6').includes('`kiem-dot-gop`'));
-  assert.match(section(TEXT, 'Bước 6'), /Xung đột hoặc kiểm đợt gộp đỏ \(`kiem-dot-gop`\): yêu cầu agent cập nhật nhánh ticket theo nhánh lô/);
+  // Lời dặn cập nhật nhánh ticket theo nhánh lô khi xung đột hoặc kiểm đợt gộp đỏ nay do công cụ sinh (đầu ra dạng sua-lai, canh ở
+  // lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs); văn bản chỉ nêu lý do truyền cho loại kiem-dot-gop.
+  assert.match(section(TEXT, 'Bước 6'), /Kiểm đợt gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
   const blame = item(section(TEXT, 'Bước 5'), 6);
   assert.match(blame, /ghi lại `--trang-thai dang-chay --nhanh "ticket\/<f>\/<NN>"`/);
   // Ticket hỏng vì kiểm đợt gộp được gỡ khỏi nhánh lô bằng đảo commit gộp, hook vẫn chạy.

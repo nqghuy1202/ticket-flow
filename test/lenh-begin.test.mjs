@@ -317,7 +317,10 @@ test('trượt thì trả lại chính agent thực hiện kèm lý do cụ th�
   assert.match(s6, /CHÍNH agent thực hiện đó \(tiếp tục agent cũ bằng công cụ nhắn tin/);
   assert.match(s6, /commit MỚI/);
   assert.match(s6, /CHÍNH agent review cũ.*kiểm lại đúng các ca/);
-  assert.match(s6, /xung đột.*gộp `lo\/<f>` vào nhánh ticket/i);
+  // Lời dặn "gộp `lo/<f>` vào nhánh ticket, giải xung đột…" không còn do người điều phối viết: nằm trong đầu ra dạng sua-lai,
+  // canh bằng đầu ra thật ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs. Ở văn bản chỉ còn lý do truyền cho từng loại trượt.
+  assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
+  assert.match(s6, /chỉ dẫn của dạng `sua-lai` do công cụ sinh/);
   assert.match(s6, /ghi hỏng kèm lý do, GIỮ worktree/);
   assert.match(s6, /--trang-thai hong --sua <số lần đã sửa> --ly-do/);
 });
