@@ -5,8 +5,8 @@
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Chỉ bốn lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo` (đúng tệp mốc trong thư mục lô), `ghi-thu` và `thu-xong`
-// (đúng tệp báo cáo thử trong thư mục lô); các lệnh-con khác chỉ đọc.
+// Chỉ sáu lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo` (đúng tệp mốc trong thư mục lô), `mo-chang` và `dong-chang`
+// (đúng tệp số đo trong thư mục lô), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô); các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,14 @@ import {
   ASSIGNMENT_FORMS,
   MARKS_FILE,
   REPORT_FILE,
+  TIMELINE_FILE,
+  TIMELINE_PHASE_NAMES,
+  closePhase,
+  formatPhaseSeconds,
+  formatTimeline,
+  openPhase,
+  parseTimeline,
+  phaseSeconds,
   PHASES,
   PHASE_NAMES,
   aggregateBatch,
@@ -199,6 +207,56 @@ function readMarksFile(dir) {
   if (!fs.existsSync(file)) return { marks: null };
   const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
   return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Đọc tệp số đo của thư mục lô: null nếu chưa có tệp; tệp hỏng thì ném UsageError nêu trường sai (không bao giờ ghi đè). */
+function readTimelineFile(dir) {
+  const file = path.join(dir, TIMELINE_FILE);
+  if (!fs.existsSync(file)) return null;
+  const parsed = parseTimeline(fs.readFileSync(file, 'utf8'));
+  if (!parsed.ok) throw new UsageError(`tệp số đo ${file} không đọc được, không ghi đè: ${parsed.errors.join('; ')}`);
+  return parsed.timeline;
+}
+
+/** Ghi tệp số đo vào thư mục lô, qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp ghi dở. */
+function writeTimelineFile(dir, timeline) {
+  const file = path.join(dir, TIMELINE_FILE);
+  const tmp = `${file}.tf-tmp`;
+  fs.writeFileSync(tmp, formatTimeline(timeline));
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+/** Giờ của lệnh ghi mốc: `--gio` (epoch giây, không xem đồng hồ) hoặc giờ hệ thống lúc gọi (làm tròn xuống giây). */
+function resolveAt(values) {
+  return values.gio === undefined ? Math.floor(Date.now() / 1000) : parseEpoch('--gio', values.gio);
+}
+
+/** Số các ticket có trong thư mục lô (từ tên tệp và tiêu đề ticket). */
+function batchTicketNumbers(dir) {
+  return loadBatchFiles(dir)
+    .map(({ name, content }) => parseTicket(name, content).ticket.number)
+    .filter((n) => n !== null);
+}
+
+/** Đọc `--ticket` và `--chang` của lệnh mở/đóng chặng. */
+function readPhaseTarget(values) {
+  if (values.ticket === undefined || values.chang === undefined) throw new UsageError('Cần --ticket N và --chang <tên chặng>.');
+  return { ticket: parseCount('ticket', values.ticket, 1), phase: values.chang };
+}
+
+/** Lệnh-con mở hoặc đóng một chặng: kiểm, ghi tệp số đo, in kết quả. */
+function changePhase(change, verb, { target: dir, values }) {
+  const { ticket, phase } = readPhaseTarget(values);
+  const at = resolveAt(values);
+  const updated = change(readTimelineFile(dir), { ticket, phase, at }, batchTicketNumbers(dir));
+  if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+  const file = writeTimelineFile(dir, updated.timeline);
+  return {
+    exitCode: 0,
+    json: { ok: true, dir, file, ticket, phase, at },
+    text: `Đã ${verb} chặng ${phase} của ticket ${ticket} tại giờ ${at} (${file}).`,
+  };
 }
 
 /** Đọc báo cáo thử của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
@@ -633,6 +691,39 @@ const COMMANDS = {
         json: { ok: true, dir, file, marks: m },
         text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
       };
+    },
+  },
+  'mo-chang': {
+    usage: `mo-chang <thư-mục-lô> --ticket N --chang <${TIMELINE_PHASE_NAMES.join('|')}> [--gio <epoch giây>] [--json]`,
+    description:
+      `Mở một chặng của một ticket: ghi mốc mở vào tệp số đo ${TIMELINE_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket). ` +
+      'Không có --gio thì lấy giờ hệ thống lúc gọi; có --gio (epoch giây nguyên từ 0 trở lên) thì dùng giờ đó và không xem đồng hồ. ' +
+      'Một chặng mở rồi đóng nhiều lần được. Chặng đang mở, ticket không có trong lô, chặng ngoài danh sách, giờ sai ' +
+      'hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, chang: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changePhase(openPhase, 'mở', ctx),
+  },
+  'dong-chang': {
+    usage: `dong-chang <thư-mục-lô> --ticket N --chang <${TIMELINE_PHASE_NAMES.join('|')}> [--gio <epoch giây>] [--json]`,
+    description:
+      `Đóng một chặng đang mở của một ticket: ghi mốc đóng vào tệp số đo ${TIMELINE_FILE}. Giờ như lệnh-con mo-chang. ` +
+      'Chặng chưa mở, giờ đóng sớm hơn giờ mở của chính khoảng đó, ticket không có trong lô, chặng ngoài danh sách ' +
+      'hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, chang: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changePhase(closePhase, 'đóng', ctx),
+  },
+  'giay-chang': {
+    usage: 'giay-chang <thư-mục-lô> --ticket N [--json]',
+    description:
+      `Chỉ đọc: in số giây từng chặng của một ticket từ tệp số đo ${TIMELINE_FILE} (tổng các khoảng đã đóng). ` +
+      'Chặng chưa có khoảng đã đóng nào in "chưa có", không in 0. Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
+    options: { ticket: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
+      const ticket = parseCount('ticket', values.ticket, 1);
+      if (!batchTicketNumbers(dir).includes(ticket)) throw new UsageError(`ticket không có trong lô: ${values.ticket}`);
+      const phases = phaseSeconds(readTimelineFile(dir), ticket);
+      return { exitCode: 0, json: { ok: true, dir, ticket, phases }, text: formatPhaseSeconds(ticket, phases) };
     },
   },
   'ghi-thu': {
