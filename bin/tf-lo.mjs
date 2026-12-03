@@ -258,6 +258,8 @@ const COMMANDS = {
     description:
       'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
       'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      'Ticket khai "**Loại việc:**" (thêm mới, chuyển đổi, logic, rà toàn bộ, tài liệu) mà thiếu mục bắt buộc của loại đó, hoặc khai loại lạ, cũng là lỗi lô ' +
+      '(mỗi trường hợp một mã riêng, xem BATCH_ERROR_CODES); ticket không khai loại việc là ticket cũ, không kiểm thêm; JSON có "kind" của từng ticket. ' +
       'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
