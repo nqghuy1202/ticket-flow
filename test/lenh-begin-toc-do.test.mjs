@@ -11,7 +11,7 @@ import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { CODES } from '../lib/check/rules/quy-tac-giao-dien.mjs';
-import { FAILURE_KIND_NAMES, PHASE_NAMES, readMetrics } from '../lib/tickets/index.mjs';
+import { FAILURE_KIND_NAMES, PHASE_NAMES, TIMELINE_PHASE_NAMES, readMetrics } from '../lib/tickets/index.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const FILE = 'commands/begin.md';
@@ -199,95 +199,80 @@ test('cổng kiểm của ticket: review quyết đạt hay trượt, review kh�
   assert.doesNotMatch(s4, /chỉ đưa[^\n]*lệnh test/);
 });
 
-// ---------- Tiêu chí 5: truyền số đo khi ghi kết quả ----------
+// ---------- Tiêu chí 5: kết quả đạt và hỏng không còn tham số thời gian; mốc và lần trượt ghi bằng lệnh ----------
+// Các lệnh ghi mốc và ghi lần trượt chạy thật theo thứ tự của một ticket ở lenh-begin-lenh-ghi-moc-va-ly-do-truot.test.mjs.
 
-/** Các lần gọi `tf-lo.mjs" ghi …` (tới hết dòng hoặc dấu backtick) kèm cờ và trạng thái. */
+/** Các lần gọi `tf-lo.mjs" ghi …` (đúng lệnh `ghi`, tới hết dòng hoặc dấu backtick) kèm cờ và trạng thái. */
 function ghiCalls(text) {
-  return [...text.matchAll(/tf-lo\.mjs"\s+ghi([^`\n]*)/g)].map((m) => ({
+  return [...text.matchAll(/tf-lo\.mjs"\s+ghi(\s[^`\n]*)/g)].map((m) => ({
     line: m[1],
     flags: [...m[1].matchAll(/(?<![\w-])--[a-z][a-z-]*/g)].map((x) => x[0]),
     status: /--trang-thai\s+([a-z-]+)/.exec(m[1])?.[1],
   }));
 }
 
-/** Vấn đề: lệnh ghi đạt/hỏng thiếu một tham số số đo, hay dùng tham số đo không có trong CLI (tên sai). */
+// Tham số thời gian và danh sách loại trượt mà lệnh `ghi` từng nhận: nay công cụ lấy từ tệp số đo, văn bản không được truyền.
+const OLD_TIMING_FLAGS = [...PHASE_NAMES.map((n) => `--tg-${n}`), '--tg-cho', '--tg-tam-dung', '--treo', '--truot'];
+
+/** Vấn đề: lệnh ghi còn tham số thời gian hay danh sách loại trượt, hay lệnh ghi đạt/hỏng thiếu `--sua`. */
 function metricProblems(text) {
-  // Chờ và tạm dừng (ticket 12) ghi riêng, không phải chặng làm, nhưng cũng là tham số `--tg-*` của lần ghi cuối.
-  const known = new Set([...PHASE_NAMES.map((n) => `--tg-${n}`), '--tg-cho', '--tg-tam-dung', '--truot']);
   const problems = [];
-  for (const { line, flags, status } of ghiCalls(text)) {
-    for (const f of flags.filter((x) => x.startsWith('--tg-') || x === '--truot' || x.startsWith('--truot'))) {
-      if (!known.has(f)) problems.push(`tham số đo lạ: ${f}`);
-    }
-    if (status === 'dat' || status === 'hong') {
-      for (const f of known) if (!flags.includes(f)) problems.push(`ghi ${status} thiếu ${f}`);
-      if (!/--truot "[^"]*"/.test(line)) problems.push(`ghi ${status}: --truot phải có giá trị trong dấu nháy`);
-    }
+  for (const { flags, status } of ghiCalls(text)) {
+    for (const f of flags.filter((x) => OLD_TIMING_FLAGS.includes(x))) problems.push(`ghi ${status ?? '?'} còn tham số cũ ${f}`);
+    if ((status === 'dat' || status === 'hong') && !flags.includes('--sua')) problems.push(`ghi ${status} thiếu --sua`);
   }
   return problems;
 }
 
-test('mọi lệnh ghi đạt và hỏng truyền đủ thời gian từng chặng và loại lý do trượt, đúng tên tham số của CLI lô', () => {
+test('mọi lệnh ghi đạt và hỏng không còn tham số thời gian và danh sách loại trượt, vẫn truyền số lần sửa', () => {
   assert.deepEqual(metricProblems(TEXT), []);
   const calls = ghiCalls(TEXT);
   for (const status of ['dat', 'hong']) assert.ok(calls.some((c) => c.status === status), `không có lệnh ghi ${status}`);
-  // Hàm kiểm đỏ khi thiếu hoặc sai tên tham số.
+  // Hàm kiểm đỏ khi lệnh ghi còn một tham số cũ hay thiếu --sua.
   const dat = calls.find((c) => c.status === 'dat').line;
-  const wrongName = `node "x/tf-lo.mjs" ghi${dat.replace('--tg-sua-lai', '--tg-sualai')}`;
-  assert.ok(metricProblems(wrongName).some((p) => p.includes('--tg-sualai')), 'tên sai phải bị báo');
-  assert.ok(metricProblems(wrongName).some((p) => p.includes('thiếu --tg-sua-lai')));
-  const missing = `node "x/tf-lo.mjs" ghi${dat.replace(/ --truot "[^"]*"/, '')}`;
-  assert.ok(metricProblems(missing).some((p) => p.includes('thiếu --truot')));
-  // Tham số đo có thật trong CLI.
+  assert.ok(metricProblems(`node "x/tf-lo.mjs" ghi${dat} --tg-review 5`).includes('ghi dat còn tham số cũ --tg-review'));
+  assert.ok(metricProblems(`node "x/tf-lo.mjs" ghi${dat} --truot ""`).includes('ghi dat còn tham số cũ --truot'));
+  assert.ok(metricProblems(`node "x/tf-lo.mjs" ghi${dat.replace('--sua <số lần đã sửa>', '')}`).includes('ghi dat thiếu --sua'));
+  // Tên chặng của CLI có thật: văn bản gọi mo-chang và dong-chang với đúng các tên đó.
   const help = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { encoding: 'utf8', env: cleanEnv() });
   assert.equal(help.status, 0, help.stderr);
-  for (const f of [...PHASE_NAMES.map((n) => `--tg-${n}`), '--truot']) assert.ok(help.stdout.includes(f), `CLI không nhận ${f}`);
+  for (const f of ['mo-chang', 'dong-chang', 'ghi-truot']) assert.ok(help.stdout.includes(f), `CLI không có lệnh ${f}`);
 });
 
-test('lệnh ghi đạt và hỏng của tài liệu chạy được thật và ghi đúng thời gian, loại lý do trượt (chạy CLI trên ticket tạm)', (t) => {
+test('lệnh ghi đạt và hỏng của tài liệu chạy được thật: số đo và lần trượt lấy từ tệp số đo, lệch số lần sửa thì bị từ chối (chạy CLI trên lô tạm)', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-toc-do-ghi-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const values = {
-    '<số lần đã sửa>': '2',
-    '<s-thực-hiện>': '10',
-    '<s-test>': '20',
-    '<s-review>': '30',
-    '<s-gộp>': '5',
-    '<s-sửa-lại>': '40',
-    '<s-chờ>': '7',
-    '<s-tạm-dừng>': '3',
-    '<số-lần-treo>,<tổng-giây-treo>': '1,700',
-    '<loại-lý-do-các-lần-trượt>': 'test,review,test',
-  };
+  const cli = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
   /** Tách chuỗi lệnh thành đối số, giữ nội dung trong dấu nháy kép làm một đối số. */
   const tokenize = (s) => [...s.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
-  for (const status of ['dat', 'hong']) {
+  const ticket = '# 01: Mẫu\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** ready-for-agent\n\n- [ ] tiêu chí một\n';
+  const file = path.join(dir, '01-mau.md');
+  fs.writeFileSync(file, ticket);
+  for (const [loai, lyDo] of [['test', 'test đỏ'], ['review', 'thiếu ca rỗng'], ['test', 'test đỏ lần hai']]) {
+    const r = spawnSync(process.execPath, [cli, 'ghi-truot', dir, '--ticket', '1', '--loai', loai, '--ly-do', lyDo], { encoding: 'utf8', env: cleanEnv() });
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  }
+  for (const [status, sua, expectedStatus] of [['dat', '3', 0], ['hong', '2', 0], ['dat', '2', 2], ['hong', '3', 2]]) {
     const call = ghiCalls(TEXT).find((c) => c.status === status);
-    const file = path.join(dir, `${status}.md`);
-    fs.writeFileSync(file, '# 01: Mẫu\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** ready-for-agent\n\n- [ ] tiêu chí một\n');
-    let line = call.line;
-    for (const [k, v] of Object.entries(values)) line = line.replaceAll(k, v);
-    line = line.replace(/<[^>]+>/g, 'x');
+    let line = call.line.replace('<số lần đã sửa>', sua).replace(/<[^>]+>/g, 'x');
     // Đối số đầu của lệnh ghi là đường dẫn tệp ticket: thay bằng tệp tạm thật.
     const args = tokenize(line);
     args[0] = file;
-    const r = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
-    assert.equal(r.status, 0, `${status}: ${r.stdout}${r.stderr}`);
-    const m = readMetrics(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual(
-      { implement: m.timing?.implement, test: m.timing?.test, review: m.timing?.review, merge: m.timing?.merge, fix: m.timing?.fix, total: m.timing?.total },
-      { implement: 10, test: 20, review: 30, merge: 5, fix: 40, total: 105 },
-      `${status}: thời gian từng chặng ghi sai`,
-    );
-    assert.deepEqual(m.failures, ['test', 'review', 'test'], `${status}: loại lý do trượt ghi sai`);
+    const r = spawnSync(process.execPath, [cli, 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
+    assert.equal(r.status, expectedStatus, `${status} --sua ${sua}: ${r.stdout}${r.stderr}`);
+    if (expectedStatus === 0) {
+      const m = readMetrics(fs.readFileSync(file, 'utf8'));
+      assert.deepEqual(m.failures, ['test', 'review', 'test'], `${status}: loại lý do trượt phải lấy từ tệp số đo`);
+    } else {
+      assert.match(r.stderr, /3/, 'lời từ chối nêu số lần trượt đã ghi');
+    }
   }
 });
 
 const MEASURE = [
-  { label: 'người điều phối tự ghi mốc bằng giây hệ thống', tests: [/`date \+%s`/, /hiệu hai mốc/] },
-  { label: 'phần code của gói không xem đồng hồ', tests: [/Phần code của gói không xem đồng hồ/] },
-  { label: 'lần ghi cuối truyền đủ số đo', tests: [/phải truyền ĐỦ năm `--tg-\*` và `--truot`/] },
-  { label: 'không trượt lần nào thì --truot rỗng', tests: [/`--truot ""`/] },
+  { label: 'mốc ghi lên đĩa do công cụ lấy giờ, người điều phối không xem đồng hồ', tests: [/Mốc nằm trên đĩa: công cụ đọc lô tự lấy giờ/, /Người điều phối không xem đồng hồ/] },
+  { label: 'ghi kết quả không còn tham số thời gian và danh sách loại trượt', tests: [/KHÔNG còn tham số thời gian và danh sách loại trượt/, /công cụ tự lấy số giây các chặng/] },
+  { label: 'mỗi lần trượt ghi ngay loại và một dòng lý do tối đa 200 ký tự', tests: [/NGAY khi một ticket trượt/, /ghi-truot "<lô>" --ticket <NN> --loai <loại> --ly-do "<lý do một dòng, tối đa 200 ký tự>"/, /không quá 200 ký tự/] },
   { label: 'thiếu commit → thieu-commit', tests: [/thiếu commit[^\n]*`thieu-commit`/] },
   { label: 'test đỏ → test', tests: [/test đỏ[^\n]*`test`/] },
   { label: 'review TRƯỢT → review', tests: [/review `TRƯỢT`: `review`/] },
@@ -298,14 +283,16 @@ const MEASURE = [
 test('lệnh dặn ghi mốc thời gian từng chặng và ánh xạ mỗi kiểu trượt sang loại lý do đúng tên của CLI', () => {
   const s = section(TEXT, 'Đo thời gian và loại lý do trượt');
   assertDetects(s, MEASURE, [
-    ['người điều phối tự ghi mốc bằng giây hệ thống', '`date +%s`', 'đồng hồ'],
-    ['lần ghi cuối truyền đủ số đo', 'phải truyền ĐỦ', 'có thể truyền'],
-    ['không trượt lần nào thì --truot rỗng', '`--truot ""`', '`--truot`'],
+    ['mốc ghi lên đĩa do công cụ lấy giờ, người điều phối không xem đồng hồ', 'Mốc nằm trên đĩa: công cụ đọc lô tự lấy giờ', 'Mốc do người điều phối lấy giờ'],
+    ['ghi kết quả không còn tham số thời gian và danh sách loại trượt', 'KHÔNG còn tham số thời gian và danh sách loại trượt', 'truyền tham số thời gian và danh sách loại trượt'],
+    ['mỗi lần trượt ghi ngay loại và một dòng lý do tối đa 200 ký tự', 'NGAY khi một ticket trượt', 'cuối lô, khi một ticket trượt'],
     ['thiếu commit → thieu-commit', '`thieu-commit`', '`thieu_commit`'],
     ['xung đột khi gộp → xung-dot', '`xung-dot`', '`xung_dot`'],
   ]);
-  // Mọi tên chặng và loại lý do của CLI đều được nhắc; mọi loại nhắc tới đều hợp lệ.
-  for (const n of PHASE_NAMES) assert.ok(s.includes(`\`--tg-${n}\``), `thiếu --tg-${n}`);
+  // Mọi tên chặng ghi mốc và loại lý do của CLI đều được nhắc; mọi loại nhắc tới đều hợp lệ. Chặng test không có mốc nên không có tên.
+  for (const n of TIMELINE_PHASE_NAMES) assert.ok(s.includes(`\`${n}\``), `thiếu chặng ${n}`);
+  assert.deepEqual(PHASE_NAMES.filter((n) => !TIMELINE_PHASE_NAMES.includes(n)), ['test']);
+  assert.match(s, /Chặng test không có mốc[^\n]*công cụ ghi 0/);
   // Mọi loại lý do của công cụ, kể cả `kiem-dot-gop` (kiểm đợt gộp), đều phải được lệnh begin nêu.
   assert.ok(FAILURE_KIND_NAMES.includes('kiem-dot-gop'));
   for (const k of FAILURE_KIND_NAMES) assert.ok(s.includes(`\`${k}\``), `thiếu loại lý do ${k}`);

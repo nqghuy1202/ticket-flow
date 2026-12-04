@@ -1,5 +1,5 @@
-// Số đo ở mức cả lô: mốc của lô (lệnh-con `moc-lo`, tệp `moc-lo.json`) và phần tổng hợp cả lô
-// (lệnh-con `tong-hop`, khoá "batch"). Mọi mốc và thời gian là số truyền vào; không đồng hồ, không mạng.
+// Số đo ở mức cả lô: mốc của lô (các lệnh-con `bat-dau-lo`, `gop-cuoi`, `bat-dau-kiem`, `ket-thuc-kiem`, tệp `moc-lo.json`)
+// và phần tổng hợp cả lô (lệnh-con `tong-hop`, khoá "batch"). Mọi mốc là giờ truyền vào (`--gio`); không đồng hồ, không mạng.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -25,6 +25,26 @@ function run(args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: os.tmpdir(), env, encoding: 'utf8' });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+/**
+ * Ghi mốc của lô bằng các lệnh ghi mốc (giờ cố định): bắt đầu lô, từng lượt kiểm đầy đủ (bắt đầu rồi kết thúc, dài `seconds` giây,
+ * lượt sau bắt đầu sau lượt trước), rồi mốc ticket cuối gộp xong. Bỏ qua mốc nào không truyền.
+ */
+function writeMarks(dir, { startedAt, finishedAt, checks = [] }) {
+  const step = (args) => {
+    const r = run([args[0], dir, ...args.slice(1)]);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr.split('\n\n')[0]}`);
+    return r;
+  };
+  if (startedAt !== undefined) step(['bat-dau-lo', '--gio', String(startedAt)]);
+  let at = (startedAt ?? 0) + 100;
+  for (const { seconds, result } of checks) {
+    step(['bat-dau-kiem', '--gio', String(at)]);
+    step(['ket-thuc-kiem', '--ket-qua', result, '--gio', String(at + seconds)]);
+    at += seconds + 100;
+  }
+  if (finishedAt !== undefined) step(['gop-cuoi', '--gio', String(finishedAt)]);
 }
 
 const ticketFile = (n, status, result = '') => ({
@@ -70,23 +90,26 @@ const OLD_SAMPLE = [
 // ---------------------------------------------------------------------------
 // Tiêu chí 1: ghi mốc bắt đầu, mốc kết thúc và hai lượt kiểm đầy đủ rồi đọc lại; không cộng vào ticket nào.
 
-test('moc-lo ghi mốc bắt đầu, mốc kết thúc và hai lượt kiểm đầy đủ vào một tệp rồi đọc lại đúng', (t) => {
+test('các lệnh ghi mốc lô ghi mốc bắt đầu, mốc kết thúc và hai lượt kiểm đầy đủ vào một tệp rồi đọc lại đúng', (t) => {
   const dir = makeDir(t, NEW_SAMPLE);
-  assert.equal(run(['moc-lo', dir, '--bat-dau', '1000']).code, 0);
-  // Mỗi lần gọi nối thêm lượt kiểm; chấp nhận cả "đỏ" lẫn "do".
-  assert.equal(run(['moc-lo', dir, '--kiem-day-du', '60,đỏ']).code, 0);
-  const last = run(['moc-lo', dir, '--ket-thuc', '4600', '--kiem-day-du', '45.5,xanh', '--json']);
+  assert.equal(run(['bat-dau-lo', dir, '--gio', '1000']).code, 0);
+  // Mỗi lượt kiểm nối thêm vào danh sách; chấp nhận cả "đỏ" lẫn "do".
+  assert.equal(run(['bat-dau-kiem', dir, '--gio', '2000']).code, 0);
+  assert.equal(run(['ket-thuc-kiem', dir, '--ket-qua', 'đỏ', '--gio', '2060']).code, 0);
+  assert.equal(run(['bat-dau-kiem', dir, '--gio', '3000']).code, 0);
+  assert.equal(run(['ket-thuc-kiem', dir, '--ket-qua', 'xanh', '--gio', '3046']).code, 0);
+  const last = run(['gop-cuoi', dir, '--gio', '4600', '--json']);
   assert.equal(last.code, 0, last.stderr);
-  const expected = { startedAt: 1000, finishedAt: 4600, fullChecks: [{ seconds: 60, result: 'do' }, { seconds: 45.5, result: 'xanh' }] };
+  const expected = { startedAt: 1000, finishedAt: 4600, fullChecks: [{ seconds: 60, result: 'do' }, { seconds: 46, result: 'xanh' }] };
   assert.deepEqual(JSON.parse(last.stdout).marks, expected);
 
   const file = path.join(dir, MARKS_FILE);
   const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.marks, expected);
-  // Lặp --kiem-day-du trong một lần gọi cũng được.
+  // Lượt kiểm ghi trên lô chưa có mốc nào khác vẫn tạo tệp mốc đúng.
   const other = makeDir(t);
-  assert.equal(run(['moc-lo', other, '--kiem-day-du', '10,xanh', '--kiem-day-du', '20,do']).code, 0);
+  writeMarks(other, { checks: [{ seconds: 10, result: 'xanh' }, { seconds: 20, result: 'do' }] });
   assert.deepEqual(parseMarks(fs.readFileSync(path.join(other, MARKS_FILE), 'utf8')).marks.fullChecks, [
     { seconds: 10, result: 'xanh' },
     { seconds: 20, result: 'do' },
@@ -95,43 +118,45 @@ test('moc-lo ghi mốc bắt đầu, mốc kết thúc và hai lượt kiểm đ
 
 test('mốc mới thay mốc bắt đầu và kết thúc cũ; tệp mốc không bị đọc nhầm là ticket (kiem vẫn xanh)', (t) => {
   const dir = makeDir(t, [ticketFile('01', 'ready-for-agent')]);
-  assert.equal(run(['moc-lo', dir, '--bat-dau', '100', '--ket-thuc', '200']).code, 0);
-  assert.equal(run(['moc-lo', dir, '--ket-thuc', '300']).code, 0);
+  writeMarks(dir, { startedAt: 100, finishedAt: 200 });
+  assert.equal(run(['gop-cuoi', dir, '--gio', '300']).code, 0);
   assert.deepEqual(parseMarks(fs.readFileSync(path.join(dir, MARKS_FILE), 'utf8')).marks, { startedAt: 100, finishedAt: 300, fullChecks: [] });
   const kiem = JSON.parse(run(['kiem', dir, '--json']).stdout);
   assert.equal(kiem.ok, true);
   assert.equal(kiem.tickets.length, 1);
 });
 
-test('moc-lo: đầu vào sai thoát 2 và không ghi (số âm hay không phải số, kết quả lạ, kết thúc sớm hơn bắt đầu, không tuỳ chọn)', (t) => {
+test('lệnh ghi mốc lô: đầu vào sai thoát 2 và không ghi (giờ âm hay không phải số, kết quả lạ, kết thúc sớm hơn bắt đầu, kết thúc lượt chưa bắt đầu)', (t) => {
   const dir = makeDir(t);
   const file = path.join(dir, MARKS_FILE);
   for (const args of [
-    ['--bat-dau=-5'],
-    ['--bat-dau', 'abc'],
-    ['--ket-thuc', '1e3'],
-    ['--kiem-day-du', '30,vàng'],
-    ['--kiem-day-du', 'x,xanh'],
-    ['--kiem-day-du', '30'],
-    ['--kiem-day-du=-3,xanh'],
-    ['--bat-dau', '500', '--ket-thuc', '400'],
-    ['--bat-dau', '500', '--kiem-day-du', '10,xanh', '--kiem-day-du', '10,vàng'],
-    [],
+    ['bat-dau-lo', '--gio=-5'],
+    ['bat-dau-lo', '--gio', 'abc'],
+    ['gop-cuoi', '--gio', '1e3'],
+    ['ket-thuc-kiem', '--ket-qua', 'xanh', '--gio', '30'],
+    ['ket-thuc-kiem', '--gio', '30'],
   ]) {
-    const r = run(['moc-lo', dir, ...args]);
+    const r = run([args[0], dir, ...args.slice(1)]);
+    assert.equal(r.code, 2, args.join(' '));
+    assert.ok(!fs.existsSync(file), `không được ghi: ${args.join(' ')}`);
+  }
+  // Lượt đang mở mà kết quả lạ hay giờ kết thúc sớm hơn giờ bắt đầu: từ chối, không ghi mốc.
+  assert.equal(run(['bat-dau-kiem', dir, '--gio', '100']).code, 0);
+  for (const args of [['--ket-qua', 'vàng', '--gio', '130'], ['--ket-qua', 'xanh', '--gio', '50']]) {
+    const r = run(['ket-thuc-kiem', dir, ...args]);
     assert.equal(r.code, 2, args.join(' '));
     assert.ok(!fs.existsSync(file), `không được ghi: ${args.join(' ')}`);
   }
   // Kết thúc sớm hơn mốc bắt đầu đã ghi trước đó cũng bị từ chối, tệp giữ nguyên.
-  assert.equal(run(['moc-lo', dir, '--bat-dau', '500']).code, 0);
+  assert.equal(run(['bat-dau-lo', dir, '--gio', '500']).code, 0);
   const before = fs.readFileSync(file, 'utf8');
-  const r = run(['moc-lo', dir, '--ket-thuc', '100']);
+  const r = run(['gop-cuoi', dir, '--gio', '100']);
   assert.equal(r.code, 2);
   assert.match(r.stderr, /không được sớm hơn/);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
   // Tệp mốc cũ hỏng không bị ghi đè.
   fs.writeFileSync(file, '{không phải json');
-  assert.equal(run(['moc-lo', dir, '--bat-dau', '1']).code, 2);
+  assert.equal(run(['bat-dau-lo', dir, '--gio', '1']).code, 2);
   assert.equal(fs.readFileSync(file, 'utf8'), '{không phải json');
 });
 
@@ -150,7 +175,7 @@ test('logic mốc: validateMarks và updateMarks kiểm đúng và không xem đ
 test('thời gian lượt kiểm đầy đủ không bị cộng vào ticket nào: phần làm vẫn chỉ là tổng các ticket', (t) => {
   const dir = makeDir(t, NEW_SAMPLE);
   const before = JSON.parse(run(['tong-hop', dir, '--json']).stdout);
-  assert.equal(run(['moc-lo', dir, '--kiem-day-du', '600,do', '--kiem-day-du', '400,xanh']).code, 0);
+  writeMarks(dir, { checks: [{ seconds: 600, result: 'do' }, { seconds: 400, result: 'xanh' }] });
   const after = JSON.parse(run(['tong-hop', dir, '--json']).stdout);
   assert.equal(after.batch.fullCheckSeconds, 1000);
   assert.equal(after.batch.workSeconds, 1070);
@@ -165,8 +190,7 @@ test('thời gian lượt kiểm đầy đủ không bị cộng vào ticket nà
 
 function sampleDir(t) {
   const dir = makeDir(t, NEW_SAMPLE);
-  const r = run(['moc-lo', dir, '--bat-dau', '1000', '--ket-thuc', '4600', '--kiem-day-du', '60,do', '--kiem-day-du', '45,xanh']);
-  assert.equal(r.code, 0, r.stderr);
+  writeMarks(dir, { startedAt: 1000, finishedAt: 4600, checks: [{ seconds: 60, result: 'do' }, { seconds: 45, result: 'xanh' }] });
   return dir;
 }
 
@@ -183,6 +207,8 @@ test('tong-hop --json trên lô mẫu trả đúng tổng thời gian lô, làm,
     workMissing: [4],
     waitMissing: [3, 4],
     pausedMissing: [3, 4],
+    interruptionSeconds: null,
+    interruptionCount: null,
     fullChecks: [{ seconds: 60, result: 'do' }, { seconds: 45, result: 'xanh' }],
     fullCheckSeconds: 105,
     overTargetCount: 2,
@@ -250,6 +276,13 @@ test('lô cũ không mốc, không số đo mới: phần tổng hợp cũ y ngu
     firstPassRate: 0.33,
     failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1, 'merge-check': 0 },
     failureTotal: 5,
+    failureReasons: [
+      { kind: 'hook', reason: null, tickets: [2] },
+      { kind: 'test', reason: null, tickets: [2] },
+      { kind: 'review', reason: null, tickets: [3] },
+      { kind: 'conflict', reason: null, tickets: [3] },
+      { kind: 'no-commit', reason: null, tickets: [3] },
+    ],
   });
   const b = out.batch;
   for (const key of ['batchSeconds', 'waitSeconds', 'pausedSeconds', 'fullCheckSeconds', 'overTargetCount']) {
@@ -306,8 +339,9 @@ test('tệp mốc hỏng: tong-hop vẫn chạy, bỏ qua mốc và nêu lỗi (
   assert.match(run(['tong-hop', dir]).stdout, /Tệp mốc lô không đọc được, bỏ qua mốc/);
 });
 
-test('trợ giúp của công cụ nêu lệnh-con moc-lo cùng ba tuỳ chọn', () => {
+test('trợ giúp của công cụ nêu các lệnh ghi mốc lô, và moc-lo không còn tuỳ chọn nào', () => {
   const help = run(['--help']).stdout;
-  assert.match(help, /moc-lo <thư-mục-lô>/);
-  for (const opt of ['--bat-dau', '--ket-thuc', '--kiem-day-du']) assert.ok(help.includes(opt), opt);
+  assert.match(help, /moc-lo <thư-mục-lô> \[--json\]/);
+  for (const cmd of ['bat-dau-lo', 'gop-cuoi', 'bat-dau-kiem', 'ket-thuc-kiem']) assert.ok(help.includes(`  ${cmd} <thư-mục-lô>`), cmd);
+  for (const opt of ['--bat-dau', '--ket-thuc', '--kiem-day-du']) assert.ok(!help.includes(opt), opt);
 });

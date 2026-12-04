@@ -5,8 +5,10 @@
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Chỉ bốn lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `moc-lo` (đúng tệp mốc trong thư mục lô), `ghi-thu` và `thu-xong`
-// (đúng tệp báo cáo thử trong thư mục lô); các lệnh-con khác chỉ đọc.
+// Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
+// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
+// `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
+// các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,10 +16,33 @@ import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import {
   ASSIGNMENT_FORMS,
+  FAILURE_KIND_NAMES,
   MARKS_FILE,
+  MAX_FAILURE_REASON,
   REPORT_FILE,
-  PHASES,
-  PHASE_NAMES,
+  TIMELINE_FILE,
+  TIMELINE_PHASE_NAMES,
+  addFailure,
+  addHang,
+  closePhase,
+  closeWait,
+  endPause,
+  failureCountError,
+  finishFullCheck,
+  formatPhaseSeconds,
+  formatSession,
+  formatTicketMeasures,
+  formatTimeline,
+  openPhase,
+  openWait,
+  parseTimeline,
+  phaseSeconds,
+  setDocs,
+  startFullCheck,
+  startPause,
+  startSession,
+  ticketMeasures,
+  timelineResultMetrics,
   aggregateBatch,
   addRun,
   aggregateMetrics,
@@ -48,7 +73,6 @@ import {
   formatSilence,
   formatTicketNumber,
   isTicketFileName,
-  normalizeCheckResult,
   overTarget,
   parseMap,
   parseMarks,
@@ -153,20 +177,43 @@ const LIMIT_OPTIONS = { 'tieu-chi-toi-da': { type: 'string' }, repo: { type: 'st
 /** Ticket ở dạng gọn cho đầu ra JSON. */
 const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: t.status });
 
-/** Tuỳ chọn thời gian từng chặng (giây) của lệnh-con `ghi`: tên tuỳ chọn → khoá chặng, theo thứ tự PHASES. */
-const DURATION_OPTIONS = Object.fromEntries(PHASES.map(([key], i) => [`tg-${PHASE_NAMES[i]}`, key]));
+/** Lời chỉ sang lệnh ghi mốc của một chặng ticket. */
+const phaseMarks = (name) => `ghi mốc chặng bằng lệnh-con mo-chang và dong-chang (--chang ${name})`;
+
+/**
+ * Tham số đã bỏ: lệnh-con → tên tham số (không có "--") → lời chỉ sang lệnh ghi mốc thay thế.
+ * Truyền một tham số này thì lệnh thoát 2, nêu tên tham số và lời chỉ đó, không ghi gì (xem `main`).
+ * Các tham số này không có trong cách dùng.
+ */
+const REMOVED_OPTIONS = {
+  ghi: {
+    'tg-thuc-hien': phaseMarks('thuc-hien'),
+    'tg-test': 'chặng test luôn là 0 trong mục kết quả, không còn tham số hay lệnh ghi mốc cho chặng test',
+    'tg-review': phaseMarks('review'),
+    'tg-gop': phaseMarks('gop'),
+    'tg-sua-lai': phaseMarks('sua-lai'),
+    'tg-cho': 'ghi khoảng chờ bằng lệnh-con mo-cho và dong-cho',
+    'tg-tam-dung': 'ghi tạm dừng bằng lệnh-con tam-dung và chay-tiep',
+    treo: 'ghi sự cố treo bằng lệnh-con ghi-treo',
+    truot: 'ghi từng lần trượt bằng lệnh-con ghi-truot (loại kèm lý do)',
+  },
+  'moc-lo': {
+    'bat-dau': 'ghi mốc bắt đầu lô bằng lệnh-con bat-dau-lo',
+    'ket-thuc': 'ghi mốc ticket cuối gộp xong bằng lệnh-con gop-cuoi',
+    'kiem-day-du': 'ghi lượt kiểm đầy đủ bằng lệnh-con bat-dau-kiem rồi ket-thuc-kiem',
+  },
+};
+
+/** Lời báo gọi sai khi truyền tham số đã bỏ; `name` không có "--". */
+function removedOptionMessage(commandName, name) {
+  const note = commandName === 'ghi' ? ` Số đo lấy từ tệp số đo ${TIMELINE_FILE} của lô.` : '';
+  return `--${name} đã bỏ khỏi lệnh-con ${commandName}: ${REMOVED_OPTIONS[commandName][name]}.${note} Không ghi gì.`;
+}
 
 /** Đọc số giây không âm ("120", "3.5"). */
 function parseSeconds(option, raw) {
   if (!/^\d+(\.\d+)?$/.test(raw)) throw new UsageError(`--${option} phải là số giây từ 0 trở lên: ${raw}`);
   return Number(raw);
-}
-
-/** Đọc "<số lần>,<tổng giây>" của sự cố treo, vd "2,1020". */
-function parseHangs(raw) {
-  const m = /^\s*(\d+)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(raw);
-  if (!m) throw new UsageError(`--treo phải có dạng "<số lần>,<tổng số giây>", vd "2,1020": ${raw}`);
-  return { count: Number(m[1]), seconds: Number(m[2]) };
 }
 
 /**
@@ -185,20 +232,122 @@ function resolveTargetSeconds(file, values) {
   return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
 }
 
-/** Đọc "<giây>,<xanh|do>" của một lượt kiểm đầy đủ, vd "120,xanh". */
-function parseFullCheck(raw) {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*,\s*(.*?)\s*$/.exec(raw);
-  const result = m ? normalizeCheckResult(m[2]) : null;
-  if (!m || !result) throw new UsageError(`--kiem-day-du phải có dạng "<số giây>,<xanh|do>", vd "120,xanh": ${raw}`);
-  return { seconds: Number(m[1]), result };
-}
-
 /** Đọc tệp mốc của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
 function readMarksFile(dir) {
   const file = path.join(dir, MARKS_FILE);
   if (!fs.existsSync(file)) return { marks: null };
   const parsed = parseMarks(fs.readFileSync(file, 'utf8'));
   return parsed.ok ? { marks: parsed.marks } : { marks: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Đọc tệp số đo của thư mục lô: null nếu chưa có tệp; tệp hỏng thì ném UsageError nêu trường sai (không bao giờ ghi đè). */
+function readTimelineFile(dir) {
+  const file = path.join(dir, TIMELINE_FILE);
+  if (!fs.existsSync(file)) return null;
+  const parsed = parseTimeline(fs.readFileSync(file, 'utf8'));
+  if (!parsed.ok) throw new UsageError(`tệp số đo ${file} không đọc được, không ghi đè: ${parsed.errors.join('; ')}`);
+  return parsed.timeline;
+}
+
+/** Đọc tệp số đo để tổng hợp (chỉ đọc): null nếu chưa có tệp; tệp hỏng thì { error } nêu trường sai, không ném. */
+function readTimelineForSummary(dir) {
+  const file = path.join(dir, TIMELINE_FILE);
+  if (!fs.existsSync(file)) return { timeline: null };
+  const parsed = parseTimeline(fs.readFileSync(file, 'utf8'));
+  return parsed.ok ? { timeline: parsed.timeline } : { timeline: null, error: `${file}: ${parsed.errors.join('; ')}` };
+}
+
+/** Ghi tệp số đo vào thư mục lô, qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp ghi dở. */
+function writeTimelineFile(dir, timeline) {
+  const file = path.join(dir, TIMELINE_FILE);
+  const tmp = `${file}.tf-tmp`;
+  fs.writeFileSync(tmp, formatTimeline(timeline));
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+/** Đọc tệp mốc của thư mục lô để ghi: tệp hỏng thì ném UsageError (không bao giờ ghi đè); chưa có tệp thì null. */
+function readMarksForWrite(dir) {
+  const existing = readMarksFile(dir);
+  if (existing.error) throw new UsageError(`tệp mốc hiện có không đọc được, không ghi đè: ${existing.error}`);
+  return existing.marks;
+}
+
+/** Ghi tệp mốc vào thư mục lô, qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp mốc ghi dở. */
+function writeMarksFile(dir, marks) {
+  const file = path.join(dir, MARKS_FILE);
+  const tmp = `${file}.tf-tmp`;
+  fs.writeFileSync(tmp, formatMarks(marks));
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+/** Giờ của lệnh ghi mốc: `--gio` (epoch giây, không xem đồng hồ) hoặc giờ hệ thống lúc gọi (làm tròn xuống giây). */
+function resolveAt(values) {
+  return values.gio === undefined ? Math.floor(Date.now() / 1000) : parseEpoch('--gio', values.gio);
+}
+
+/** Số các ticket có trong thư mục lô (từ tên tệp và tiêu đề ticket). */
+function batchTicketNumbers(dir) {
+  return loadBatchFiles(dir)
+    .map(({ name, content }) => parseTicket(name, content).ticket.number)
+    .filter((n) => n !== null);
+}
+
+/** Đọc `--ticket` và `--chang` của lệnh mở/đóng chặng. */
+function readPhaseTarget(values) {
+  if (values.ticket === undefined || values.chang === undefined) throw new UsageError('Cần --ticket N và --chang <tên chặng>.');
+  return { ticket: parseCount('ticket', values.ticket, 1), phase: values.chang };
+}
+
+/** Lệnh-con mở hoặc đóng một chặng: kiểm, ghi tệp số đo, in kết quả. */
+function changePhase(change, verb, { target: dir, values }) {
+  const { ticket, phase } = readPhaseTarget(values);
+  const at = resolveAt(values);
+  const updated = change(readTimelineFile(dir), { ticket, phase, at }, batchTicketNumbers(dir));
+  if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+  const file = writeTimelineFile(dir, updated.timeline);
+  return {
+    exitCode: 0,
+    json: { ok: true, dir, file, ticket, phase, at },
+    text: `Đã ${verb} chặng ${phase} của ticket ${ticket} tại giờ ${at} (${file}).`,
+  };
+}
+
+/**
+ * Đọc số đo, áp `change(số đo hiện có)` (trả { ok, timeline, errors } như các hàm của timeline.mjs) rồi ghi lại.
+ * Từ chối hay tệp hỏng thì ném UsageError và không ghi gì.
+ */
+function applyTimeline(dir, change) {
+  const updated = change(readTimelineFile(dir));
+  if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+  return { file: writeTimelineFile(dir, updated.timeline), timeline: updated.timeline };
+}
+
+/** Đọc `--ticket` (bắt buộc, số nguyên từ 1). */
+function readTicketOption(values) {
+  if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
+  return parseCount('ticket', values.ticket, 1);
+}
+
+/** Lệnh-con mở hoặc đóng khoảng chờ của một ticket. */
+function changeWait(change, verb, { target: dir, values }) {
+  const ticket = readTicketOption(values);
+  const at = resolveAt(values);
+  const { file } = applyTimeline(dir, (timeline) => change(timeline, { ticket, at }, batchTicketNumbers(dir)));
+  return { exitCode: 0, json: { ok: true, dir, file, ticket, at }, text: `Đã ${verb} khoảng chờ của ticket ${ticket} tại giờ ${at} (${file}).` };
+}
+
+/** Lệnh-con ghi tạm dừng hoặc chạy tiếp của cả lô. */
+function changePause(change, verb, { target: dir, values }) {
+  const at = resolveAt(values);
+  const { file, timeline } = applyTimeline(dir, (existing) => change(existing, { at }));
+  const pause = timeline.pauses[timeline.pauses.length - 1];
+  return {
+    exitCode: 0,
+    json: { ok: true, dir, file, at, tickets: pause.tickets },
+    text: `Đã ghi ${verb} của lô tại giờ ${at}, tính cho ticket có chặng mở: ${pause.tickets.length ? pause.tickets.join(', ') : 'không có'} (${file}).`,
+  };
 }
 
 /** Đọc báo cáo thử của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
@@ -551,7 +700,10 @@ const COMMANDS = {
     usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
-      'mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại; ticket thiếu số đo liệt kê riêng, không tính. ' +
+      'mỗi ticket (giây; chỉ tính năm chặng, không gồm chờ, tạm dừng, gián đoạn), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại, ' +
+      'các lý do trượt nhóm theo loại kèm số ticket (khoá "summary.failureReasons"; lần trượt của lô cũ không lý do hiện "không có lý do"); ' +
+      'ticket thiếu số đo liệt kê riêng, không tính. ' +
+      `Phần cả lô có thêm tổng gián đoạn và số lần lô bị ngắt (đọc từ các khoảng gián đoạn trong tệp số đo ${TIMELINE_FILE}; lô không có tệp đó hiện "không có", không phải 0; tệp hỏng thì nêu lỗi ở khoá "timelineError" và bỏ qua gián đoạn). ` +
       `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
       'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
       '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
@@ -572,7 +724,8 @@ const COMMANDS = {
       const entries = batchMetrics(batch.tickets, files);
       const summary = aggregateMetrics(entries);
       const { marks, error: marksError } = readMarksFile(dir);
-      const batchSummary = aggregateBatch(entries, marks);
+      const { timeline, error: timelineError } = readTimelineForSummary(dir);
+      const batchSummary = aggregateBatch(entries, marks, timeline);
       return {
         exitCode: 0,
         json: {
@@ -590,48 +743,259 @@ const COMMANDS = {
           batch: batchSummary,
           marks,
           ...(marksError ? { marksError } : {}),
+          ...(timelineError ? { timelineError } : {}),
         },
         text: [
           formatMetricsSummary(summary),
           formatBatchSummary(batchSummary),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
+          ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
       };
     },
   },
   'moc-lo': {
-    usage: 'moc-lo <thư-mục-lô> [--bat-dau <epoch giây>] [--ket-thuc <epoch giây>] [--kiem-day-du "<giây>,<xanh|do>"]... [--json]',
+    usage: 'moc-lo <thư-mục-lô> [--json]',
     description:
-      `Ghi mốc của lô vào tệp ${MARKS_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket). ` +
-      '--bat-dau là mốc bắt đầu lô, --ket-thuc là mốc ticket cuối gộp xong (đều là epoch giây do người gọi đo; công cụ không xem đồng hồ); ' +
-      '--kiem-day-du là một lượt kiểm đầy đủ sau đợt gộp, "<số giây>,<xanh|do>", lặp được để thêm nhiều lượt ' +
-      '(mỗi lần gọi nối thêm vào danh sách; lượt kiểm không bao giờ cộng vào ticket nào). ' +
-      'Cần ít nhất một tuỳ chọn; mốc truyền lại thì thay mốc cũ. ' +
-      'Số không phải số không âm, kết quả khác xanh/do, kết thúc sớm hơn bắt đầu (kể cả so với mốc đã ghi) hay tệp mốc cũ hỏng thì thoát 2, không ghi. ' +
+      `Không còn ghi gì: mốc của lô (tệp ${MARKS_FILE}) do công cụ tự lấy giờ qua các lệnh-con bat-dau-lo, gop-cuoi, bat-dau-kiem, ket-thuc-kiem. ` +
+      'Dạng người gọi tự đo giờ đã bỏ: truyền một tuỳ chọn của dạng đó thì thoát 2 kèm lệnh-con thay thế, gọi không tuỳ chọn cũng thoát 2, không ghi. ' +
       'Xem kết quả bằng lệnh-con tong-hop.',
-    options: { 'bat-dau': { type: 'string' }, 'ket-thuc': { type: 'string' }, 'kiem-day-du': { type: 'string', multiple: true } },
+    options: {},
+    removed: REMOVED_OPTIONS['moc-lo'],
+    run() {
+      throw new UsageError('moc-lo không còn ghi mốc: dùng bat-dau-lo, gop-cuoi, bat-dau-kiem và ket-thuc-kiem (công cụ tự lấy giờ). Không ghi gì.');
+    },
+  },
+  'mo-chang': {
+    usage: `mo-chang <thư-mục-lô> --ticket N --chang <${TIMELINE_PHASE_NAMES.join('|')}> [--gio <epoch giây>] [--json]`,
+    description:
+      `Mở một chặng của một ticket: ghi mốc mở vào tệp số đo ${TIMELINE_FILE} trong thư mục lô (tạo nếu chưa có; không phải tệp ticket). ` +
+      'Không có --gio thì lấy giờ hệ thống lúc gọi; có --gio (epoch giây nguyên từ 0 trở lên) thì dùng giờ đó và không xem đồng hồ. ' +
+      'Một chặng mở rồi đóng nhiều lần được. Chặng đang mở, ticket không có trong lô, chặng ngoài danh sách, giờ sai ' +
+      'hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, chang: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changePhase(openPhase, 'mở', ctx),
+  },
+  'dong-chang': {
+    usage: `dong-chang <thư-mục-lô> --ticket N --chang <${TIMELINE_PHASE_NAMES.join('|')}> [--gio <epoch giây>] [--json]`,
+    description:
+      `Đóng một chặng đang mở của một ticket: ghi mốc đóng vào tệp số đo ${TIMELINE_FILE}. Giờ như lệnh-con mo-chang. ` +
+      'Chặng chưa mở, giờ đóng sớm hơn giờ mở của chính khoảng đó, ticket không có trong lô, chặng ngoài danh sách ' +
+      'hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, chang: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changePhase(closePhase, 'đóng', ctx),
+  },
+  'mo-cho': {
+    usage: 'mo-cho <thư-mục-lô> --ticket N [--gio <epoch giây>] [--json]',
+    description:
+      `Mở một khoảng chờ của một ticket: ghi mốc mở vào tệp số đo ${TIMELINE_FILE} (tạo nếu chưa có). Giờ như lệnh-con mo-chang ` +
+      '(không có --gio thì lấy giờ hệ thống, có thì dùng giờ đó và không xem đồng hồ). Chờ mở rồi đóng nhiều lần được; số giây chờ là tổng các khoảng đã đóng. ' +
+      'Đang chờ (khoảng chờ đang mở), ticket không có trong lô, giờ sai hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changeWait(openWait, 'mở', ctx),
+  },
+  'dong-cho': {
+    usage: 'dong-cho <thư-mục-lô> --ticket N [--gio <epoch giây>] [--json]',
+    description:
+      `Đóng khoảng chờ đang mở của một ticket: ghi mốc đóng vào tệp số đo ${TIMELINE_FILE}. Giờ như lệnh-con mo-cho. ` +
+      'Chưa mở khoảng chờ, giờ đóng sớm hơn giờ mở, ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, gio: { type: 'string' } },
+    run: (ctx) => changeWait(closeWait, 'đóng', ctx),
+  },
+  'tam-dung': {
+    usage: 'tam-dung <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi tạm dừng của cả lô vào tệp số đo ${TIMELINE_FILE}. Giờ như lệnh-con mo-chang. Khoảng tạm dừng (từ đây tới lệnh-con chay-tiep) ` +
+      'tính cho mọi ticket đang có chặng mở lúc tạm dừng (danh sách đó được ghi lại và in ra); ticket mở chặng sau đó không được tính. ' +
+      'Lô đang tạm dừng (gửi lặp), giờ sai hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run: (ctx) => changePause(startPause, 'tạm dừng', ctx),
+  },
+  'chay-tiep': {
+    usage: 'chay-tiep <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi chạy tiếp của cả lô, đóng khoảng tạm dừng đang mở trong tệp số đo ${TIMELINE_FILE}. Giờ như lệnh-con mo-chang. ` +
+      'Lô không đang tạm dừng, giờ chạy tiếp sớm hơn giờ tạm dừng hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run: (ctx) => changePause(endPause, 'chạy tiếp', ctx),
+  },
+  'ghi-treo': {
+    usage: 'ghi-treo <thư-mục-lô> --ticket N --giay S [--json]',
+    description:
+      `Ghi một sự cố treo của một ticket kèm số giây (số không âm, có thể lẻ) vào tệp số đo ${TIMELINE_FILE}; mỗi lần gọi thêm một sự cố ` +
+      '(không phải lần trượt). Không xem đồng hồ. Số giây âm hay không phải số, ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, giay: { type: 'string' } },
     run({ target: dir, values }) {
-      const checks = values['kiem-day-du'] ?? [];
-      if (values['bat-dau'] === undefined && values['ket-thuc'] === undefined && checks.length === 0) {
-        throw new UsageError('Cần ít nhất một trong --bat-dau, --ket-thuc, --kiem-day-du.');
-      }
-      const startedAt = values['bat-dau'] === undefined ? undefined : parseSeconds('bat-dau', values['bat-dau']);
-      const finishedAt = values['ket-thuc'] === undefined ? undefined : parseSeconds('ket-thuc', values['ket-thuc']);
-      const addFullChecks = checks.map(parseFullCheck);
-      const existing = readMarksFile(dir);
-      if (existing.error) throw new UsageError(`tệp mốc hiện có không đọc được, không ghi đè: ${existing.error}`);
-      const updated = updateMarks(existing.marks, { startedAt, finishedAt, addFullChecks });
-      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
-      const file = path.join(dir, MARKS_FILE);
-      // Ghi qua tệp tạm rồi đổi tên: ngắt giữa chừng không để lại tệp mốc ghi dở.
-      const tmp = `${file}.tf-tmp`;
-      fs.writeFileSync(tmp, formatMarks(updated.marks));
-      fs.renameSync(tmp, file);
-      const m = updated.marks;
+      const ticket = readTicketOption(values);
+      if (values.giay === undefined) throw new UsageError('Cần --giay S (số giây treo).');
+      const seconds = parseSeconds('giay', values.giay);
+      const { file, timeline } = applyTimeline(dir, (existing) => addHang(existing, { ticket, seconds }, batchTicketNumbers(dir)));
+      const { count } = ticketMeasures(timeline, ticket).hangs;
       return {
         exitCode: 0,
-        json: { ok: true, dir, file, marks: m },
-        text: `Đã ghi mốc lô ${file}: bắt đầu ${m.startedAt ?? 'chưa có'}, kết thúc ${m.finishedAt ?? 'chưa có'}, lượt kiểm đầy đủ ${m.fullChecks.length}.`,
+        json: { ok: true, dir, file, ticket, seconds, hangs: count },
+        text: `Đã ghi sự cố treo ${seconds} giây của ticket ${ticket} (đã ghi ${count} sự cố, ${file}).`,
+      };
+    },
+  },
+  'ghi-truot': {
+    usage: `ghi-truot <thư-mục-lô> --ticket N --loai <${FAILURE_KIND_NAMES.join('|')}> --ly-do "<một dòng, tối đa ${MAX_FAILURE_REASON} ký tự>" [--json]`,
+    description:
+      `Ghi MỘT lần trượt của một ticket ngay lúc trượt vào tệp số đo ${TIMELINE_FILE}: loại trượt (${FAILURE_KIND_NAMES.join(', ')}; nhận cả khoá tiếng Anh và tên có dấu) ` +
+      `và một dòng lý do. Lý do không rỗng, không xuống dòng hay ký tự điều khiển, tối đa ${MAX_FAILURE_REASON} ký tự (đếm theo ký tự, không theo byte), giữ nguyên văn ` +
+      '(dấu phẩy, chấm phẩy, ngoặc được nhận); "không rõ (phiên trước bị ngắt)" được nhận như mọi lý do khác, dùng khi phiên này không biết lý do của lần trượt ở phiên trước. ' +
+      'Mỗi lần gọi thêm một lần trượt, giữ đúng thứ tự ghi, kể cả khi trùng loại và lý do với lần trước. Không xem đồng hồ. ' +
+      'Lý do bắt đầu bằng dấu "-" thì viết --ly-do=<lý do> (dính liền dấu =). Đọc lại bằng lệnh-con giay-chang. ' +
+      'Loại lạ (nêu danh sách loại hợp lệ), lý do sai (nêu độ dài nếu quá dài), ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, loai: { type: 'string' }, 'ly-do': { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      if (values.loai === undefined) throw new UsageError(`Cần --loai <${FAILURE_KIND_NAMES.join('|')}>.`);
+      if (values['ly-do'] === undefined) throw new UsageError('Cần --ly-do "<một dòng lý do>".');
+      const { file, timeline } = applyTimeline(dir, (existing) =>
+        addFailure(existing, { ticket, kind: values.loai, reason: values['ly-do'] }, batchTicketNumbers(dir)),
+      );
+      const failures = ticketMeasures(timeline, ticket).failures;
+      const last = failures[failures.length - 1];
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, kind: last.kind, name: last.name, reason: last.reason, failures: failures.length },
+        text: `Đã ghi lần trượt ${last.name} của ticket ${ticket}: ${last.reason} (đã ghi ${failures.length} lần trượt, ${file}).`,
+      };
+    },
+  },
+  'ghi-tai-lieu': {
+    usage: 'ghi-tai-lieu <thư-mục-lô> --ticket N [--tai-lieu "<tên tài liệu>"]... [--json]',
+    description:
+      `Ghi danh sách tài liệu cần cập nhật của một ticket vào tệp số đo ${TIMELINE_FILE}; ghi lại thì thay danh sách cũ. ` +
+      'Mỗi tên một tham số --tai-lieu (lặp được), nên dấu phẩy trong tên được giữ nguyên. Không truyền --tai-lieu nào là danh sách rỗng: ' +
+      'ticket không có tài liệu cần cập nhật (khác với chưa ghi). Tên rỗng, tên có xuống dòng hay ký tự điều khiển, ' +
+      'ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi. Đọc lại bằng lệnh-con giay-chang.',
+    options: { ticket: { type: 'string' }, 'tai-lieu': { type: 'string', multiple: true } },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      const docs = values['tai-lieu'] ?? [];
+      const { file } = applyTimeline(dir, (existing) => setDocs(existing, { ticket, docs }, batchTicketNumbers(dir)));
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, docs },
+        text: `Đã ghi ${docs.length} tài liệu cần cập nhật của ticket ${ticket} (${file}).`,
+      };
+    },
+  },
+  'bat-dau-lo': {
+    usage: 'bat-dau-lo <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc bắt đầu lô vào tệp mốc ${MARKS_FILE} (tạo nếu chưa có). ` +
+      'Không có --gio thì công cụ tự lấy giờ hệ thống; có --gio (epoch giây nguyên từ 0 trở lên) thì dùng giờ đó và không xem đồng hồ. ' +
+      'Gọi lại thì thay mốc cũ. Giờ sai, mốc bắt đầu sau mốc kết thúc đã ghi hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const updated = updateMarks(readMarksForWrite(dir), { startedAt: at });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc bắt đầu lô ${at} (${file}).` };
+    },
+  },
+  'gop-cuoi': {
+    usage: 'gop-cuoi <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc ticket cuối gộp xong vào tệp mốc ${MARKS_FILE} (giữ định dạng của tệp mốc). Giờ như lệnh-con bat-dau-lo. ` +
+      'Gọi lại thì thay mốc cũ. Giờ sai, mốc kết thúc sớm hơn mốc bắt đầu đã ghi hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const updated = updateMarks(readMarksForWrite(dir), { finishedAt: at });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc gộp ticket cuối ${at} (${file}).` };
+    },
+  },
+  'bat-dau-kiem': {
+    usage: 'bat-dau-kiem <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc bắt đầu một lượt kiểm đầy đủ (giữ trong tệp số đo ${TIMELINE_FILE} tới khi lượt kết thúc bằng lệnh-con ket-thuc-kiem). ` +
+      'Giờ như lệnh-con bat-dau-lo. Một lượt đang mở (gửi lặp), giờ sai, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      readMarksForWrite(dir); // tệp mốc hỏng thì không bắt đầu lượt mà không kết thúc được
+      const { file } = applyTimeline(dir, (existing) => startFullCheck(existing, { at }));
+      return { exitCode: 0, json: { ok: true, dir, file, at }, text: `Đã ghi mốc bắt đầu lượt kiểm đầy đủ ${at} (${file}).` };
+    },
+  },
+  'ket-thuc-kiem': {
+    usage: 'ket-thuc-kiem <thư-mục-lô> --ket-qua <xanh|do> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc kết thúc lượt kiểm đầy đủ đang mở kèm kết quả (xanh hoặc do): công cụ tự tính độ dài lượt (giờ kết thúc trừ giờ bắt đầu) ` +
+      `và nối lượt vào danh sách lượt kiểm trong ${MARKS_FILE}; lượt đỏ cũng ghi. Giờ như lệnh-con bat-dau-lo. ` +
+      'Chưa có lượt đang mở, kết quả khác xanh/do, giờ sớm hơn mốc bắt đầu lượt, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì ' +
+      '(kiểm xong cả hai tệp rồi mới ghi: tệp mốc trước, rồi xoá mốc mở khỏi tệp số đo).',
+    options: { 'ket-qua': { type: 'string' }, gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values['ket-qua'] === undefined) throw new UsageError('Thiếu --ket-qua (xanh hoặc do).');
+      const at = resolveAt(values);
+      const marks = readMarksForWrite(dir);
+      const finished = finishFullCheck(readTimelineFile(dir), marks, { at, result: values['ket-qua'] });
+      if (!finished.ok) throw new UsageError(finished.errors.join('; '));
+      const marksFile = writeMarksFile(dir, finished.marks);
+      writeTimelineFile(dir, finished.timeline);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file: marksFile, seconds: finished.seconds, result: finished.result, marks: finished.marks },
+        text: `Đã ghi lượt kiểm đầy đủ ${finished.result}, ${finished.seconds} giây (${marksFile}).`,
+      };
+    },
+  },
+  'bat-dau-phien': {
+    usage: 'bat-dau-phien <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      'Gọi ở đầu mỗi lần chạy lệnh chạy lô. Giờ như lệnh-con bat-dau-lo (không có --gio thì lấy giờ hệ thống, có thì dùng giờ đó và không xem đồng hồ). ' +
+      `Lần đầu chạy lô: ghi mốc bắt đầu lô vào ${MARKS_FILE} nếu chưa có (đã có thì giữ, không ghi lại). ` +
+      `Nếu tệp số đo ${TIMELINE_FILE} còn chặng, khoảng chờ, khoảng tạm dừng hay lượt kiểm đầy đủ đang mở từ phiên trước: đóng chúng tại mốc cuối cùng ` +
+      'có trong tệp số đo và tệp mốc lô (lượt kiểm đang mở bị bỏ, không ghi thành một lượt), rồi ghi khoảng từ mốc đó tới giờ hiện tại là gián đoạn ' +
+      'cho từng ticket có chặng hay khoảng bị đóng và một lần cho cả lô; gián đoạn không tính vào chặng nào. In những gì đã đóng và số giây gián đoạn. ' +
+      'Không có gì đang mở thì không ghi gián đoạn (gọi lặp không ghi thêm). Giờ sớm hơn mốc cuối cùng trên đĩa (nêu cả hai mốc), giờ sai, ' +
+      'tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì. Mở lại cùng chặng sau đó thành một khoảng mới của chặng đó.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const marks = readMarksForWrite(dir);
+      const started = startSession(readTimelineFile(dir), marks, { at });
+      if (!started.ok) throw new UsageError(started.errors.join('; '));
+      const files = {};
+      if (started.startedBatch) files.marks = writeMarksFile(dir, started.marks);
+      if (started.changedTimeline) files.timeline = writeTimelineFile(dir, started.timeline);
+      const { startedBatch, closed, interruption } = started;
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, at, startedBatch, closed, interruption, files },
+        text: formatSession(started, at),
+      };
+    },
+  },
+  'giay-chang': {
+    usage: 'giay-chang <thư-mục-lô> --ticket N [--json]',
+    description:
+      `Chỉ đọc: in số giây từng chặng của một ticket từ tệp số đo ${TIMELINE_FILE} (tổng các khoảng đã đóng), rồi thời gian chờ, thời gian tạm dừng ` +
+      '(khoảng tạm dừng tính cho ticket có chặng mở lúc tạm dừng), sự cố treo (số lần và tổng giây), gián đoạn của ticket (chỉ in khi có; xem bat-dau-phien), ' +
+      'các lần trượt (loại và lý do nguyên văn, đúng thứ tự ghi; xem ghi-truot) và danh sách tài liệu cần cập nhật. ' +
+      'Chặng chưa có khoảng đã đóng nào in "chưa có", không in 0; chờ, tạm dừng, sự cố treo, lần trượt và tài liệu chưa ghi gì in "chưa ghi" ' +
+      '(tài liệu đã ghi danh sách rỗng in "không có"). JSON có "phases" cùng "waitSeconds", "waitOpen", "pausedSeconds", "pausedOpen", ' +
+      '"hangs" ({ count, seconds } hay null), "interruptions" ({ count, seconds } hay null), "failures" (danh sách { kind, name, reason } hay null) và "docs" (danh sách hay null). Ticket không có trong lô hay tệp số đo hỏng thì thoát 2.',
+    options: { ticket: { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
+      const ticket = parseCount('ticket', values.ticket, 1);
+      if (!batchTicketNumbers(dir).includes(ticket)) throw new UsageError(`ticket không có trong lô: ${values.ticket}`);
+      const timeline = readTimelineFile(dir);
+      const phases = phaseSeconds(timeline, ticket);
+      const measures = ticketMeasures(timeline, ticket);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, ticket, phases, ...measures },
+        text: `${formatPhaseSeconds(ticket, phases)}\n${formatTicketMeasures(measures)}`,
       };
     },
   },
@@ -881,23 +1245,22 @@ const COMMANDS = {
     target: 'file',
     usage:
       'ghi <tệp-ticket> --trang-thai <s> [--sua N] [--test "…"] [--review "…"] [--model "…"] [--nhanh "…"] [--ly-do "…"] ' +
-      '[--tg-thuc-hien S] [--tg-test S] [--tg-review S] [--tg-gop S] [--tg-sua-lai S] [--truot "hook,test,…"] ' +
-      '[--tg-cho S] [--tg-tam-dung S] [--treo "<số lần>,<tổng giây>"] [--kiem-bang "…"] [--muc-tieu S] [--repo <thư-mục-repo>] ' +
-      '[--tich-het | --tich 1,3] [--json]',
+      '[--kiem-bang "…"] [--muc-tieu S] [--repo <thư-mục-repo>] [--tich-het | --tich 1,3] [--json]',
     description:
       'Ghi vào tệp ticket: đổi dòng trạng thái, thêm hoặc thay mục "## Kết quả" cuối tệp (luôn đúng một mục); ' +
       '--tich-het / --tich tích tiêu chí (số thứ tự từ 1). Trạng thái hỏng và bi-chan phải có --ly-do. ' +
-      '--tg-* năm chặng (thực hiện, test, review, gộp, sửa lại) là số giây từng chặng do người gọi đo, tổng tự cộng; ' +
-      '--truot là loại lý do của từng lần trượt, cách nhau dấu phẩy (hook, test, review, xung-dot, thieu-commit, kiem-dot-gop; ' +
-      'một loại có thể lặp; "" là không trượt lần nào). ' +
-      '--tg-cho và --tg-tam-dung là số giây chờ và tạm dừng theo yêu cầu, ghi riêng và KHÔNG cộng vào tổng thời gian làm; ' +
-      '--treo là sự cố treo, "<số lần>,<tổng giây>" (không tính là lần trượt); ' +
       '--kiem-bang là một dòng nói ticket được kiểm bằng gì (test liên quan, hook, lượt kiểm của đợt gộp). ' +
-      'Khi có --tg-* của các chặng và tổng làm (cộng các chặng đã truyền) lớn hơn mục tiêu thì ghi thêm dòng "Vượt mục tiêu" kèm chặng dài nhất và số giây; ' +
+      'Khi tổng thời gian các chặng lớn hơn mục tiêu thì ghi thêm dòng "Vượt mục tiêu" kèm chặng dài nhất và số giây; ' +
       `mục tiêu lấy từ --muc-tieu (giây), không có thì từ ticketTargetSeconds trong ${CONFIG_FILE} của repo ` +
       `(--repo hoặc repo chứa tệp ticket), không có thì ${DEFAULTS.ticketTargetSeconds}. ` +
-      'Mục kết quả được thay trọn mỗi lần ghi nên truyền đủ số đo ở lần ghi cuối. ' +
-      'Trạng thái sai hay tuỳ chọn sai (số giây âm hay không phải số, loại lý do lạ, --treo sai dạng) thì thoát 2, không ghi.',
+      'Mục kết quả được thay trọn mỗi lần ghi. ' +
+      `Số đo luôn lấy từ tệp số đo ${TIMELINE_FILE} trong thư mục chứa tệp ticket (ghi bằng các lệnh-con mo-chang, dong-chang, mo-cho, dong-cho, ` +
+      'tam-dung, chay-tiep, ghi-treo, ghi-truot): số giây năm chặng (chặng không có mốc là 0), chờ, tạm dừng, sự cố treo, gián đoạn (dòng riêng, chỉ khi lớn hơn 0) ' +
+      'và các lần trượt kèm lý do; ticket còn chặng hay khoảng đang mở thì từ chối (nêu tên chặng); ghi trạng thái dat thì --sua phải bằng số lần trượt ' +
+      'đã ghi, trạng thái hong thì số lần trượt phải bằng --sua cộng một, lệch thì từ chối và nêu hai con số (ticket không có sự kiện nào trong tệp số đo ' +
+      'vẫn ghi được, phần số đo để trống, không áp luật khớp). ' +
+      'Số đo không truyền được qua lệnh này: truyền tham số thời gian của bản cũ thì thoát 2 kèm lệnh-con ghi mốc thay thế, không ghi. ' +
+      'Trạng thái sai hay tuỳ chọn sai thì thoát 2, không ghi.',
     options: {
       'trang-thai': { type: 'string' },
       sua: { type: 'string' },
@@ -906,17 +1269,13 @@ const COMMANDS = {
       model: { type: 'string' },
       nhanh: { type: 'string' },
       'ly-do': { type: 'string' },
-      ...Object.fromEntries(Object.keys(DURATION_OPTIONS).map((o) => [o, { type: 'string' }])),
-      truot: { type: 'string' },
-      'tg-cho': { type: 'string' },
-      'tg-tam-dung': { type: 'string' },
-      treo: { type: 'string' },
       'kiem-bang': { type: 'string' },
       'muc-tieu': { type: 'string' },
       repo: { type: 'string' },
       'tich-het': { type: 'boolean', default: false },
       tich: { type: 'string' },
     },
+    removed: REMOVED_OPTIONS.ghi,
     run({ target: file, values }) {
       if (values['trang-thai'] === undefined) throw new UsageError('Thiếu --trang-thai.');
       if (values['tich-het'] && values.tich !== undefined) throw new UsageError('Chọn một trong --tich-het và --tich.');
@@ -925,15 +1284,26 @@ const COMMANDS = {
         if (!/^\d+$/.test(values.sua)) throw new UsageError(`--sua phải là số nguyên từ 0 trở lên: ${values.sua}`);
         fixAttempts = Number(values.sua);
       }
+      // Số đo lấy từ tệp số đo của lô; ticket không có sự kiện nào trong đó thì không có số đo (không ghi 0 thay cho không biết).
       const durations = {};
-      for (const [option, key] of Object.entries(DURATION_OPTIONS)) {
-        if (values[option] !== undefined) durations[key] = parseSeconds(option, values[option]);
+      let failures;
+      let waitSeconds;
+      let pausedSeconds;
+      let hangs;
+      let interruptions;
+      const before = fs.readFileSync(file, 'utf8');
+      let fromTimeline = null;
+      const measured = timelineResultMetrics(
+        readTimelineFile(path.dirname(path.resolve(file))),
+        parseTicket(path.basename(file), before).ticket.number,
+      );
+      if (!measured.ok) throw new UsageError(measured.errors.join('; '));
+      if (measured.hasEvents) {
+        fromTimeline = measured;
+        Object.assign(durations, measured.durations);
+        failures = measured.failures;
+        ({ waitSeconds, pausedSeconds, hangs, interruptions } = measured);
       }
-      const failures =
-        values.truot === undefined ? undefined : values.truot.split(',').map((k) => k.trim()).filter((k) => k !== '');
-      const waitSeconds = values['tg-cho'] === undefined ? undefined : parseSeconds('tg-cho', values['tg-cho']);
-      const pausedSeconds = values['tg-tam-dung'] === undefined ? undefined : parseSeconds('tg-tam-dung', values['tg-tam-dung']);
-      const hangs = values.treo === undefined ? undefined : parseHangs(values.treo);
       // Mục tiêu chỉ cần khi có thời gian các chặng để so (dòng "vượt mục tiêu"); --muc-tieu sai vẫn báo lỗi.
       const target = Object.keys(durations).length || values['muc-tieu'] !== undefined ? resolveTargetSeconds(file, values) : null;
       const input = {
@@ -943,6 +1313,7 @@ const COMMANDS = {
         waitSeconds,
         pausedSeconds,
         hangs,
+        interruptions: interruptions ?? undefined,
         verifiedBy: values['kiem-bang'],
         targetSeconds: target?.targetSeconds,
         fixAttempts,
@@ -954,7 +1325,10 @@ const COMMANDS = {
       };
       const checked = validateResult(input);
       if (!checked.ok) throw new UsageError(checked.errors.join('; '));
-      const before = fs.readFileSync(file, 'utf8');
+      if (fromTimeline) {
+        const mismatch = failureCountError(checked.result.status, checked.result.fixAttempts ?? 0, fromTimeline.failures.length);
+        if (mismatch) throw new UsageError(mismatch);
+      }
       let after = writeResult(before, input);
       if (values['tich-het']) after = tickCriteria(after, 'all');
       else if (values.tich !== undefined) {
@@ -982,6 +1356,8 @@ const COMMANDS = {
           // Chỉ có khóa số đo khi người gọi truyền số đo: đầu ra khi không truyền giữ nguyên như trước.
           ...(checked.result.durations ? { durations: checked.result.durations } : {}),
           ...(checked.result.failures ? { failures: checked.result.failures } : {}),
+          ...(checked.result.failureReasons ? { failureReasons: checked.result.failureReasons } : {}),
+          ...(checked.result.interruptions ? { interruptions: checked.result.interruptions } : {}),
           ...(checked.result.waitSeconds !== undefined ? { waitSeconds: checked.result.waitSeconds } : {}),
           ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
           ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
@@ -1018,13 +1394,20 @@ function main(argv) {
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
   if (!command) return fail(`Lệnh-con không có: ${name}`);
 
+  // Tham số đã bỏ vẫn được nhận ở bước đọc tham số để báo đúng tên và lệnh thay thế (không có trong cách dùng); đọc xong thì thoát 2.
+  const removedNames = Object.keys(command.removed ?? {});
+  const removedOptions = Object.fromEntries(removedNames.map((n) => [n, { type: 'string', multiple: true }]));
   let parsed;
   try {
-    parsed = parseArgs({ args: rest, options: { ...COMMON_OPTIONS, ...command.options }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: rest, options: { ...COMMON_OPTIONS, ...command.options, ...removedOptions }, allowPositionals: true, strict: true });
   } catch (err) {
-    return fail(err.message);
+    // Tham số đã bỏ truyền thiếu giá trị làm bước đọc báo lỗi chung: vẫn báo đúng tên.
+    const named = removedNames.find((n) => err.message.includes(`--${n}`));
+    return fail(named ? removedOptionMessage(name, named) : err.message);
   }
   const { values, positionals } = parsed;
+  const usedRemoved = removedNames.find((n) => values[n] !== undefined);
+  if (usedRemoved) return fail(removedOptionMessage(name, usedRemoved));
   if (values.help) {
     process.stdout.write(`${usage()}\n`);
     return;

@@ -1,0 +1,163 @@
+// Khóa hiện trạng của lời chính lệnh chạy lô (commands/begin.md) khi gọn lời: mọi lệnh gọi công cụ ghi trong lời chính
+// vẫn còn đủ (không bỏ, không đổi) và chạy thật được trên lô tạm.
+// - danh sách lệnh công cụ mong đợi là danh sách đã có trước lượt gọn lời; lời chính phải chứa đủ và không thêm lệnh lạ;
+// - từng lệnh được lấy ra, thay chỗ giữ chỗ, chạy như tiến trình con trên lô tạm (kèm tiền đề nếu lệnh cần), phải thoát 0;
+// - lệnh bị gõ sai tên hay tuỳ chọn thì chạy đỏ, nên phép thử có răng.
+// Dữ liệu cố định, không mạng, không git.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+
+const ctx = createContext(PACKAGE_ROOT);
+const fm = parseFrontmatter(ctx.read('commands/begin.md'));
+assert.ok(fm.ok, fm.error);
+const MAIN = fm.body;
+
+const R = 'node "${CLAUDE_PLUGIN_ROOT}/bin/';
+const EXPECTED = [
+  `${R}tf-config.mjs" show --json`,
+  `${R}tf-lo.mjs" mo-chang "<lô>" --ticket <NN> --chang <chặng>`,
+  `${R}tf-lo.mjs" dong-chang "<lô>" --ticket <NN> --chang <chặng>`,
+  `${R}tf-lo.mjs" ghi-truot "<lô>" --ticket <NN> --loai <loại> --ly-do "<lý do một dòng, tối đa 200 ký tự>"`,
+  `${R}tf-lo.mjs" bat-dau-phien "<lô>"`,
+  `${R}tf-lo.mjs" gop-cuoi "<lô>"`,
+  `${R}tf-lo.mjs" bat-dau-kiem "<lô>"`,
+  `${R}tf-lo.mjs" ket-thuc-kiem "<lô>" --ket-qua <xanh|do>`,
+  `${R}tf-lo.mjs" mo-cho "<lô>" --ticket <NN>`,
+  `${R}tf-lo.mjs" dong-cho "<lô>" --ticket <NN>`,
+  `${R}tf-lo.mjs" kiem "<lô>"`,
+  `${R}tf-lo.mjs" kiem "<lô>" --json`,
+  `${R}tf-lo.mjs" ban-do "<bản-đồ>" --json`,
+  `${R}tf-lo.mjs" ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json`,
+  `${R}tf-lo.mjs" frontier "<lô>" --song-song <N> --json`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai bi-chan --ly-do "<reason>"`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dang-chay --nhanh "ticket/<f>/<NN>"`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>"`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<ticket thiếu hay sai ở đâu>"`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<test liên quan agent đã chạy: kết quả>" --kiem-bang "<được kiểm bằng gì>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het`,
+  `${R}tf-lo.mjs" giay-chang "<lô>" --ticket <NN> --json`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>"`,
+  `${R}tf-lo.mjs" bao-cao-thu "<lô>" --json`,
+  `${R}tf-lo.mjs" tong-hop "<lô>" --json`,
+];
+
+/** Lệnh công cụ có tham số (không tính dòng chỉ nêu tên công cụ) của văn bản, theo thứ tự xuất hiện, không trùng. */
+function toolCommands(text) {
+  const all = [...text.matchAll(/(?:```[^\n]*\n([\s\S]*?)```|`(node "\$\{CLAUDE_PLUGIN_ROOT\}[^`]*)`)/g)]
+    .flatMap((m) => (m[1] ?? m[2]).split('\n'))
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith(R) && /\.mjs" \S/.test(l));
+  return [...new Set(all)];
+}
+
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+
+function sh(command, cwd) {
+  const env = { ...cleanEnv(), CLAUDE_PLUGIN_ROOT: PACKAGE_ROOT, PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}` };
+  const r = spawnSync('sh', ['-c', command], { cwd, env, encoding: 'utf8' });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+const MAP = '# Bản đồ\n\n**Commit:** abcdef1\n\n## Mã\n\n**Đường dẫn:** lib/\n**Mô tả:** mã\n';
+const TICKET = '# 1: Chức năng\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** dang-chay\n\n- [ ] tiêu chí một\n';
+
+/** Repo tạm có cấu hình, lô `lo-thu` với ticket 01 đang chạy, spec và bản đồ. */
+function makeRepo(t) {
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-khoa-loi-chinh-')));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(repo, '.git'));
+  fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main' }));
+  const lot = path.join(repo, '.scratch', 'lo-thu', 'issues');
+  fs.mkdirSync(lot, { recursive: true });
+  const file = path.join(lot, '01-chuc-nang.md');
+  fs.writeFileSync(file, TICKET);
+  fs.writeFileSync(path.join(repo, '.scratch', 'lo-thu', 'spec.md'), '# spec\n');
+  const map = path.join(repo, 'ban-do.md');
+  fs.writeFileSync(map, MAP);
+  return { repo, lot, file, map };
+}
+
+/** Điền chỗ giữ chỗ bằng giá trị thử hợp lệ. */
+function fill(command, env) {
+  const values = [
+    ['<lô>/<tệp>', env.file],
+    ['<lô>', env.lot],
+    ['<bản-đồ>', env.map],
+    ['<NN>', '01'],
+    ['<N>', '2'],
+    ['<f>', 'lo-thu'],
+    ['<chặng>', 'thuc-hien'],
+    ['<loại>', 'review'],
+    ['<xanh|do>', 'xanh'],
+    ['<số lần đã sửa>', env.sua ?? '0'],
+    ['<tệp>,<tệp>…', 'lib/a.mjs,lib/b.mjs'],
+    ['<lý do một dòng, tối đa 200 ký tự>', 'thiếu test ca rỗng'],
+    ['<worktree>', path.join(env.repo, 'wt')],
+    ['<lý-do-trượt>', 'test đỏ'],
+    ['<reason>', 'chờ ticket 02'],
+    ['<ticket thiếu hay sai ở đâu>', 'tiêu chí hai lệch code'],
+    ['<test liên quan agent đã chạy: kết quả>', 'test a: xanh'],
+    ['<được kiểm bằng gì>', 'review độc lập'],
+    ['<ghi chú không chặn>', 'không có'],
+    ['<model>', 'sonnet'],
+    ['<lý do trượt lần cuối>', 'review trượt'],
+    ['<kết quả test>', 'đỏ'],
+    ['<kết luận review>', 'TRƯỢT'],
+  ];
+  let out = command;
+  for (const [k, v] of values) out = out.replaceAll(k, v);
+  assert.doesNotMatch(out, /<[^>\n]+>/, `còn chỗ giữ chỗ chưa thay trong: ${out}`);
+  return out;
+}
+
+/** Tiền đề của lệnh (lệnh khác phải chạy trước trên cùng lô), theo tên lệnh-con và trạng thái cần có. */
+function preludes(command) {
+  const pre = [];
+  if (/ dong-chang /.test(command)) pre.push(command.replace(' dong-chang ', ' mo-chang '));
+  if (/ dong-cho /.test(command)) pre.push(command.replace(' dong-cho ', ' mo-cho '));
+  if (/ ket-thuc-kiem /.test(command)) pre.push(`${R}tf-lo.mjs" bat-dau-kiem "<lô>"`);
+  if (/--trang-thai hong/.test(command)) pre.push(`${R}tf-lo.mjs" ghi-truot "<lô>" --ticket <NN> --loai <loại> --ly-do "<lý do một dòng, tối đa 200 ký tự>"`);
+  return pre;
+}
+
+/** Chạy từng lệnh trên lô tạm riêng (kèm tiền đề); trả danh sách lệnh không thoát 0. */
+function failingCommands(commands, t) {
+  const failures = [];
+  for (const cmd of commands) {
+    const env = makeRepo(t);
+    const full = fill(cmd, env);
+    for (const p of preludes(cmd)) {
+      const r = sh(fill(p, env), env.repo);
+      assert.equal(r.status, 0, `tiền đề ${p}\n${r.out}`);
+    }
+    const r = sh(full, env.repo);
+    if (r.status !== 0) failures.push({ cmd, status: r.status, out: r.out.slice(0, 300) });
+  }
+  return failures;
+}
+
+test('lời chính còn đủ mọi lệnh gọi công cụ đã có, không bỏ và không đổi lệnh nào', () => {
+  const found = toolCommands(MAIN);
+  for (const cmd of EXPECTED) assert.ok(found.includes(cmd), `lời chính mất lệnh: ${cmd}`);
+  assert.deepEqual(found.filter((c) => !EXPECTED.includes(c)), [], 'lời chính có lệnh công cụ lạ so với danh sách đã khóa');
+});
+
+test('mọi lệnh gọi công cụ trong lời chính lấy ra và chạy thật trên lô tạm, thoát 0', (t) => {
+  assert.deepEqual(failingCommands(toolCommands(MAIN), t), []);
+});
+
+test('lệnh bị gõ sai tên hay tuỳ chọn thì chạy đỏ (mã thoát 2), nên phép thử lệnh có răng', (t) => {
+  const wrongName = toolCommands(MAIN).map((c) => c.replace('" frontier "', '" frontierr "'));
+  assert.ok(failingCommands(wrongName, t).some((f) => f.cmd.includes('frontierr') && f.status === 2));
+  const wrongFlag = toolCommands(MAIN).map((c) => c.replace('--song-song', '--song-songg'));
+  assert.ok(failingCommands(wrongFlag, t).some((f) => f.cmd.includes('--song-songg') && f.status === 2));
+  const wrongLoai = toolCommands(MAIN).map((c) => c.replace('--ticket <NN> --loai', '--ticket <NN> --loaii'));
+  assert.ok(failingCommands(wrongLoai, t).some((f) => f.cmd.includes('--loaii') && f.status !== 0));
+});

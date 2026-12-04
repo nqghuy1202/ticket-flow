@@ -2,9 +2,9 @@
 
 Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec, chia ticket lát cắt dọc, giao từng ticket cho một agent trong worktree riêng có cổng kiểm hai tầng (từng ticket qua review độc lập; cả đợt gộp qua một lượt kiểm đầy đủ trên nhánh lô), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
-**Phiên bản hiện tại:** 0.4.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
+**Phiên bản hiện tại:** 0.5.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
 
-Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, tệp số đo của lô và các lệnh ghi mốc, bắt đầu phiên và gián đoạn và chạy lại sau khi bị ngắt, lý do trượt, thời điểm lượt kiểm đầy đủ, lời lệnh chạy lô tách thành lời chính và bốn tệp tình huống, nâng cấp lên 0.5.0, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
 ## Cài
 
@@ -53,7 +53,7 @@ Ví dụ một dòng cho mỗi lệnh:
 
 - **Bộ quy tắc giao diện** ([docs/quy-tac-giao-dien.md](docs/quy-tac-giao-dien.md), GD-1 đến GD-5): bộ quy tắc mặc định cho web trên màn hình máy tính (từ 1280 trở lên), áp cho ticket đổi phần hiển thị khi cấu hình `repo.webUi` bật. Tệp hướng dẫn agent của repo đích thắng khi mâu thuẫn. Cách ghi đè và vai trò của hai agent ở [hướng dẫn](docs/huong-dan.md).
 - **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (5). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
-- **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng và loại lý do trượt (hook, test, review, xung đột, thiếu commit). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so với mục tiêu đo được: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket. Cách đọc ở mục "Số đo và mục tiêu 5 đến 7 phút" của [hướng dẫn](docs/huong-dan.md).
+- **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng, loại và lý do của từng lần trượt (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so với mục tiêu đo được: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket. Cách đọc ở mục "Số đo và mục tiêu 5 đến 7 phút" của [hướng dẫn](docs/huong-dan.md).
 
 ## Chạy lô nhanh hơn
 
@@ -78,6 +78,17 @@ Ví dụ một dòng cho mỗi lệnh:
 - **Vòng tự thử cuối lô và báo cáo thử:** hết việc của agent, người điều phối tự thử các kịch bản trên nhánh lô, ghi `bao-cao-thu.json`, viết ticket sửa cho lỗi do lô gây ra (tối đa `maxFixTickets` cho mỗi mã lỗi), rồi `/ticket-flow:review` báo kết quả vòng thử.
 - **Ba loại ticket cần người:** duyệt, kiểm mắt sau vòng tự thử, việc ngoài repo; việc soạn review bảo mật và hướng dẫn vận hành chia cho agent.
 - **Gói không làm:** dựng môi trường thử, đổi hook commit của dự án.
+
+## Rút ngắn thời gian lô
+
+Điều gói thêm để số đo của lô không mất khi bị ngắt, biết vì sao ticket trượt, lời lệnh chạy lô gọn hơn và chọn được lúc kiểm đầy đủ (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
+
+- **Tệp số đo của lô:** người điều phối không xem đồng hồ; mỗi mốc (chặng, chờ, tạm dừng, sự cố treo, mốc lô, lượt kiểm đầy đủ) do một lệnh của `bin/tf-lo.mjs` ghi, công cụ tự lấy giờ và ghi xuống `so-do-lo.json` trong thư mục lô. `tf-lo ghi` tự tính số giây từng chặng từ tệp đó.
+- **Bắt đầu phiên và gián đoạn:** `bat-dau-phien` ở đầu mỗi lần chạy lô đóng mốc còn mở của phiên trước và ghi khoảng bị ngắt là gián đoạn, tách khỏi mọi chặng. Phần việc agent làm sau mốc cuối cùng trên đĩa bị tính vào gián đoạn, nên số đo của ticket bị ngắt có thể thấp hơn thực tế.
+- **Lý do trượt:** mỗi lần trượt có loại và một dòng lý do (`ghi-truot`), hiện trong mục kết quả của ticket, trong phần tổng hợp của lô và trong `/ticket-flow:review`; công cụ từ chối ghi kết quả cuối khi số lần trượt không khớp số lần sửa.
+- **Thời điểm lượt kiểm đầy đủ:** trường `fullCheckTiming` (`moi-dot`) mặc định kiểm sau mỗi đợt gộp; đặt `cuoi-lo` cho repo có bộ kiểm nặng để kiểm một lần cuối lô (cái giá của `cuoi-lo` nêu ở hướng dẫn). `/ticket-flow:setup` hỏi trường này.
+- **Lời lệnh chạy lô gọn:** lời chính của `/ticket-flow:begin` giữ đường đi thường gặp; bốn tình huống ít gặp (vòng tự thử, tài liệu ghép cuối lô, phát hiện treo và tạm dừng, chạy lại sau khi bị ngắt) nằm ở bốn tệp trong `docs/begin/`, không thành lệnh mới.
+- **Nâng cấp:** các tham số thời gian cũ của `tf-lo ghi` và `tf-lo moc-lo` đã bỏ; lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản. Chi tiết ở mục "Nâng cấp lên 0.5.0" của hướng dẫn.
 
 ## Model theo chặng
 

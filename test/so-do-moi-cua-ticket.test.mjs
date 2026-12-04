@@ -34,7 +34,6 @@ const TICKET = `# 06: Số đo mới
 
 // Tổng năm chặng = 405; chặng dài nhất là "sửa lại" (200).
 const DURATIONS = { implement: 120, test: 30, review: 45, merge: 10, fix: 200 };
-const PHASE_ARGS = ['--tg-thuc-hien', '120', '--tg-test', '30', '--tg-review', '45', '--tg-gop', '10', '--tg-sua-lai', '200'];
 const NO_EXTRA = { waitSeconds: null, pausedSeconds: null, hangs: null, overTarget: null, verifiedBy: null };
 
 const countResults = (text) => text.split(/\r?\n/).filter((l) => /^#{2,6}\s+(Kết quả|Result|Results)\s*$/i.test(l)).length;
@@ -73,6 +72,27 @@ function run(args) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
+/** Chạy một lệnh-con ghi mốc của công cụ trên thư mục lô `dir` và kiểm đã ghi được. */
+function mark(dir, command, ...args) {
+  const r = run([command, dir, ...args]);
+  assert.equal(r.code, 0, `${command} ${args.join(' ')}: ${r.stderr.split('\n\n')[0]}`);
+  return r;
+}
+
+/**
+ * Ghi vào tệp số đo của lô (cạnh tệp ticket 06) các chặng: thực hiện 150, review 45, gộp 10, sửa lại `fix`.
+ * Chặng test không có mốc nên là 0; tổng 405 khi sửa lại 200. Giờ cố định.
+ */
+function recordPhases(file, { fix = 200 } = {}) {
+  const dir = path.dirname(file);
+  let at = 1000;
+  for (const [name, seconds] of [['thuc-hien', 150], ['review', 45], ['gop', 10], ['sua-lai', fix]]) {
+    mark(dir, 'mo-chang', '--ticket', '6', '--chang', name, '--gio', String(at));
+    mark(dir, 'dong-chang', '--ticket', '6', '--chang', name, '--gio', String(at + seconds));
+    at += seconds;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tiêu chí 1: chờ, tạm dừng, sự cố treo ghi rồi đọc lại; tổng làm vẫn chỉ là tổng năm chặng.
 
@@ -108,16 +128,26 @@ test('chỉ ghi chờ (không ghi tạm dừng) thì tạm dừng đọc lại l
   assert.equal(twice.split('\n').filter((l) => l.startsWith('- Chờ và tạm dừng')).length, 1);
 });
 
-test('ghi qua lệnh: --tg-cho, --tg-tam-dung, --treo ghi vào mục kết quả, in JSON, tổng làm không đổi', (t) => {
-  const { file } = makeTicket(t);
-  const r = run(['ghi', file, '--trang-thai', 'dat', ...PHASE_ARGS, '--tg-cho', '40', '--tg-tam-dung', '900', '--treo', '1,610', '--json']);
+test('ghi lấy chờ, tạm dừng, sự cố treo từ tệp số đo (mo-cho, tam-dung, ghi-treo), ghi vào mục kết quả, in JSON; chờ và tạm dừng không cộng vào tổng làm', (t) => {
+  const { dir, file } = makeTicket(t);
+  recordPhases(file);
+  mark(dir, 'mo-cho', '--ticket', '6', '--gio', '3000');
+  mark(dir, 'dong-cho', '--ticket', '6', '--gio', '3040');
+  // Tạm dừng tính cho ticket có chặng mở lúc đó: mở thêm một khoảng của chặng thực hiện (sau mọi mốc khác), tạm dừng 900 giây rồi đóng.
+  mark(dir, 'mo-chang', '--ticket', '6', '--chang', 'thuc-hien', '--gio', '4000');
+  mark(dir, 'tam-dung', '--gio', '4010');
+  mark(dir, 'chay-tiep', '--gio', '4910');
+  mark(dir, 'dong-chang', '--ticket', '6', '--chang', 'thuc-hien', '--gio', '4920');
+  mark(dir, 'ghi-treo', '--ticket', '6', '--giay', '610');
+  const r = run(['ghi', file, '--trang-thai', 'dat', '--sua', '0', '--muc-tieu', '100000', '--json']);
   assert.equal(r.code, 0, r.stderr);
   const json = JSON.parse(r.stdout);
   assert.equal(json.waitSeconds, 40);
   assert.equal(json.pausedSeconds, 900);
   assert.deepEqual(json.hangs, { count: 1, seconds: 610 });
   const text = fs.readFileSync(file, 'utf8');
-  assert.equal(readMetrics(text).timing.total, 405);
+  const phases = Object.values(json.durations).reduce((a, b) => a + b, 0);
+  assert.equal(readMetrics(text).timing.total, phases, 'tổng làm là tổng năm chặng, không gồm chờ và tạm dừng');
   assert.deepEqual(readExtraMetrics(text), { ...NO_EXTRA, waitSeconds: 40, pausedSeconds: 900, hangs: { count: 1, seconds: 610 } });
 });
 
@@ -159,34 +189,39 @@ test('hai chặng dài bằng nhau thì chọn chặng đứng trước theo th�
 test('ghi qua lệnh: --muc-tieu thắng cấu hình; không có cấu hình thì mặc định 420; cấu hình của repo được dùng', (t) => {
   // Tổng 405: dưới mặc định 420, nên không có dòng.
   const plain = makeTicket(t);
-  assert.equal(run(['ghi', plain.file, '--trang-thai', 'dat', ...PHASE_ARGS]).code, 0);
+  recordPhases(plain.file);
+  assert.equal(run(['ghi', plain.file, '--trang-thai', 'dat', '--sua', '0']).code, 0);
   assert.ok(!fs.readFileSync(plain.file, 'utf8').includes('Vượt mục tiêu'));
 
   // --muc-tieu 300: có dòng, JSON nêu chặng dài nhất.
   const flag = makeTicket(t);
-  const rf = run(['ghi', flag.file, '--trang-thai', 'dat', ...PHASE_ARGS, '--muc-tieu', '300', '--json']);
+  recordPhases(flag.file);
+  const rf = run(['ghi', flag.file, '--trang-thai', 'dat', '--sua', '0', '--muc-tieu', '300', '--json']);
   assert.equal(rf.code, 0, rf.stderr);
   assert.deepEqual(JSON.parse(rf.stdout).overTarget, { phase: 'fix', seconds: 200, total: 405, target: 300 });
   assert.deepEqual(readExtraMetrics(fs.readFileSync(flag.file, 'utf8')).overTarget, { phase: 'fix', seconds: 200, total: 405, target: 300 });
 
   // Cấu hình repo ticketTargetSeconds 100 → có dòng; --muc-tieu 1000 ghi đè → không có dòng.
   const repo = makeRepoTicket(t, { ticketTargetSeconds: 100 });
-  assert.equal(run(['ghi', repo.file, '--trang-thai', 'dat', ...PHASE_ARGS]).code, 0);
+  recordPhases(repo.file);
+  assert.equal(run(['ghi', repo.file, '--trang-thai', 'dat', '--sua', '0']).code, 0);
   assert.equal(readExtraMetrics(fs.readFileSync(repo.file, 'utf8')).overTarget.target, 100);
-  assert.equal(run(['ghi', repo.file, '--trang-thai', 'dat', ...PHASE_ARGS, '--muc-tieu', '1000']).code, 0);
+  assert.equal(run(['ghi', repo.file, '--trang-thai', 'dat', '--sua', '0', '--muc-tieu', '1000']).code, 0);
   assert.equal(readExtraMetrics(fs.readFileSync(repo.file, 'utf8')).overTarget, null);
 
   // Repo có `.git` nhưng không có tệp cấu hình: mặc định 420 (tổng 505 > 420).
   const bare = makeRepoTicket(t);
-  assert.equal(run(['ghi', bare.file, '--trang-thai', 'dat', ...PHASE_ARGS.slice(0, -1), '300']).code, 0);
+  recordPhases(bare.file, { fix: 300 });
+  assert.equal(run(['ghi', bare.file, '--trang-thai', 'dat', '--sua', '0']).code, 0);
   assert.equal(readExtraMetrics(fs.readFileSync(bare.file, 'utf8')).overTarget.target, 420);
 });
 
 test('ghi: --muc-tieu không phải số lớn hơn 0 bị từ chối (thoát 2, tệp không đổi)', (t) => {
   const { file } = makeTicket(t);
+  recordPhases(file);
   const before = fs.readFileSync(file, 'utf8');
   for (const v of ['0', 'abc', '-5', '1e3']) {
-    const r = run(['ghi', file, '--trang-thai', 'dat', ...PHASE_ARGS, `--muc-tieu=${v}`]);
+    const r = run(['ghi', file, '--trang-thai', 'dat', '--sua', '0', `--muc-tieu=${v}`]);
     assert.equal(r.code, 2, v);
     assert.match(r.stderr, /--muc-tieu phải là số giây/);
   }
@@ -215,18 +250,21 @@ test('loại lạ vẫn bị báo lỗi kèm danh sách hợp lệ có cả kiem
   assert.match(r.errors[0], /kiem-dot-gop/);
 });
 
-test('ghi qua lệnh: --truot nhận kiem-dot-gop và dạng có dấu; loại lạ thoát 2 kèm danh sách hợp lệ', (t) => {
-  const { file } = makeTicket(t);
-  const r = run(['ghi', file, '--trang-thai', 'dat', '--truot', 'kiem-dot-gop,kiểm đợt gộp,test', '--json']);
+test('ghi-truot nhận kiem-dot-gop và dạng có dấu, ghi lấy các lần trượt đó; loại lạ thoát 2 kèm danh sách hợp lệ', (t) => {
+  const { dir, file } = makeTicket(t);
+  for (const [kind, reason] of [['kiem-dot-gop', 'kiểm đợt gộp đỏ'], ['kiểm đợt gộp', 'kiểm đợt gộp đỏ lần hai'], ['test', 'test đỏ']]) {
+    mark(dir, 'ghi-truot', '--ticket', '6', '--loai', kind, '--ly-do', reason);
+  }
+  const r = run(['ghi', file, '--trang-thai', 'dat', '--sua', '3', '--json']);
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout).failures, ['merge-check', 'merge-check', 'test']);
   assert.deepEqual(readMetrics(fs.readFileSync(file, 'utf8')).failures, ['merge-check', 'merge-check', 'test']);
 
-  const before = fs.readFileSync(file, 'utf8');
-  const bad = run(['ghi', file, '--trang-thai', 'dat', '--truot', 'kiem-gop']);
+  const before = fs.readFileSync(path.join(dir, 'so-do-lo.json'), 'utf8');
+  const bad = run(['ghi-truot', dir, '--ticket', '6', '--loai', 'kiem-gop', '--ly-do', 'x']);
   assert.equal(bad.code, 2);
-  assert.match(bad.stderr, /loại lý do trượt không có: "kiem-gop" \(hợp lệ: hook, test, review, xung-dot, thieu-commit, kiem-dot-gop\)/);
-  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  assert.match(bad.stderr, /"kiem-gop"[^\n]*hook, test, review, xung-dot, thieu-commit, kiem-dot-gop/);
+  assert.equal(fs.readFileSync(path.join(dir, 'so-do-lo.json'), 'utf8'), before);
 });
 
 // ---------------------------------------------------------------------------
@@ -266,33 +304,32 @@ test('thời gian âm hoặc không phải số bị từ chối ở phần logi
   assert.equal(validateMetrics({ waitSeconds: 0, pausedSeconds: 0, hangs: { count: 0, seconds: 0 } }).ok, true, '0 hợp lệ');
 });
 
-test('ghi: --tg-cho, --tg-tam-dung, --treo sai bị từ chối với mã thoát 2 và không ghi', (t) => {
-  const { file } = makeTicket(t);
+test('chờ, tạm dừng, sự cố treo sai giờ hay sai số giây bị từ chối với mã thoát 2 và không ghi tệp số đo', (t) => {
+  const { dir, file } = makeTicket(t);
   const before = fs.readFileSync(file, 'utf8');
   const cases = [
-    [['--tg-cho=-3'], /--tg-cho phải là số giây/],
-    [['--tg-cho', 'abc'], /--tg-cho phải là số giây/],
-    [['--tg-tam-dung=-1'], /--tg-tam-dung phải là số giây/],
-    [['--tg-tam-dung', '1e3'], /--tg-tam-dung phải là số giây/],
-    [['--treo', 'abc'], /--treo phải có dạng/],
-    [['--treo', '2'], /--treo phải có dạng/],
-    [['--treo=-1,5'], /--treo phải có dạng/],
-    [['--treo', '1,-5'], /--treo phải có dạng/],
-    [['--treo', '1.5,5'], /--treo phải có dạng/],
-    [['--treo', '0,5'], /không có lần treo nào/],
+    [['mo-cho', '--ticket', '6', '--gio=-3'], /--gio/],
+    [['mo-cho', '--ticket', '6', '--gio', 'abc'], /--gio/],
+    [['tam-dung', '--gio=-1'], /--gio/],
+    [['tam-dung', '--gio', '1e3'], /--gio/],
+    [['ghi-treo', '--ticket', '6', '--giay', 'abc'], /--giay phải là số giây/],
+    [['ghi-treo', '--ticket', '6', '--giay=-1'], /--giay phải là số giây/],
+    [['ghi-treo', '--ticket', '6'], /--giay/],
+    [['ghi-treo', '--ticket', '9', '--giay', '5'], /không có trong lô/],
   ];
   for (const [args, pattern] of cases) {
-    const r = run(['ghi', file, '--trang-thai', 'dat', ...args]);
+    const r = run([args[0], dir, ...args.slice(1)]);
     assert.equal(r.code, 2, args.join(' '));
     assert.match(r.stderr, pattern, args.join(' '));
   }
   assert.equal(fs.readFileSync(file, 'utf8'), before);
+  assert.deepEqual(fs.readdirSync(dir), ['06-t.md'], 'không tạo tệp số đo');
 });
 
-test('--help của ghi nêu mọi tuỳ chọn mới và loại lý do mới', () => {
+test('--help của công cụ nêu các lệnh ghi chờ, tạm dừng, treo, các tuỳ chọn còn lại của ghi và loại lý do mới', () => {
   const r = run(['--help']);
   assert.equal(r.code, 0);
-  for (const opt of ['--tg-cho', '--tg-tam-dung', '--treo', '--kiem-bang', '--muc-tieu', 'kiem-dot-gop', 'ticketTargetSeconds']) {
+  for (const opt of ['mo-cho', 'dong-cho', 'tam-dung', 'chay-tiep', 'ghi-treo', '--kiem-bang', '--muc-tieu', 'kiem-dot-gop', 'ticketTargetSeconds']) {
     assert.ok(r.stdout.includes(opt), `--help thiếu ${opt}`);
   }
 });

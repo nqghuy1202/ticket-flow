@@ -150,6 +150,13 @@ test('tổng hợp lô mẫu: trung bình, trung vị, tỉ lệ đạt ngay, s�
     firstPassRate: 0.33,
     failuresByKind: { hook: 1, test: 1, review: 1, conflict: 1, 'no-commit': 1, 'merge-check': 0 },
     failureTotal: 5,
+    failureReasons: [
+      { kind: 'hook', reason: null, tickets: [2] },
+      { kind: 'test', reason: null, tickets: [2] },
+      { kind: 'review', reason: null, tickets: [3] },
+      { kind: 'conflict', reason: null, tickets: [3] },
+      { kind: 'no-commit', reason: null, tickets: [3] },
+    ],
   });
 });
 
@@ -164,6 +171,7 @@ test('trung vị của số chẵn ticket là trung bình hai giá trị giữa;
   assert.deepEqual(aggregateMetrics(batchMetrics(readBatch(none).tickets, none)), {
     finished: 2, measured: 0, unmeasured: [1, 2], timed: 0, meanSeconds: null, medianSeconds: null,
     firstPass: 0, firstPassRate: null, failuresByKind: { hook: 0, test: 0, review: 0, conflict: 0, 'no-commit': 0, 'merge-check': 0 }, failureTotal: 0,
+    failureReasons: [],
   });
 });
 
@@ -195,52 +203,71 @@ function run(args) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-test('ghi nhận --tg-* và --truot, ghi đúng vào mục kết quả, in JSON số đo; đọc lại bằng tong-hop', (t) => {
+/** Ghi một mốc bằng lệnh-con của công cụ (giờ cố định) và kiểm đã ghi được. */
+function mark(dir, args) {
+  const r = run([args[0], dir, ...args.slice(1)]);
+  assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr.split('\n\n')[0]}`);
+}
+
+/** Mở rồi đóng một chặng của một ticket giữa hai giờ cố định. */
+function phase(dir, ticket, name, from, to) {
+  mark(dir, ['mo-chang', '--ticket', String(ticket), '--chang', name, '--gio', String(from)]);
+  mark(dir, ['dong-chang', '--ticket', String(ticket), '--chang', name, '--gio', String(to)]);
+}
+
+test('ghi lấy số đo từ tệp số đo (mo-chang, dong-chang, ghi-truot), ghi đúng vào mục kết quả, in JSON số đo; đọc lại bằng tong-hop', (t) => {
   const dir = makeDir(t, [ticketFile('01', 'ready-for-agent'), ticketFile('02', 'ready-for-agent')]);
   const f1 = path.join(dir, '01-t.md');
   const f2 = path.join(dir, '02-t.md');
-  const r1 = run(['ghi', f1, '--trang-thai', 'dat', '--tg-thuc-hien', '100', '--tg-test', '20', '--tg-review', '30', '--tg-gop', '5', '--tg-sua-lai', '45', '--truot', 'hook,xung-dot', '--json']);
+  // Ticket 01: thực hiện 100, review 30, gộp 5, sửa lại 45; hai lần trượt (hook, xung đột) có lý do. Chặng test không có mốc, luôn 0.
+  phase(dir, 1, 'thuc-hien', 1000, 1100);
+  phase(dir, 1, 'review', 1100, 1130);
+  phase(dir, 1, 'gop', 1130, 1135);
+  phase(dir, 1, 'sua-lai', 1135, 1180);
+  mark(dir, ['ghi-truot', '--ticket', '1', '--loai', 'hook', '--ly-do', 'hook chặn lúc gộp']);
+  mark(dir, ['ghi-truot', '--ticket', '1', '--loai', 'xung-dot', '--ly-do', 'xung đột ở tệp dùng chung']);
+  const r1 = run(['ghi', f1, '--trang-thai', 'dat', '--sua', '2', '--json']);
   assert.equal(r1.code, 0, r1.stderr);
   const j1 = JSON.parse(r1.stdout);
-  assert.deepEqual(j1.durations, { implement: 100, test: 20, review: 30, merge: 5, fix: 45 });
+  assert.deepEqual(j1.durations, { implement: 100, test: 0, review: 30, merge: 5, fix: 45 });
   assert.deepEqual(j1.failures, ['hook', 'conflict']);
   assert.deepEqual(readMetrics(fs.readFileSync(f1, 'utf8')), {
-    timing: { implement: 100, test: 20, review: 30, merge: 5, fix: 45, total: 200 },
+    timing: { implement: 100, test: 0, review: 30, merge: 5, fix: 45, total: 180 },
     failures: ['hook', 'conflict'],
   });
 
-  // --truot "" = ghi rõ không trượt lần nào; ghi hai lần vẫn một mục kết quả.
+  // Ticket 02: không trượt lần nào; ghi hai lần vẫn một mục kết quả.
   assert.equal(run(['ghi', f2, '--trang-thai', 'dang-chay']).code, 0);
-  assert.equal(run(['ghi', f2, '--trang-thai', 'dat', '--tg-thuc-hien', '50.5', '--truot', '']).code, 0);
+  phase(dir, 2, 'thuc-hien', 2000, 2051);
+  assert.equal(run(['ghi', f2, '--trang-thai', 'dat', '--sua', '0']).code, 0);
   const text2 = fs.readFileSync(f2, 'utf8');
   assert.equal(countResults(text2), 1);
-  assert.deepEqual(readMetrics(text2), { timing: { implement: 50.5, total: 50.5 }, failures: [] });
+  assert.deepEqual(readMetrics(text2), { timing: { implement: 51, test: 0, review: 0, merge: 0, fix: 0, total: 51 }, failures: [] });
 
   const out = JSON.parse(run(['tong-hop', dir, '--json']).stdout);
   assert.equal(out.ok, true);
   assert.deepEqual(out.summary.unmeasured, []);
-  assert.equal(out.summary.meanSeconds, 125.25);
+  assert.equal(out.summary.meanSeconds, 115.5);
   assert.equal(out.summary.firstPass, 1);
   assert.deepEqual(out.summary.failuresByKind, { hook: 1, test: 0, review: 0, conflict: 1, 'no-commit': 0, 'merge-check': 0 });
   assert.deepEqual(out.tickets.map((x) => x.number), [1, 2]);
-  assert.deepEqual(out.tickets[0].timing.total, 200);
+  assert.deepEqual(out.tickets[0].timing.total, 180);
 });
 
-test('ghi: số giây không phải số không âm, loại lý do lạ bị từ chối (thoát 2, tệp không đổi)', (t) => {
+test('ghi: số đo không còn truyền qua tham số (giá trị sai hay đúng đều thoát 2, tệp không đổi); loại lý do lạ bị từ chối ở ghi-truot', (t) => {
   const dir = makeDir(t, [ticketFile('01', 'ready-for-agent')]);
   const f = path.join(dir, '01-t.md');
   const before = fs.readFileSync(f, 'utf8');
-  for (const args of [
-    ['--tg-test=-3'],
-    ['--tg-test', 'abc'],
-    ['--tg-gop', '1e3'],
-    ['--truot', 'hook,lười'],
-  ]) {
+  for (const args of [['--tg-test=-3'], ['--tg-test', 'abc'], ['--tg-gop', '1e3'], ['--tg-gop', '3'], ['--truot', 'hook,lười']]) {
     const r = run(['ghi', f, '--trang-thai', 'dat', ...args]);
     assert.equal(r.code, 2, args.join(' '));
-    assert.match(r.stderr, /--tg-test phải là số giây|--tg-gop phải là số giây|loại lý do trượt không có: "lười"/);
+    assert.match(r.stderr.split('\n\n')[0], /đã bỏ khỏi lệnh-con ghi/);
   }
+  const bad = run(['ghi-truot', dir, '--ticket', '1', '--loai', 'lười', '--ly-do', 'x']);
+  assert.equal(bad.code, 2);
+  assert.match(bad.stderr.split('\n\n')[0], /lười/);
   assert.equal(fs.readFileSync(f, 'utf8'), before);
+  assert.ok(!fs.existsSync(path.join(dir, 'so-do-lo.json')), 'lần ghi-truot sai không tạo tệp số đo');
 });
 
 test('lệnh ghi cũ không truyền số đo vẫn chạy như cũ: không thêm dòng số đo', (t) => {

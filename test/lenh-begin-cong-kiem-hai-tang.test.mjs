@@ -333,27 +333,29 @@ test('kết quả đạt và hỏng ghi ticket được kiểm bằng gì (--kie
 test('lệnh ghi đạt của tài liệu chạy được thật và ghi dòng "Được kiểm bằng" (chạy CLI trên ticket tạm)', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-cong-kiem-ghi-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const file = path.join(dir, 'dat.md');
+  // Tệp ticket nằm trong thư mục lô: hai lần trượt ghi bằng lệnh ghi-truot của văn bản, rồi lệnh ghi đạt của văn bản.
+  const file = path.join(dir, '01-mau.md');
   fs.writeFileSync(file, '# 01: Mẫu\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** ready-for-agent\n\n- [ ] tiêu chí một\n');
+  const cli = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
+  const tokenize = (s) => [...s.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+  const truot = /tf-lo\.mjs"\s+(ghi-truot[^`\n]*)/.exec(TEXT)[1];
+  for (const [loai, lyDo] of [['review', 'thiếu test'], ['kiem-dot-gop', 'test đỏ sau gộp']]) {
+    const t = tokenize(truot.replace('"<lô>"', 'LO').replace('<NN>', '1').replace('<loại>', loai).replace(/"<lý do[^"]*"/, '"X"'));
+    t[1] = dir;
+    t[t.indexOf('X')] = lyDo;
+    const w = spawnSync(process.execPath, [cli, ...t], { encoding: 'utf8', env: cleanEnv() });
+    assert.equal(w.status, 0, `${w.stdout}${w.stderr}`);
+  }
   const values = {
-    '<số lần đã sửa>': '1',
-    '<s-thực-hiện>': '10',
-    '<s-test>': '20',
-    '<s-review>': '30',
-    '<s-gộp>': '5',
-    '<s-sửa-lại>': '0',
-    '<s-chờ>': '0',
-    '<s-tạm-dừng>': '0',
-    '<số-lần-treo>,<tổng-giây-treo>': '0,0',
-    '<loại-lý-do-các-lần-trượt>': 'review,kiem-dot-gop',
+    '<số lần đã sửa>': '2',
     '<được kiểm bằng gì>': 'review độc lập ĐẠT; test liên quan; commit qua hook; lượt kiểm đầy đủ chạy sau đợt gộp',
   };
   let line = ghiCalls(TEXT).find((c) => c.status === 'dat').line;
   for (const [k, v] of Object.entries(values)) line = line.replaceAll(k, v);
   line = line.replace(/<[^>]+>/g, 'x');
-  const args = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+  const args = tokenize(line);
   args[0] = file;
-  const r = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
+  const r = spawnSync(process.execPath, [cli, 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   const written = fs.readFileSync(file, 'utf8');
   assert.equal(readExtraMetrics(written).verifiedBy, values['<được kiểm bằng gì>']);
