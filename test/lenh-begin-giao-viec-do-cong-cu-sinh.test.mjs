@@ -241,7 +241,7 @@ const RULES = [
   { label: 'người điều phối không thêm sự kiện về code', tests: [/Không thêm sự kiện về code vào lời giao việc/, /Mọi sự kiện về code nằm trong tệp ticket/, /không viết thêm câu nào trước, giữa hay sau đầu ra/] },
   { label: 'thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', tests: [/Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc/] },
   { label: 'nêu các trường hợp ticket thiếu hay sai', tests: [/lệnh `giao-viec` thoát khác 0 vì chính tệp ticket/, /lệch với code thật/, /agent thực hiện báo ticket lệch code/, /mục "Đối chiếu sự kiện" của kết luận review/] },
-  { label: 'cách xử lý: không giao, ghi cần người kèm lý do, giữ worktree, nói với người dùng', tests: [/không giao agent và không giao lượt kế tiếp/, /--trang-thai can-nguoi --ly-do/, /giữ nguyên worktree và nhánh ticket/, /nói với người dùng ticket nào sai ở đâu/] },
+  { label: 'cách xử lý: không giao, ghi cần người kèm lý do, chuyển về nhánh lô giữ nhánh ticket, nói với người dùng', tests: [/không giao agent và không giao lượt kế tiếp/, /--trang-thai can-nguoi --ly-do/, /rời nhánh ticket như bước 3 mục 6 \(chuyển về nhánh lô, giữ nhánh ticket\)/, /nói với người dùng ticket nào sai ở đâu/] },
   { label: 'ticket phụ thuộc chờ, không bi-chan; ticket khác chạy tiếp', tests: [/Ticket phụ thuộc vào nó chờ, không ghi `bi-chan`; ticket khác chạy tiếp/] },
   { label: 'phần trích bản đồ riêng của repo chỉ đi qua --trich-them', tests: [/chỉ đi qua `--trich-them`: chép NGUYÊN VĂN/, /Không có chỗ nào khác để thêm phần trích/, /Phần người điều phối thêm \(không do công cụ sinh từ ticket\)/] },
 ];
@@ -252,7 +252,7 @@ test('lệnh chạy lô cấm người điều phối thêm sự kiện về cod
     ['người điều phối không thêm sự kiện về code', 'Không thêm sự kiện về code vào lời giao việc', 'Thêm sự kiện về code vào lời giao việc'],
     ['thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', 'KHÔNG vá bằng lời giao việc', 'vá bằng lời giao việc'],
     ['nêu các trường hợp ticket thiếu hay sai', 'lệch với code thật', 'khác'],
-    ['cách xử lý: không giao, ghi cần người kèm lý do, giữ worktree, nói với người dùng', '--trang-thai can-nguoi', '--trang-thai hong'],
+    ['cách xử lý: không giao, ghi cần người kèm lý do, chuyển về nhánh lô giữ nhánh ticket, nói với người dùng', '--trang-thai can-nguoi', '--trang-thai hong'],
     ['ticket phụ thuộc chờ, không bi-chan; ticket khác chạy tiếp', 'không ghi `bi-chan`', 'ghi `bi-chan`'],
     ['phần trích bản đồ riêng của repo chỉ đi qua --trich-them', 'Không có chỗ nào khác để thêm phần trích', ''],
   ]);

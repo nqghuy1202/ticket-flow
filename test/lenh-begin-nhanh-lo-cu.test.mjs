@@ -40,7 +40,7 @@ function assertDetects(text, points, breaks) {
 
 const HEAD = '4. Kiểm nhánh đích trước khi giao ticket nào.';
 const FF_CMD = 'git -C "<worktree-lô>" merge --ff-only "<đích>"';
-const MERGES_CMD = 'git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"';
+const MERGES_CMD = 'git -C "<worktree-lô>" log --oneline "<đích>..lo/<f>"';
 
 /** Mục 4 của Bước 2 (từ tiêu đề mục tới hết Bước 2). */
 function item4() {
@@ -63,7 +63,7 @@ const LIFT = [
   { label: 'dùng gộp chỉ-tiến-thẳng, đúng một lệnh trong worktree lô', tests: [/`git -C "<worktree-lô>" merge --ff-only "<đích>"`/] },
   { label: 'chỉ tiến thẳng, không commit gộp, không ép buộc, không reset', tests: [/Chỉ tiến thẳng/, /không tạo commit gộp, không ép buộc, không reset, không đổi nhánh đích/] },
   { label: 'chỉ làm trong worktree lô', tests: [/chỉ làm trong worktree lô/] },
-  { label: 'chỉ khi nhánh lô chưa có ticket nào gộp', tests: [/chưa có ticket nào gộp vào: lệnh `git -C "<worktree-lô>" log --merges/] },
+  { label: 'chỉ khi nhánh lô chưa có ticket nào gộp', tests: [/chưa có ticket nào gộp vào: lệnh `git -C "<worktree-lô>" log --oneline/] },
   { label: 'có lý do: nhánh lô cũ đứng ở commit cũ của nhánh đích', tests: [/còn đứng ở commit cũ của nhánh đích/] },
   { label: 'nhánh lô đã có gộp thì giữ nguyên, không đưa lên', tests: [/giữ nguyên nhánh lô, không đưa lên đầu nhánh đích/] },
 ];
@@ -81,10 +81,9 @@ test('lệnh có bước đưa nhánh lô lên đầu nhánh đích: chỉ tiế
   // Thứ tự: dấu hiệu "chưa có gộp" < tiến thẳng < chạy testCommand và hookChecks (bước kiểm nhánh đích).
   const iMerges = item.indexOf(MERGES_CMD);
   const iFf = item.indexOf(FF_CMD);
-  const iTest = item.indexOf('`testCommand` của cấu hình');
-  const iHooks = item.indexOf('`repo.hookChecks`');
+  const iTest = item.indexOf('các lệnh của lượt kiểm đầy đủ');
   assert.ok(iMerges !== -1 && iMerges < iFf, 'phải kiểm "chưa có gộp" rồi mới tiến thẳng');
-  assert.ok(iFf < iTest && iFf < iHooks, 'phải đưa nhánh lô lên trước khi chạy lệnh kiểm nhánh đích');
+  assert.ok(iTest !== -1 && iFf < iTest, 'phải đưa nhánh lô lên trước khi chạy lệnh kiểm nhánh đích');
   // Worktree lô đã có (Bước 2 mục 2) trước khi tiến thẳng trong đó; mọi việc ở Bước 2, trước vòng điều phối.
   const s2 = section(TEXT, 'Bước 2');
   assert.ok(s2.indexOf('git worktree add') !== -1 && s2.indexOf('git worktree add') < s2.indexOf(FF_CMD));
@@ -209,22 +208,20 @@ test('chạy thật: nhánh lô đã có ticket gộp thì bước không chạy
   assert.ok(!fs.existsSync(path.join(g.lot, 'b.txt')));
 });
 
-test('chạy thật: nhánh lô chưa có gộp nhưng lệch khỏi nhánh đích thì lệnh thoát khác 0 và không đổi gì (để lệnh dừng và báo rõ)', (t) => {
+test('chạy thật: nhánh lô đã có ticket gộp tua nhanh (không có commit gộp) thì bước không chạy và nhánh lô đứng nguyên dù nhánh đích đã tiến', (t) => {
   const g = gitSandbox(t);
-  // Nhánh lô có commit riêng (không phải commit gộp) không nằm trong nhánh đích, nhánh đích cũng đã tiến.
-  g.ok(`echo riêng > riêng.txt && git add riêng.txt && git commit -q -m riêng`, g.lot);
+  // Luồng một thư mục: ticket gộp tua nhanh vào nhánh lô nên nhánh lô có commit mà không có commit gộp nào.
+  g.ok(`git -C "${g.lot}" checkout -q -b ticket/feat/01 lo/feat`);
+  g.ok(`echo t > t01.txt && git add t01.txt && git commit -q -m t01`, g.lot);
+  g.ok(`git -C "${g.lot}" checkout -q lo/feat && git -C "${g.lot}" merge -q --ff-only ticket/feat/01`);
+  assert.equal(g.ok(`git -C "${g.lot}" rev-list --merges --count lo/feat`), '0', 'tiền điều kiện: không có commit gộp nào');
   g.advanceTarget('b');
-  assert.equal(g.ok(g.fill(MERGES_CMD)), '', 'tiền điều kiện: chưa có commit gộp nào của lô');
   const lotBefore = g.rev('lo/feat');
   const targetBefore = g.rev('main');
   const r = runLiftStep(g);
-  assert.equal(r.ran, true);
-  assert.notEqual(r.status, 0, 'không tiến thẳng được thì lệnh phải thoát khác 0');
-  assert.match(r.out, /fast-forward|ff/i, 'đầu ra phải nói lý do để lệnh báo lại cho người dùng');
-  assert.equal(g.rev('lo/feat'), lotBefore, 'không tự đổi nhánh lô');
-  assert.equal(g.rev('main'), targetBefore, 'không đổi nhánh đích');
-  assert.equal(g.ok(`git -C "${g.lot}" status --porcelain`), '', 'không để worktree lô ở giữa chừng một lần gộp');
-  assert.equal(g.ok(`git -C "${g.lot}" rev-list --merges --count lo/feat`), '0');
+  assert.equal(r.ran, false, 'đã có ticket gộp tua nhanh thì không được chạy lệnh đưa lên');
+  assert.equal(g.rev('lo/feat'), lotBefore);
+  assert.equal(g.rev('main'), targetBefore);
 });
 
 // ---------- Tiêu chí 3: không tiến thẳng được thì dừng và báo rõ ----------
