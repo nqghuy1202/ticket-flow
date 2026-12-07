@@ -496,7 +496,7 @@ test('khoá của frontier nêu trong hướng dẫn có thật trong đầu ra:
   const { lot } = makeRepo(t);
   fs.writeFileSync(path.join(lot, '02-viec.md'), ticket('02', 'Việc giao', { status: 'dat' })); // lô hết việc của agent
   fs.writeFileSync(path.join(lot, '03-kiem-mat.md'), ticket('03', 'Kiểm mắt', { status: 'can-nguoi', head: '**Chờ vòng tự thử:** có\n\n' }));
-  const state = () => JSON.parse(tf(`frontier "${lot}" --song-song 3 --json`).out);
+  const state = () => JSON.parse(tf(`frontier "${lot}" --json`).out);
   for (const key of ['selfTestDone', 'awaitingSelfTest', 'humanTurn']) assert.ok(key in state(), `frontier thiếu khoá ${key}`);
   assert.deepEqual([state().selfTestDone, state().awaitingSelfTest.map((x) => x.number)], [false, [3]]);
   assert.equal(state().humanTurn, false);
@@ -566,7 +566,7 @@ test('công cụ thật không làm hai điều đó: chạy công cụ trên re
     const r = tfConfig(cmd, repo);
     assert.equal(r.status, 0, `${cmd}: ${r.err}`);
   }
-  for (const cmd of [`kiem "${lot}"`, `kich-ban "${lot}" --json`, `bao-cao-thu "${lot}" --json`, `frontier "${lot}" --song-song 2 --json`, `giao-viec "${lot}/01-viec.md" --dang thuc-hien --worktree "${WORKTREE}" --nhanh-lo lo/lo-thu --nhanh-ticket ticket/lo-thu/01`]) {
+  for (const cmd of [`kiem "${lot}"`, `kich-ban "${lot}" --json`, `bao-cao-thu "${lot}" --json`, `frontier "${lot}" --json`, `giao-viec "${lot}/01-viec.md" --dang thuc-hien --worktree "${WORKTREE}" --nhanh-lo lo/lo-thu --nhanh-ticket ticket/lo-thu/01`]) {
     const r = tf(cmd, repo);
     assert.equal(r.status, 0, `${cmd}: ${r.err}${r.out}`);
   }

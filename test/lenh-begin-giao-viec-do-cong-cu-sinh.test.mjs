@@ -214,24 +214,22 @@ test('cách chạy lệnh của văn bản đỏ khi lệnh sai: dạng lạ, th
   assert.equal(gone.out, '', 'và không in lời giao việc nào để đưa cho agent');
 });
 
-test('tham số thêm trong văn bản chạy thật: --chay-song-song và --trich-them có ở dạng thực hiện và sửa lại, dạng review không nhận', (t) => {
+test('tham số thêm trong văn bản chạy thật: --trich-them có ở dạng thực hiện và sửa lại, dạng review không nhận; --chay-song-song đã bỏ (ticket 09 của lô rút ngắn)', (t) => {
   const s = section(BEGIN, HEADING);
-  const parallelArg = /`(--chay-song-song "[^`"]*")`/.exec(s)?.[1];
   const extraArg = /`(--trich-them "[^`"]*")`/.exec(s)?.[1];
-  assert.ok(parallelArg && extraArg, 'văn bản phải nêu cả hai tham số thêm');
+  assert.ok(extraArg, 'văn bản phải nêu tham số --trich-them');
   const { lot } = makeRepo(t, { config: FULL_CONFIG });
-  const par = fill(parallelArg, lot, { '<NN>': '04', '<worktree-tuyệt-đối>': '/tmp/gv-worktrees/lo-thu/04' });
   const extra = fill(extraArg, lot, { '<phần-trích>': 'Bản đồ riêng: vùng X có lệnh test make x' });
   for (const form of ['thuc-hien', 'sua-lai']) {
-    const r = runForm(form, lot, { extra: `${par} ${extra}` });
+    const r = runForm(form, lot, { extra });
     assert.equal(r.status, 0, `${form}: ${r.err}`);
-    assert.ok(r.out.includes('- ticket-04: worktree /tmp/gv-worktrees/lo-thu/04'), `${form}: ticket song song`);
+    assert.doesNotMatch(r.out, /Ticket đang chạy song song/, `${form}: không còn mục song song`);
+    assert.equal(runForm(form, lot, { extra: '--chay-song-song "ticket-04=/tmp/gv-worktrees/lo-thu/04"' }).status, 2, `${form}: --chay-song-song đã bỏ`);
     const block = r.out.slice(r.out.indexOf('BẮT ĐẦU PHẦN NGƯỜI ĐIỀU PHỐI THÊM'), r.out.indexOf('HẾT PHẦN NGƯỜI ĐIỀU PHỐI THÊM'));
     assert.ok(block.includes('Bản đồ riêng: vùng X có lệnh test make x'), `${form}: phần trích riêng nằm trong khối được đánh dấu`);
   }
-  // Dạng review không nhận cả ba tham số (văn bản nói vậy; công cụ từ chối).
-  assert.match(s, /dạng `review` không nhận cả ba/);
-  for (const arg of [par, extra, '--ban-do "x.md"']) assert.equal(runForm('review', lot, { extra: arg }).status, 2, arg);
+  // Dạng review không nhận các tham số thêm (công cụ từ chối).
+  for (const arg of [extra, '--ban-do "x.md"']) assert.equal(runForm('review', lot, { extra: arg }).status, 2, arg);
   // Không truyền --trich-them thì không có khối "người điều phối thêm" (văn bản chỉ cho một cửa duy nhất).
   assert.doesNotMatch(runForm('thuc-hien', lot).out, /Phần người điều phối thêm/);
 });
@@ -277,7 +275,7 @@ test('lệnh ghi can-nguoi của văn bản chạy thật: ticket ra khỏi fron
   const written = fs.readFileSync(ticketFile, 'utf8');
   assert.match(written, /can-nguoi|ready-for-human/);
   assert.ok(written.includes('Tiêu chí hai nêu hàm không có trong code'), 'lý do được ghi vào mục kết quả');
-  const state = JSON.parse(sh(`node "\${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "${lot}" --song-song 3 --json`).out);
+  const state = JSON.parse(sh(`node "\${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "${lot}" --json`).out);
   assert.deepEqual(state.frontier.map((x) => x.number), [5], 'ticket 03 không vào frontier; ticket không phụ thuộc vẫn chạy');
   assert.deepEqual(state.markBlocked, [], 'ticket phụ thuộc không bị ghi bi-chan');
   assert.deepEqual(state.waiting.map((w) => w.number), [4]);
@@ -294,7 +292,7 @@ test('ticket đã ghi can-nguoi chỉ chạy lại khi người dùng đổi Sta
   const { lot, ticketFile } = makeRepo(t, { config: FULL_CONFIG });
   const cmd = fenced(s, 'sh').find((c) => c.includes('--trang-thai can-nguoi'));
   assert.equal(sh(fill(cmd, lot, { '<ticket thiếu hay sai ở đâu>': 'Tiêu chí hai nêu hàm không có' })).status, 0);
-  const frontierOf = () => JSON.parse(sh(`node "\${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "${lot}" --song-song 3 --json`).out).frontier.map((x) => x.number);
+  const frontierOf = () => JSON.parse(sh(`node "\${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "${lot}" --json`).out).frontier.map((x) => x.number);
   assert.deepEqual(frontierOf(), [], 'vừa ghi can-nguoi: không vào frontier');
   // Người dùng chỉ sửa nội dung ticket: vẫn không vào frontier (lô báo xong mà bỏ qua ticket).
   fs.writeFileSync(ticketFile, `${fs.readFileSync(ticketFile, 'utf8')}\nĐã sửa nội dung.\n`);
@@ -449,27 +447,26 @@ test('bước chuẩn bị bản đồ riêng của repo chỉ cho một cửa �
 // ---------- Ý cũ chuyển sang đầu ra thật của lệnh giao-viec ----------
 // Bảng (ý cũ canh ở đâu → nay canh ở đâu) nằm trong báo cáo của ticket 09; mỗi test dưới đây ghi ý cũ nó tiếp nhận.
 
-test('ý cũ "lời giao việc tự đủ" (lenh-begin.test.mjs): worktree tuyệt đối, nội dung ticket, ticket song song, lệnh test, ngôn ngữ, hook, ghép tài liệu, commit trên nhánh ticket', (t) => {
+test('ý cũ "lời giao việc tự đủ" (lenh-begin.test.mjs): worktree tuyệt đối, nội dung ticket, lệnh test, ngôn ngữ, hook, ghép tài liệu, commit trên nhánh ticket', (t) => {
   const { lot, ticketFile } = makeRepo(t, { config: FULL_CONFIG });
-  const out = runForm('thuc-hien', lot, { extra: '--chay-song-song "ticket-04=/tmp/gv-worktrees/lo-thu/04"' }).out;
+  const out = runForm('thuc-hien', lot).out;
   const POINTS = [
     { label: 'worktree tuyệt đối', tests: [/Worktree \(đường dẫn tuyệt đối\): \/tmp\/gv-worktrees\/lo-thu\/03/] },
     { label: 'nội dung ticket nguyên văn', tests: [/BẮT ĐẦU NỘI DUNG TỆP TICKET/, /- \[ \] Tiêu chí một/] },
-    { label: 'ticket song song', tests: [/## Ticket đang chạy song song/, /- ticket-04: worktree \/tmp\/gv-worktrees\/lo-thu\/04/] },
     { label: 'lệnh test', tests: [/`testCommand`, chạy ở gốc worktree\): `npm run kiem-thu-rieng`/] },
     { label: 'ngôn ngữ', tests: [/`language\.docs`\): vi; ngôn ngữ commit \(`language\.commit`\): en/] },
     { label: 'hook', tests: [/Không sửa hook và không bỏ qua hook/, /`repo\.commitHook`\): bật/, /repo CÓ hook commit/] },
     { label: 'ghép tài liệu', tests: [/`repo\.docCoupling`\): bật/, /tìm tài liệu ghép với tệp đó/] },
     { label: 'commit trên nhánh ticket', tests: [/Commit trên nhánh ticket `ticket\/lo-thu\/03` đúng MỘT lần/] },
-    { label: 'chỉ sửa trong worktree, không đụng nhánh đích hay nhánh lô', tests: [/Chỉ sửa tệp bên trong worktree được giao/, /Không đụng nhánh đích hay nhánh lô `lo\/lo-thu`/] },
+    { label: 'chỉ sửa trong thư mục lô, không đụng nhánh đích hay nhánh lô', tests: [/Chỉ sửa tệp bên trong thư mục lô được giao/, /Không đụng nhánh đích hay nhánh lô `lo\/lo-thu`; không gộp nhánh nào/] },
   ];
   assert.deepEqual(lacking(out, POINTS), []);
   assert.ok(out.includes(TICKET), 'nội dung ticket không đổi một ký tự');
   assert.ok(out.includes(ticketFile));
-  // Không có ticket song song thì nói rõ; hook tắt thì nói không có hook; ngôn ngữ lấy từ cấu hình.
+  // Không còn mục ticket song song; hook tắt thì nói không có hook; ngôn ngữ lấy từ cấu hình.
   const min = makeRepo(t, { config: { targetBranch: 'main', language: { docs: 'en', commit: 'vi' } } });
   const plain = runForm('thuc-hien', min.lot).out;
-  assert.match(plain, /Không có ticket nào đang chạy song song/);
+  assert.doesNotMatch(plain, /đang chạy song song/);
   assert.match(plain, /repo không có hook commit/);
   assert.match(plain, /`language\.docs`\): en; ngôn ngữ commit \(`language\.commit`\): vi/);
 });
@@ -479,9 +476,9 @@ test('ý cũ về hook và kiểm (lenh-begin-cong-kiem-hai-tang.test.mjs): có 
   const out = runForm('thuc-hien', lot).out;
   const POINTS = [
     { label: 'nói repo có hook commit hay không và hook chạy gì', tests: [/Hook commit \(`repo\.commitHook`\): bật/, /Lệnh kiểm của hook \(`repo\.hookChecks`\):\n {2}- `npm run lint-rieng`/] },
-    { label: 'chỉ chạy test liên quan, không cả bộ test', tests: [/Không chạy cả bộ test của repo/] },
+    { label: 'chỉ chạy test liên quan, không lint và không cả bộ test', tests: [/Không chạy lint và không chạy toàn bộ bộ test của repo/] },
     { label: 'không chạy riêng các lệnh của hook', tests: [/không chạy riêng các lệnh mà hook commit chạy/] },
-    { label: 'lượt kiểm đầy đủ do người điều phối chạy', tests: [/người điều phối kiểm phần đó ở cổng kiểm của lô/] },
+    { label: 'lượt kiểm đầy đủ do người điều phối chạy', tests: [/Người điều phối kiểm phần đó ở cổng kiểm của lô/] },
     { label: 'commit đúng một lần mỗi lượt', tests: [/đúng MỘT lần cho lượt này/] },
     { label: 'không sửa và không bỏ qua hook', tests: [/Không sửa hook và không bỏ qua hook \(không `--no-verify`/] },
     { label: 'báo cáo có dòng Test đã chạy', tests: [/một dòng `Test đã chạy: …`/] },
@@ -572,11 +569,11 @@ test('ý cũ về hai chế độ sửa tài liệu ghép (lenh-begin-ban-do-tai
   assert.match(runForm('review', makeRepo(t, { config: FULL_CONFIG }).lot).out, /không trượt vì lý do đó/);
 });
 
-test('ý cũ về lượt sửa lại (lenh-begin.test.mjs, lenh-begin-cong-kiem-hai-tang.test.mjs): commit mới, xung đột và kiểm đợt gộp thì kéo nhánh lô vào nhánh ticket, hook chặn thì sửa nguyên nhân (đầu ra thật của dạng sua-lai)', (t) => {
+test('ý cũ về lượt sửa lại (lenh-begin.test.mjs, lenh-begin-cong-kiem-hai-tang.test.mjs): commit mới, hook chặn thì sửa nguyên nhân (đầu ra thật của dạng sua-lai)', (t) => {
   const { lot } = makeRepo(t, { config: FULL_CONFIG });
   const out = runForm('sua-lai', lot).out;
   assert.match(out, /tạo commit MỚI \(không sửa lịch sử đã commit\), đúng một commit cho lượt này/);
-  assert.match(out, /xung đột khi gộp hoặc lượt kiểm đợt gộp đỏ: cập nhật nhánh ticket theo nhánh lô \(gộp `lo\/lo-thu` vào nhánh ticket/);
+  assert.doesNotMatch(out, /gộp `lo\/lo-thu` vào nhánh ticket/, 'một thư mục: không còn bước gộp nhánh lô vào nhánh ticket');
   assert.match(out, /hook chặn: sửa nguyên nhân trên nhánh ticket[^\n]*không sửa hay bỏ qua hook/);
   assert.match(out, /BẮT ĐẦU LÝ DO TRƯỢT \(nguyên văn\) -----\nTest A đỏ: mong 1, nhận 2\n-----8<----- HẾT LÝ DO TRƯỢT/);
 });
@@ -588,7 +585,7 @@ test('ý cũ về lời giao review (lenh-begin.test.mjs, lenh-begin-toc-do.test
     { label: 'chỉ đọc, không sửa, không commit', tests: [/Chỉ đọc\. Không sửa, tạo hay xoá tệp/, /không commit/] },
     { label: 'diff ba chấm giữa nhánh lô và nhánh ticket', tests: [/diff "lo\/lo-thu\.\.\.ticket\/lo-thu\/03"/, /Diff hai chấm sẽ hiện nhầm các ticket khác đã gộp vào nhánh lô như là bị xoá/] },
     { label: 'đọc tệp ticket gốc theo đường dẫn tuyệt đối', tests: [new RegExp(`Đọc tệp ticket gốc theo đường dẫn ${ticketFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)] },
-    { label: 'không chạy lại đủ bộ test, chỉ thử ca biên trên bản sao tạm', tests: [/Không chạy lại đủ bộ test/, /bản sao trong thư mục tạm/] },
+    { label: 'không chạy lại đủ bộ test, chạy test liên quan ngay trong thư mục lô, chỉ đọc', tests: [/Không chạy lại đủ bộ test/, /test liên quan ngay trong thư mục lô/] },
     { label: 'luật test chứng minh hành vi', tests: [/Luật test chứng minh hành vi/] },
     { label: 'trả về đúng định dạng của tệp agent review', tests: [/Trả về đúng định dạng đã khai trong tệp agent review/, /KẾT LUẬN: ĐẠT \| TRƯỢT/] },
   ];

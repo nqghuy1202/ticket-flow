@@ -37,7 +37,7 @@ const json = (args) => {
 
 const nums = (list) => list.map((x) => x.number);
 
-test('frontier: không có cấu hình thì song song 3; in ticket chạy được, đang chạy, lô chưa xong và tổng kết', (t) => {
+test('frontier: giao từng ticket một; in ticket chạy được, đang chạy, lô chưa xong và tổng kết', (t) => {
   const dir = makeDir(t, {
     '01-a.md': ticket('01', { status: 'dang-chay' }),
     '02-b.md': ticket('02'),
@@ -46,9 +46,8 @@ test('frontier: không có cấu hình thì song song 3; in ticket chạy đư�
     '05-e.md': ticket('05', { blocked: '01' }),
   });
   const out = json(['frontier', dir]);
-  assert.equal(out.parallel, 3);
-  assert.equal(out.parallelSource, 'mặc định');
-  assert.deepEqual(nums(out.frontier), [2, 3]);
+  assert.equal(out.parallel, undefined);
+  assert.deepEqual(nums(out.frontier), []);
   assert.deepEqual(nums(out.runnable), [2, 3, 4]);
   assert.deepEqual(nums(out.running), [1]);
   assert.deepEqual(out.waiting.map((w) => [w.number, w.waitingOn]), [[5, [1]]]);
@@ -57,37 +56,23 @@ test('frontier: không có cấu hình thì song song 3; in ticket chạy đư�
 
   const text = run(['frontier', dir]);
   assert.equal(text.code, 0, text.stderr);
-  assert.match(text.stdout, /Song song: 3 \(mặc định\)/);
-  assert.match(text.stdout, /Chạy được ngay \(2\):\n {2}02 {2}Ticket 02\n {2}03 {2}Ticket 03/);
+  assert.match(text.stdout, /Giao từng ticket một \| đang chạy: 1 \| còn chỗ: 0/);
+  assert.match(text.stdout, /Chạy được ngay \(0\):\n {2}\(không có\)/);
   assert.match(text.stdout, /Lô chưa xong\./);
   assert.match(text.stdout, /Tổng kết: ready-for-agent 4 \| dang-chay 1/);
 });
 
-test('frontier: song song lấy từ cấu hình của repo chứa thư mục lô; --song-song thắng; --repo chỉ repo khác', (t) => {
+test('frontier: cấu hình cũ còn trường parallel vẫn đọc được và bị bỏ qua; luôn giao một ticket', (t) => {
   const files = { '01-a.md': ticket('01'), '02-b.md': ticket('02'), '03-c.md': ticket('03') };
   const repo = makeDir(t, {
     '.git/HEAD': 'ref: refs/heads/main\n',
-    '.claude/ticket-flow.json': JSON.stringify({ parallel: 1 }),
+    '.claude/ticket-flow.json': JSON.stringify({ parallel: 3 }),
     ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`.scratch/lo/${k}`, v])),
   });
   const dir = path.join(repo, '.scratch', 'lo');
-  let out = json(['frontier', dir]);
-  assert.equal(out.parallel, 1);
-  assert.match(out.parallelSource, /cấu hình/);
+  const out = json(['frontier', dir]);
   assert.deepEqual(nums(out.frontier), [1]);
-
-  out = json(['frontier', dir, '--song-song', '3']);
-  assert.equal(out.parallel, 3);
-  assert.deepEqual(nums(out.frontier), [1, 2, 3]);
-
-  const other = makeDir(t, { '.claude/ticket-flow.json': JSON.stringify({ parallel: 2 }) });
-  out = json(['frontier', dir, '--repo', other]);
-  assert.equal(out.parallel, 2);
-  assert.deepEqual(nums(out.frontier), [1, 2]);
-
-  // Worktree: `.git` là tệp.
-  const wt = makeDir(t, { '.git': 'gitdir: ../x\n', '.claude/ticket-flow.json': '{"parallel": 2}', 'lo/01-a.md': ticket('01') });
-  assert.equal(json(['frontier', path.join(wt, 'lo')]).parallel, 2);
+  assert.deepEqual(nums(out.runnable), [1, 2, 3]);
 });
 
 test('frontier: ticket phụ thuộc ticket hỏng được báo nên ghi bi-chan kèm lý do; lô xong khi hết việc', (t) => {
@@ -119,8 +104,8 @@ test('frontier: lô có lỗi thì thoát 1 và in lỗi; gọi sai thì thoát 
   const badConfig = makeDir(t, { '.claude/ticket-flow.json': '[1]' });
   const brokenJson = makeDir(t, { '.claude/ticket-flow.json': '{' });
   for (const args of [
-    ['frontier', ok, '--song-song', '0'],
-    ['frontier', ok, '--song-song', 'ba'],
+    ['frontier', ok, '--song-song', '3'],
+    ['frontier', ok, '--tieu-chi-toi-da', 'ba'],
     ['frontier', ok, '--repo', badConfig],
     ['frontier', ok, '--repo', brokenJson],
     ['frontier', ok, '--repo', path.join(ok, 'khong-co')],
@@ -200,14 +185,14 @@ test('chạy lại sau khi ngắt qua dòng lệnh: ghi trạng thái rồi hỏ
     '03-c.md': ticket('03'),
   });
   const f = (n) => path.join(dir, `${n}-${'abc'[Number(n) - 1]}.md`);
-  assert.deepEqual(nums(json(['frontier', dir, '--song-song', '1']).frontier), [1]);
+  assert.deepEqual(nums(json(['frontier', dir]).frontier), [1]);
   assert.equal(run(['ghi', f('01'), '--trang-thai', 'dang-chay']).code, 0);
   // Ngắt: lần gọi mới chỉ đọc tệp.
-  let out = json(['frontier', dir, '--song-song', '1']);
+  let out = json(['frontier', dir]);
   assert.deepEqual(nums(out.running), [1]);
   assert.deepEqual(out.frontier, []);
   assert.equal(run(['ghi', f('01'), '--trang-thai', 'dat', '--tich-het']).code, 0);
-  out = json(['frontier', dir, '--song-song', '1']);
+  out = json(['frontier', dir]);
   assert.deepEqual(nums(out.frontier), [2]);
   assert.deepEqual(nums(out.runnable), [2, 3]);
   assert.equal(run(['kiem', dir]).code, 0, 'lô vẫn hợp lệ sau khi ghi');

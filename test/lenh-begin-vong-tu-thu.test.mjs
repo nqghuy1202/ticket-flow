@@ -233,7 +233,7 @@ test('các lệnh công cụ ghi trong vòng tự thử (in kịch bản, ghi k�
   assert.match(report.scenarios.find((s) => s.name === 'Duyệt bản ghi').reason, /cần quyết định nghiệp vụ/);
 
   // Ghi vòng thử xong: ticket kiểm mắt chờ vòng tự thử chỉ tới lượt người sau lệnh này.
-  const awaiting = () => JSON.parse(tf(`frontier "${lot}" --song-song 3 --json`).out);
+  const awaiting = () => JSON.parse(tf(`frontier "${lot}" --json`).out);
   assert.deepEqual(awaiting().awaitingSelfTest.map((x) => x.number), [2]);
   assert.equal(awaiting().selfTestDone, false);
   const done = sh(fill(command('thu-xong "<lô>"'), THU(lot)));
@@ -270,7 +270,7 @@ test('mẫu ticket sửa trong văn bản: thiếu một trong hai dòng khai, t
   const r = tf(`gioi-han-sua "${lot}" --ma-loi "duyet-loi-500" --json`);
   assert.equal(JSON.parse(r.out).count, 0);
   // Mẫu cũng có hai dòng khai theo đúng nhãn công cụ đọc: trạng thái sẵn sàng cho agent, không bị chặn (chạy ngay).
-  const state = JSON.parse(tf(`frontier "${lot}" --song-song 3 --json`).out);
+  const state = JSON.parse(tf(`frontier "${lot}" --json`).out);
   assert.ok(state.frontier.some((x) => x.number === 3), 'ticket sửa vào frontier ngay, không chờ người duyệt');
 });
 
@@ -531,6 +531,6 @@ test('phần tổng kết lô (bước 8) nêu kết quả vòng thử: đạt, 
   assert.equal(report.hasReport, false, 'lô chưa có báo cáo thử thì hasReport false');
   const list = JSON.parse(tf(`kich-ban "${lot}" --json`).out);
   assert.ok('withoutSection' in list && 'noScenarios' in list);
-  const frontier = JSON.parse(tf(`frontier "${lot}" --song-song 3 --json`).out);
+  const frontier = JSON.parse(tf(`frontier "${lot}" --json`).out);
   for (const key of ['selfTestDone', 'awaitingSelfTest', 'humanTurn']) assert.ok(key in frontier, `frontier --json thiếu khoá ${key}`);
 });

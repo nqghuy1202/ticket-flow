@@ -100,11 +100,11 @@ test('frontier: ticket đang chạy ở vùng A, ba ticket chạy được (A, B
 test('frontier: hai tên vùng chỉ khác hoa thường, dấu hoặc khoảng trắng thừa được coi là một', () => {
   for (const other of ['cấu hình', 'CẤU HÌNH', 'cau hinh', '  Cấu   Hình ', 'Cấu hình']) {
     const tickets = batch({ '01': { areas: 'Cấu hình', status: 'dang-chay' }, '02': { areas: other }, '03': { areas: 'khác' } });
-    assert.deepEqual(nums(frontier(tickets)), [3], `đụng với ${JSON.stringify(other)}`);
+    assert.deepEqual(nums(frontier(tickets, { parallel: 3 })), [3], `đụng với ${JSON.stringify(other)}`);
   }
   // Khác tên thật thì không đụng (bỏ dấu không làm hai từ khác nhau thành một).
   const tickets = batch({ '01': { areas: 'cấu hình', status: 'dang-chay' }, '02': { areas: 'cấu hình khác' } });
-  assert.deepEqual(nums(frontier(tickets)), [2]);
+  assert.deepEqual(nums(frontier(tickets, { parallel: 3 })), [2]);
 });
 
 test('frontier: hai ticket cùng vùng trong một lượt thì chỉ nhận ticket số nhỏ; ticket bị giữ không chặn ticket sau', () => {
@@ -156,8 +156,8 @@ test('frontier: giới hạn song song giữ nguyên nghĩa; ticket không đụ
 
 test('frontier: lô không khai vùng nào cho kết quả như trước (không có ticket bị giữ)', () => {
   const tickets = batch({ '01': {}, '02': {}, '03': {}, '04': {}, '05': { blocked: '01' } });
-  assert.deepEqual(nums(frontier(tickets)), [1, 2, 3]);
-  const state = batchState(tickets);
+  assert.deepEqual(nums(frontier(tickets, { parallel: 3 })), [1, 2, 3]);
+  const state = batchState(tickets, { parallel: 3 });
   assert.deepEqual(state.held, []);
   assert.deepEqual(nums(state.runnable), [1, 2, 3, 4]);
 });
@@ -173,12 +173,13 @@ test('lệnh frontier: liệt kê ticket bị giữ kèm số ticket nó đụng
     '04': { areas: 'Bản Đồ, tài liệu' },
   });
   const out = json(['frontier', dir]);
-  assert.deepEqual(nums(out.frontier), [3]);
+  // Giao từng ticket một: đã có ticket đang chạy thì frontier rỗng; ticket đụng ticket đang chạy vẫn nằm ở held.
+  assert.deepEqual(nums(out.frontier), []);
   assert.deepEqual(
     out.held.map((h) => [h.number, h.status, h.conflicts]),
     [
       [2, 'ready-for-agent', [{ number: 1, areas: ['cau hinh'] }]],
-      [4, 'ready-for-agent', [{ number: 1, areas: ['tài liệu'] }, { number: 3, areas: ['Bản Đồ'] }]],
+      [4, 'ready-for-agent', [{ number: 1, areas: ['tài liệu'] }]],
     ],
   );
 
@@ -186,19 +187,19 @@ test('lệnh frontier: liệt kê ticket bị giữ kèm số ticket nó đụng
   assert.equal(text.code, 0, text.stderr);
   assert.match(text.stdout, /Bị giữ vì đụng vùng \(2\):/);
   assert.match(text.stdout, /02 {2}Ticket 02 {2}\| đụng 01 ở vùng cau hinh\n/);
-  assert.match(text.stdout, /04 {2}Ticket 04 {2}\| đụng 01 ở vùng tài liệu; đụng 03 ở vùng Bản Đồ\n/);
-  assert.doesNotMatch(text.stdout, /chờ chỗ trống/, 'ticket bị giữ không tính vào "chờ chỗ trống"');
+  assert.match(text.stdout, /04 {2}Ticket 04 {2}\| đụng 01 ở vùng tài liệu\n/);
+  assert.match(text.stdout, /\(\+1 ticket chạy được nữa, chờ chỗ trống\)/, 'chỉ ticket 03 chờ chỗ trống, ticket bị giữ không tính');
 });
 
 test('lệnh frontier: các khoá JSON hiện có giữ nguyên, thêm khoá held; lô không khai vùng cho held rỗng và không in mục bị giữ', (t) => {
   const dir = makeDir(t, { '01': {}, '02': {}, '03': { blocked: '01' } });
   const out = json(['frontier', dir]);
   assert.deepEqual(Object.keys(out), [
-    'ok', 'dir', 'parallel', 'parallelSource', 'slots', 'frontier', 'runnable', 'running', 'held',
+    'ok', 'dir', 'slots', 'frontier', 'runnable', 'running', 'held',
     'markBlocked', 'waiting', 'done', 'selfTestDone', 'awaitingSelfTest', 'human', 'humanTurn', 'summary',
   ]);
   assert.deepEqual(out.held, []);
-  assert.deepEqual(nums(out.frontier), [1, 2]);
+  assert.deepEqual(nums(out.frontier), [1]);
   assert.doesNotMatch(run(['frontier', dir]).stdout, /Bị giữ/);
 });
 
