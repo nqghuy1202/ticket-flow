@@ -236,7 +236,7 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
   for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>', 'merge --no-ff', 'merge --abort', 'tf-lo ghi']) {
     assert.ok(guide.includes(s), `trang hướng dẫn thiếu "${s}"`);
   }
-  assert.match(guide, new RegExp(`\`parallel\` của cấu hình, mặc định ${DEFAULTS.parallel}`));
+  assert.match(guide, new RegExp(`\`parallel\` của cấu hình, mặc định 3`));
   assert.match(guide, new RegExp(`\`maxFixAttempts\` lần sửa \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
   // Chạy lại sau khi ngắt: điều kiện "đã gộp" chỉ xét commit gộp của riêng lô, không dựa vào thông điệp.
   const resume = guide.slice(guide.indexOf('**Chạy lại sau khi bị ngắt.**'), guide.indexOf('**Tổng kết.**'));

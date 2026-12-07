@@ -105,8 +105,8 @@ test('bộ kiểm skill chép ngoài và liên kết nội bộ vẫn xanh với
   assert.match(section, /Nguồn:.*commit `5beb35b`/);
 });
 
-test('giới hạn số tiêu chí giữ nguyên: ràng buộc maxCriteria mặc định 5 vẫn còn và khối vùng đứng trước nó', () => {
+test('giới hạn số tiêu chí giữ nguyên: ràng buộc maxCriteria mặc định 3 vẫn còn và khối vùng đứng trước nó', () => {
   assert.match(section, /tối đa `maxCriteria` tiêu chí/);
-  assert.match(section, /mặc định 5/);
+  assert.match(section, /mặc định 3/);
   assert.ok(section.indexOf(HEADER) < section.indexOf('Ràng buộc về cỡ ticket và giao diện'));
 });

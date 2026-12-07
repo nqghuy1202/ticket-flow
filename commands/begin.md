@@ -74,7 +74,7 @@ Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu 5 đ�
 
 Ngoài các chặng, công cụ đọc lô ghi thêm số đo của cả lô (mốc và lượt kiểm đầy đủ, không thuộc ticket nào) và, cho từng ticket, thời gian chờ, thời gian tạm dừng, sự cố treo, gián đoạn và danh sách tài liệu cần cập nhật. Thời gian chờ, thời gian tạm dừng và sự cố treo ghi RIÊNG, KHÔNG cộng vào thời gian làm (tổng các chặng) và không nằm trong chặng nào: mỗi giây chỉ được tính vào một loại, nên khi một khoảng như vậy bắt đầu lúc một chặng đang mở thì đóng chặng đó trước (`dong-chang`) rồi mở lại (`mo-chang`) khi khoảng đó xong.
 
-**Không agent nào bị dừng vì vượt mục tiêu.** Mục tiêu thời gian của ticket (`ticketTargetSeconds`, mặc định 420 giây) chỉ để soi: dòng "vượt mục tiêu" do `tf-lo ghi` tự ghi vào mục kết quả khi tổng làm lớn hơn mục tiêu, kèm chặng dài nhất. Người điều phối không tự tính và không tự ghi dòng đó, và không dừng, không hối, không thay agent vì vượt mục tiêu.
+**Không agent nào bị dừng vì vượt mục tiêu.** Mục tiêu thời gian của ticket (`ticketTargetSeconds`, mặc định 600 giây) chỉ để soi: dòng "vượt mục tiêu" do `tf-lo ghi` tự ghi vào mục kết quả khi tổng làm lớn hơn mục tiêu, kèm chặng dài nhất. Người điều phối không tự tính và không tự ghi dòng đó, và không dừng, không hối, không thay agent vì vượt mục tiêu.
 
 ### Mốc của lô và thời gian lượt kiểm đầy đủ
 

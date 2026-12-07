@@ -186,8 +186,8 @@ test('hai chặng dài bằng nhau thì chọn chặng đứng trước theo th�
   assert.equal(readExtraMetrics(out).overTarget.phase, 'test');
 });
 
-test('ghi qua lệnh: --muc-tieu thắng cấu hình; không có cấu hình thì mặc định 420; cấu hình của repo được dùng', (t) => {
-  // Tổng 405: dưới mặc định 420, nên không có dòng.
+test('ghi qua lệnh: --muc-tieu thắng cấu hình; không có cấu hình thì mặc định 600; cấu hình của repo được dùng', (t) => {
+  // Tổng 405: dưới mặc định 600, nên không có dòng.
   const plain = makeTicket(t);
   recordPhases(plain.file);
   assert.equal(run(['ghi', plain.file, '--trang-thai', 'dat', '--sua', '0']).code, 0);
@@ -209,11 +209,11 @@ test('ghi qua lệnh: --muc-tieu thắng cấu hình; không có cấu hình th�
   assert.equal(run(['ghi', repo.file, '--trang-thai', 'dat', '--sua', '0', '--muc-tieu', '1000']).code, 0);
   assert.equal(readExtraMetrics(fs.readFileSync(repo.file, 'utf8')).overTarget, null);
 
-  // Repo có `.git` nhưng không có tệp cấu hình: mặc định 420 (tổng 505 > 420).
+  // Repo có `.git` nhưng không có tệp cấu hình: mặc định 600 (tổng 605 > 600).
   const bare = makeRepoTicket(t);
-  recordPhases(bare.file, { fix: 300 });
+  recordPhases(bare.file, { fix: 400 });
   assert.equal(run(['ghi', bare.file, '--trang-thai', 'dat', '--sua', '0']).code, 0);
-  assert.equal(readExtraMetrics(fs.readFileSync(bare.file, 'utf8')).overTarget.target, 420);
+  assert.equal(readExtraMetrics(fs.readFileSync(bare.file, 'utf8')).overTarget.target, 600);
 });
 
 test('ghi: --muc-tieu không phải số lớn hơn 0 bị từ chối (thoát 2, tệp không đổi)', (t) => {

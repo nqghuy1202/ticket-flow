@@ -194,7 +194,7 @@ test('hướng dẫn nêu đủ bốn trường cấu hình mới với mặc đ
     assert.equal(cells[2], typeof want === 'number' ? String(want) : `\`${want}\``, `${field}: mặc định trong bảng lệch`);
   }
   // Giá trị mặc định thật như tài liệu giả định; cả hai giá trị hợp lệ của docUpdateTiming đều được nêu.
-  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [420, 600, 'cung-commit', null]);
+  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [600, 600, 'cung-commit', null]);
   for (const v of DOC_UPDATE_TIMINGS) assert.ok(s.includes(`\`${v}\``), `mục thiếu giá trị ${v}`);
   // Mức suy luận mặc định mới của chặng thực hiện khớp cấu hình và tệp agent.
   assert.equal(DEFAULTS.stages.implementer.effort, 'medium');

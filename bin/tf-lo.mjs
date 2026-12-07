@@ -180,8 +180,10 @@ function resolveParallel(dir, values) {
     return { parallel: parsePositiveInt('song-song', values['song-song']), source: '--song-song' };
   }
   const config = readRepoConfig(dir, values, 'parallel');
-  if (config === null) return { parallel: DEFAULTS.parallel, source: 'mặc định' };
-  return { parallel: config.parallel, source: `cấu hình ${CONFIG_FILE}` };
+  // `parallel` không còn là trường của gói (ticket 09 gỡ cách dùng này); giữ chạy được với cấu hình cũ.
+  const legacy = config !== null && Number.isInteger(config.parallel) && config.parallel >= 1 ? config.parallel : null;
+  if (legacy === null) return { parallel: 3, source: 'mặc định' };
+  return { parallel: legacy, source: `cấu hình ${CONFIG_FILE}` };
 }
 
 /**
@@ -695,7 +697,7 @@ const COMMANDS = {
       'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song, vùng chạm: không nhận ticket đụng ' +
       'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
       'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
-      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
+      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì 3. ` +
       'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
       `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
       'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +

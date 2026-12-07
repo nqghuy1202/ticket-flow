@@ -14,14 +14,14 @@ test('cấu hình cũ thiếu năm trường mới vẫn hợp lệ và nhận m
   assert.equal(r.config.repo.astryx, false);
   assert.equal(r.config.repo.docCouplingRule, '');
   assert.deepEqual(r.config.repo.hookChecks, []);
-  assert.equal(r.config.maxCriteria, 5);
+  assert.equal(r.config.maxCriteria, 3);
   assert.equal(r.config.repo.commitHook, true, 'trường cũ giữ nguyên');
 });
 
 test('cấu hình chỉ có nhánh đích (không có đối tượng repo) cũng nhận đủ năm mặc định', () => {
   const r = resolveConfig(base);
   assert.ok(r.ok, JSON.stringify(r.errors));
-  assert.deepEqual([r.config.repo.webUi, r.config.repo.astryx, r.config.repo.docCouplingRule, r.config.repo.hookChecks, r.config.maxCriteria], [false, false, '', [], 5]);
+  assert.deepEqual([r.config.repo.webUi, r.config.repo.astryx, r.config.repo.docCouplingRule, r.config.repo.hookChecks, r.config.maxCriteria], [false, false, '', [], 3]);
 });
 
 test('giá trị người dùng ghi cho năm trường mới được giữ nguyên', () => {
