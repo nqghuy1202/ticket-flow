@@ -153,8 +153,10 @@ function resolveParallel(dir, values) {
     return { parallel: parsePositiveInt('song-song', values['song-song']), source: '--song-song' };
   }
   const config = readRepoConfig(dir, values, 'parallel');
-  if (config === null) return { parallel: DEFAULTS.parallel, source: 'mặc định' };
-  return { parallel: config.parallel, source: `cấu hình ${CONFIG_FILE}` };
+  // `parallel` không còn là trường của gói (ticket 09 gỡ cách dùng này); giữ chạy được với cấu hình cũ.
+  const legacy = config !== null && Number.isInteger(config.parallel) && config.parallel >= 1 ? config.parallel : null;
+  if (legacy === null) return { parallel: 3, source: 'mặc định' };
+  return { parallel: legacy, source: `cấu hình ${CONFIG_FILE}` };
 }
 
 /**

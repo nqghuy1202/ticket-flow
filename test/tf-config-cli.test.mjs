@@ -57,7 +57,7 @@ test('cấu hình sai: thoát mã 2, lỗi nêu tên trường', (t) => {
   const r = run([], root);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /targetBranch: nhánh đích trống/);
-  assert.match(r.stderr, /parallel: /);
+  assert.doesNotMatch(r.stderr, /parallel/);
 });
 
 test('propose dò repo mà không ghi; write chỉ ghi khi bản đề xuất hợp lệ', (t) => {
@@ -85,12 +85,12 @@ test('propose dò repo mà không ghi; write chỉ ghi khi bản đề xuất h�
     assert.ok(!fs.existsSync(path.join(root, '.claude', 'ticket-flow.json')));
   }
 
-  const w = run(['write', '--repo', root, '--set', 'targetBranch=main', '--set', 'parallel=1'], os.tmpdir());
+  const w = run(['write', '--repo', root, '--set', 'targetBranch=main', '--set', 'maxFixAttempts=1'], os.tmpdir());
   assert.equal(w.status, 0, w.stderr);
   assert.match(w.stdout, /chưa commit/);
   const written = readConfig(root);
   assert.equal(written.targetBranch, 'main');
-  assert.equal(written.parallel, 1);
+  assert.equal(written.maxFixAttempts, 1);
   assert.equal(written.testCommand, 'npm test');
 });
 

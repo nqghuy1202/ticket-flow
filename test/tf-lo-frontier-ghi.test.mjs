@@ -116,7 +116,7 @@ test('frontier: lô có lỗi thì thoát 1 và in lỗi; gọi sai thì thoát 
   assert.match(r.stdout, /không có ticket số 09/);
 
   const ok = makeDir(t, { '01-a.md': ticket('01') });
-  const badConfig = makeDir(t, { '.claude/ticket-flow.json': '{"parallel": 0}' });
+  const badConfig = makeDir(t, { '.claude/ticket-flow.json': '[1]' });
   const brokenJson = makeDir(t, { '.claude/ticket-flow.json': '{' });
   for (const args of [
     ['frontier', ok, '--song-song', '0'],
