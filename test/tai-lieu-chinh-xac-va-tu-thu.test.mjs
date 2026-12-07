@@ -5,7 +5,7 @@
 // - MỌI lệnh mẫu của công cụ (`tf-lo.mjs`, `tf-config.mjs`) trong khối ```sh của hướng dẫn được lấy ra từ chính văn bản, thay chỗ giữ chỗ
 //   bằng giá trị của lô tạm, rồi chạy thật như tiến trình con; lệnh nào không chạy được thì test đỏ;
 // - hướng dẫn nêu hai điều gói không làm (dựng môi trường thử, đổi hook commit) và công cụ thật không làm chúng;
-// - số phiên bản là 0.5.0 ở mọi nơi khai phiên bản và các nơi khớp nhau.
+// - số phiên bản là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau.
 // Dữ liệu cố định, không mạng, không thời gian thực.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ const read = (f) => ctx.read(f);
 const readBegin = () => [read('commands/begin.md'), ...SPLIT_SCENARIOS.map((s) => read(s.file))].join('\n');
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.5.0';
+const EXPECTED_VERSION = '0.5.1';
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (không tính dòng trong khối code). */
 function section(text, heading) {
@@ -610,12 +610,12 @@ function versionProblems(versions, expected) {
   return problems;
 }
 
-test('số phiên bản của gói là 0.5.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');
   assert.deepEqual(versionProblems(versions, EXPECTED_VERSION), []);
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '0.5.0');
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, EXPECTED_VERSION);
   // Số cũ không còn ở các tệp khai phiên bản hay trong tài liệu.
   for (const file of ['.claude-plugin/plugin.json', 'README.md', 'docs/huong-dan.md']) assert.doesNotMatch(read(file), /\b0\.[34]\.\d+\b/, `${file} còn số phiên bản cũ 0.3.x hay 0.4.x`);
 });
@@ -625,5 +625,5 @@ test('bộ so phiên bản đỏ khi hai nơi khai khác nhau, khi còn số cũ
   assert.ok(versionProblems([['a.json', '0.5.0'], ['README.md', '0.4.0']], '0.5.0').some((p) => /khác nhau/.test(p)));
   assert.ok(versionProblems([['a.json', '0.4.0']], '0.5.0').some((p) => /cần 0\.5\.0/.test(p)));
   assert.ok(versionProblems([['a.json', 'v0.5']], '0.5.0').some((p) => /dạng x\.y\.z/.test(p)));
-  assert.deepEqual(declaredVersions().filter(([, v]) => v !== '0.5.0'), []);
+  assert.deepEqual(declaredVersions().filter(([, v]) => v !== EXPECTED_VERSION), []);
 });

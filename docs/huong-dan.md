@@ -507,9 +507,13 @@ Lời lệnh `/ticket-flow:begin` (`commands/begin.md`) chỉ giữ đường đ
 
 Bốn tệp nằm ngoài thư mục lệnh nên nền tảng không nhận chúng thành lệnh: việc tách không có lệnh mới nào, danh sách lệnh của bạn không đổi. Mọi hành vi của lệnh chạy lô còn nguyên; mỗi tệp là phần của chính lệnh đó và người điều phối làm đúng theo nó như theo lời chính. Bạn không cần đọc các tệp này để dùng gói. Bộ kiểm của gói soát cả chúng (liên kết nội bộ, nội dung cấm, phần đầu tệp nếu có).
 
+## Nâng cấp lên 0.5.1
+
+Chặng suy nghĩ (lệnh `start`, `review`, skill `grilling`, `to-spec`, `to-tickets`) không còn ép model `claude-fable-5-2` mức `medium`: chạy theo model và mức suy luận của phiên Claude đang dùng. Khoá `stages.thinking` bỏ khỏi cấu hình mặc định; cấu hình cũ còn ghi khoá này vẫn hợp lệ, gói giữ nguyên nhưng không dùng tới, không cần chạy lại `/ticket-flow:setup`. Hai agent vẫn chạy model khai trong tệp agent.
+
 ## Nâng cấp lên 0.5.0
 
-Gói khai phiên bản 0.5.0 ở `.claude-plugin/plugin.json` và dòng "Phiên bản hiện tại" của README (hai nơi luôn khớp nhau).
+Gói khai phiên bản ở `.claude-plugin/plugin.json` và dòng "Phiên bản hiện tại" của README (hai nơi luôn khớp nhau).
 
 **Thứ tự nâng bản:** lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản. Bản cũ giữ mốc trong bộ nhớ của phiên và truyền các số thời gian lúc ghi kết quả; lời lệnh mới thì đọc số đo từ tệp số đo, mà lô chạy bằng bản cũ chưa có. Nâng giữa lô thì các ticket đã gộp bằng bản cũ hiện "chưa có" ở phần số đo.
 
