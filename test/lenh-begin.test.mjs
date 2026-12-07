@@ -195,7 +195,7 @@ test('lệnh gọi CLI của gói qua CLAUDE_PLUGIN_ROOT cho cấu hình, kiểm
   const plugin = (bin, rest) => `node "\${CLAUDE_PLUGIN_ROOT}/bin/${bin}" ${rest}`;
   assert.ok(text.includes(plugin('tf-config.mjs', 'show --json')), 'phải đọc cấu hình bằng tf-config show --json');
   assert.ok(text.includes(plugin('tf-lo.mjs', 'kiem "<lô>"')), 'phải kiểm lô bằng tf-lo kiem');
-  assert.ok(text.includes(plugin('tf-lo.mjs', 'frontier "<lô>" --song-song <N> --json')), 'phải hỏi frontier bằng tf-lo frontier');
+  assert.ok(text.includes(plugin('tf-lo.mjs', 'frontier "<lô>" --json')), 'phải hỏi frontier bằng tf-lo frontier');
   const ghi = invocations(text, 'tf-lo.mjs').filter((i) => i.sub === 'ghi');
   const written = new Set(ghi.flatMap((i) => i.statuses));
   for (const s of ['dang-chay', 'dat', 'hong', 'bi-chan']) assert.ok(written.has(s), `thiếu lệnh ghi trạng thái ${s}`);
@@ -281,7 +281,6 @@ test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có
   for (const [what, re] of [
     ['worktree tuyệt đối', /đường dẫn tuyệt đối của tệp ticket, spec, worktree và hai nhánh/],
     ['nội dung ticket', /nguyên văn tệp ticket/],
-    ['ticket song song', /--chay-song-song "ticket-<NN>=<worktree-tuyệt-đối>"/],
     ['lệnh test, ngôn ngữ, hook', /cấu hình liên quan \(lệnh test, ngôn ngữ, hook commit và lệnh kiểm của hook/],
     ['ghép tài liệu', /`repo\.docCoupling` bật/],
     ['chỉ dẫn cố định của từng dạng', /chỉ dẫn cố định của từng dạng/],
