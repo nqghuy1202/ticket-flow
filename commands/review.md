@@ -50,6 +50,10 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu <thư mục lô> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giay-chang <thư mục lô> --ticket <NN> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-xem <thư mục lô> --lo <tính-năng> --vai-tro them --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-xem <thư mục lô> --lo <tính-năng> --vai-tro du-xac-nhan --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-xem <thư mục lô> --lo <tính-năng> --vai-tro go --json
 ```
 
 `kiem`:
@@ -66,6 +70,11 @@ Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trư
 - `summary`: `finished` (ticket đã xong, tức đạt hoặc hỏng), `measured` (đã xong và có số đo), `unmeasured` (số các ticket đã xong mà thiếu số đo), `timed`, `meanSeconds`, `medianSeconds`, `firstPass`, `firstPassRate`, `failuresByKind`, `failureTotal` và `failureReasons` (các lý do trượt nhóm theo loại, theo thứ tự loại; mỗi mục có `kind`, `reason` nguyên văn và `tickets`, các số ticket có lần trượt đó; `reason` là `null` là lần trượt của lô cũ không ghi lý do: ghi "không có lý do"). `meanSeconds`, `medianSeconds` và `firstPassRate` là `null` khi chưa có dữ liệu; `firstPassRate` là phân số từ 0 đến 1.
 - `batch`: số đo ở mức cả lô, đều là số GIÂY. `batchSeconds` là tổng thời gian lô theo đồng hồ (từ mốc bắt đầu tới mốc ticket cuối gộp xong, đọc từ tệp mốc `moc-lo.json` trong thư mục lô); `workSeconds` là tổng phần làm, `waitSeconds` là tổng phần chờ, `pausedSeconds` là tổng phần tạm dừng (cộng trên ticket đã xong có số đo đó); `workMissing`, `waitMissing`, `pausedMissing` là số các ticket đã xong mà thiếu số đo tương ứng (bị bỏ khỏi tổng); `fullChecks` (mỗi lượt có `seconds` và `result` là `xanh` hay `do`) và `fullCheckSeconds` là các lượt kiểm đầy đủ sau đợt gộp và tổng thời gian của chúng, không nằm trong thời gian của ticket nào; `overTargetCount` là số ticket vượt mục tiêu và `overTarget` là danh sách của chúng (mỗi ticket có `number`, `phase` là chặng dài nhất, `seconds` của chặng đó, `total` và `target`); `interruptionSeconds` là tổng thời gian gián đoạn (lô bị ngắt rồi chạy lại) và `interruptionCount` là số lần cả lô bị ngắt, đọc từ tệp số đo của lô, không nằm trong phần làm, chờ hay tạm dừng. Các số `batchSeconds`, `workSeconds`, `waitSeconds`, `pausedSeconds`, `fullCheckSeconds`, `overTargetCount`, `interruptionSeconds` và `interruptionCount` là `null` khi không có dữ liệu (lô cũ chưa có mốc, chưa có số đo mới hay không có tệp số đo): ghi "không có", không ghi 0 (lô có tệp số đo mà không bị ngắt lần nào cũng là `null`). Cùng cấp với `summary` còn có `marks` (mốc của lô, `null` khi chưa có tệp mốc), `marksError` (chỉ có khi tệp mốc hỏng) và `timelineError` (chỉ có khi tệp số đo hỏng, gián đoạn khi đó là `null`); nêu các lỗi đó trong "Không kiểm được".
 - Mỗi ticket trong `tickets[]` còn có `extra`: số đo thêm của ticket (`waitSeconds`, `pausedSeconds`, `hangs`, `overTarget`, `verifiedBy`, mỗi thứ `null` khi ticket không ghi).
+- `turns` (cùng cấp `summary`): bốn số đo của lượt agent, mỗi số là `{ count, median, total }` với khoá `toolCalls` (lượt gọi công cụ), `tokens`, `commits` và `hookSeconds` (giây hook): trung vị và tổng của lô, `count` là số ticket có số. `median` và `total` là `null` (count 0) là chưa ticket nào có số: ghi "chưa có".
+
+`giay-chang` (chỉ đọc; chạy một lần cho mỗi ticket cần báo, `<NN>` là số ticket): nguồn của bốn số đo lượt và của lần nhắc, lần đánh dấu từng ticket. Khoá `turns` có `toolCalls`, `tokens`, `commits`, `hookSeconds` (số nguyên, in không làm tròn; số chưa ghi là `null` hay thiếu khoá: ghi "chưa có", không đọc thành 0); khoá `stuck` có `nudges` (số lần nhắc) và `flags` (số lần đánh dấu cho người), `null` là ticket không bị nhắc hay đánh dấu lần nào: ghi 0 lần nhắc, 0 lần đánh dấu. Ticket thiếu tệp số đo thì lệnh báo lỗi hay không có số: ghi "chưa có".
+
+`su-kien-xem` (chỉ đọc; `<tính-năng>` là tên thư mục cha của `issues`; sổ sự kiện nằm ở thư mục làm việc, dùng chung nhiều lô nên `--lo` chỉ giữ sự kiện mà ticket của lô này thêm, làm đủ xác nhận hay gỡ): ba lần gọi với `--vai-tro them`, `du-xac-nhan` và `go`. Đầu ra JSON `facts[]`, mỗi sự kiện có `state`, `text`, `tickets`, `removedBy` và `reason`. Sổ chưa có thì mỗi lệnh báo sổ trống (thoát 0): ghi "không có sự kiện nào". Thoát 2 (sổ hỏng) thì nêu đúng thông báo, không đoán, ghi vào "Không kiểm được".
 
 Thiếu số đo thì ghi "chưa có", không đoán: ticket có `timing` là `null`, chặng không có khoá, `failures` là `null`, hay số ticket nằm trong `unmeasured` thì ô tương ứng trong báo cáo ghi "chưa có". Không điền 0 hay số ước lượng thay vào, không đưa ticket thiếu số đo vào bất kỳ phép tính nào.
 
@@ -138,6 +147,13 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    |---|---|---|---|---|---|---|---|
 
    Cột chặng ghi số giây của chặng đó (`implement`, `test`, `review`, `merge`, `fix`), cột "Tổng" ghi `total`, cột cuối ghi số lần trượt kèm loại lý do (vd `2 (hook, test)`; không trượt lần nào ghi `0`). Ô thiếu số đo ghi "chưa có", không đoán.
+
+   Ngay dưới bảng đó, **bảng số đo lượt từng ticket**, một dòng mỗi ticket, số lấy nguyên từ `turns` và `stuck` của `giay-chang` (không tự cộng):
+
+   | Số | Lượt gọi công cụ | Token | Commit | Giây hook | Lần nhắc | Lần đánh dấu |
+   |---|---|---|---|---|---|---|
+
+   Ô thiếu số ghi "chưa có"; lần nhắc và lần đánh dấu của ticket không bị nhắc hay đánh dấu ghi `0`. Lần đánh dấu là dấu lỗi lặp báo cho người xem, không phải ticket bị dừng.
 4. **Tổng hợp của lô** (từ `summary` của `tong-hop`, không tự tính): thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp: khoá `merge-check` trong `failuresByKind`), và các ticket chưa có số đo (`unmeasured`). Phần này luôn được **so với mục tiêu: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (300 đến 420 giây)**:
    - trung bình và trung vị mỗi ticket: dưới 300 là nhanh hơn mục tiêu, từ 300 đến 420 là nằm trong mục tiêu, trên 420 là chậm hơn mục tiêu; nêu cả hai số và kết luận cho từng số;
    - tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất cho biết chậm vì sửa lại ở đâu; chặng nào dài nhất trong bảng thời gian thì nêu tên chặng đó;
@@ -152,6 +168,15 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    - **thời gian các lượt kiểm đầy đủ** sau đợt gộp (`fullCheckSeconds`, kèm từng lượt xanh hay đỏ trong `fullChecks`): ghi rõ đây không phải thời gian của ticket nào;
    - **danh sách ticket vượt mục tiêu** (`overTarget`, kèm `overTargetCount`): mỗi ticket nêu số, chặng dài nhất (`phase` và `seconds`), tổng và mục tiêu của nó; không ticket nào vượt (danh sách rỗng, `overTargetCount` là 0) thì nói không ticket nào vượt. Vượt mục tiêu chỉ để soi, không ticket nào bị dừng hay bị coi là trượt vì vượt;
    - số nào là `null` thì ghi "không có" (lô cũ chưa có mốc hay chưa có số đo mới), không điền 0, không so sánh; ticket trong `workMissing`, `waitMissing`, `pausedMissing` nêu riêng là không tính vào tổng tương ứng.
+
+   Ngay dưới đó thêm **Số đo lượt của lô** (khoá `turns` của `tong-hop`, không tự tính): với từng số trong bốn số (lượt gọi công cụ, token, commit, giây hook) nêu trung vị và tổng của lô kèm số ticket có số (`count`); số nào `count` là 0 thì ghi "chưa có". Nói rõ đây là số của các ticket đã xong có ghi lượt, ticket thiếu số không tính. Lần nhắc và lần đánh dấu của lô là các số ở bảng số đo lượt từng ticket; nêu riêng ticket nào có lần nhắc hay lần đánh dấu lớn hơn 0, không tự cộng thành tổng.
+
+   Rồi **Sổ sự kiện của lô** (ba lần gọi `su-kien-xem` ở bước 3, không tự lọc): ba danh sách riêng, mỗi sự kiện kèm nội dung và các ticket liên quan (`tickets`):
+   - **sự kiện thêm** trong lô (`--vai-tro them`), chờ hay đã xác nhận;
+   - **sự kiện đủ xác nhận** trong lô (`--vai-tro du-xac-nhan`): sự kiện mà ticket của lô này làm đủ hai ticket khác nhau xác nhận, tức mới vào lời giao việc;
+   - **sự kiện gỡ** trong lô (`--vai-tro go`), kèm ticket gỡ (`removedBy`) và `reason`.
+
+   Danh sách nào rỗng thì ghi "không có". Đây là điều gói đã học để người dùng duyệt; lệnh này không sửa hay gỡ sự kiện nào.
 5. **Kết quả vòng thử** (từ `bao-cao-thu`, không tự đếm, không đoán; luôn là của cả lô, kể cả khi người dùng chỉ hỏi một ticket). Phải hiện đủ:
    - **số kịch bản đạt, hỏng, chưa thử** (`counts.dat`, `counts.hong`, `counts.chuaThu`, kèm `counts.total`);
    - **lỗi còn mở** (`openErrors`): mỗi mã lỗi nêu các kịch bản đang hỏng vì nó và **ticket sửa đã xử lý** nó (`fixTickets`; rỗng thì ghi chưa có ticket sửa), kèm số ticket sửa so với `maxFixTickets` và ghi rõ khi `limitReached`; không còn lỗi mở thì nói không còn;
