@@ -19,7 +19,7 @@
 **Mô tả:** Định nghĩa hai agent con: thực hiện ticket và review độc lập.
 **Đường dẫn:** agents/
 **Tệp chính:** agents/implementer.md, agents/reviewer.md
-**Quy ước:** agent review chỉ đọc; agent thực hiện chỉ làm trong worktree được giao
+**Quy ước:** agent review chỉ đọc; agent thực hiện chỉ làm trong thư mục lô được giao, trên nhánh ticket đã chuyển sẵn
 **Lệnh test:** node --test test/agent-*.test.mjs
 
 ## Skill
