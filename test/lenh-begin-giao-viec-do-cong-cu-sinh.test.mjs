@@ -372,10 +372,18 @@ const REVIEW_TEST_RULE = [
   { label: 'không bao giờ trên worktree thật', tests: [/không bao giờ (thử )?trên worktree thật/i] },
 ];
 
+const REVIEW_TEST_RULE_REVIEWER = [
+  REVIEW_TEST_RULE[0],
+  REVIEW_TEST_RULE[1],
+  { label: 'chạy test liên quan ngay trong thư mục lô', tests: [/chạy riêng test liên quan ngay trong thư mục lô/] },
+];
+
 test('quy tắc agent review chạy test nào trong lệnh chạy lô khớp tệp agent review (cùng các điểm, so trực tiếp hai tệp)', () => {
   const s4 = section(BEGIN, 'Bước 4');
   assert.deepEqual(lacking(s4, REVIEW_TEST_RULE), [], 'lệnh chạy lô');
-  assert.deepEqual(lacking(REVIEWER, REVIEW_TEST_RULE), [], 'tệp agent review');
+  // Tệp agent review đã chuyển sang luồng một thư mục (chạy test ngay trong thư mục lô, không git archive);
+  // lời trong lệnh chạy lô còn nguyên văn cũ cho tới khi lệnh được sửa ở ticket riêng.
+  assert.deepEqual(lacking(REVIEWER, REVIEW_TEST_RULE_REVIEWER), [], 'tệp agent review');
   assertDetects(s4, REVIEW_TEST_RULE, [
     ['không nhận và không chạy lệnh test đầy đủ', 'không nhận và không chạy lệnh test đầy đủ', 'chạy đủ bộ test'],
     ['thử ca biên bằng git archive sang thư mục tạm', 'git archive', 'cp -r'],

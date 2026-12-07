@@ -205,64 +205,25 @@ test('đưa lại câu nhận lệnh test, bỏ câu không nhận hoặc bỏ v
   assert.ok(fullTestCommandProblems(break_(t, 'Chỉ khi nghi một tiêu chí thì chạy riêng test liên quan tới tiêu chí đó', 'Luôn chạy test')).some((p) => /chạy riêng test liên quan/.test(p)));
 });
 
-// ---------- Tiêu chí 4: cách thử ca biên không sao chép thư mục phụ thuộc ----------
+// ---------- Tiêu chí 4: cách thử ca biên ngay trong thư mục lô (không còn bản xuất tạm) ----------
 
 const EDGE_CASE = [
-  { label: 'ca biên thử trong thư mục tạm mới', tests: [/tạo một thư mục tạm mới/] },
-  { label: 'chỉ xuất các tệp đã commit của nhánh ticket', tests: [/chỉ các tệp đã commit của nhánh ticket/, /git -C <worktree> archive <nhánh-ticket> \| tar -x -C <thư-mục-tạm>/] },
-  { label: 'không sao chép cả worktree, không kéo theo thư mục phụ thuộc', tests: [/KHÔNG sao chép cả worktree và không kéo theo thư mục phụ thuộc/, /`node_modules`/] },
-  { label: 'ca cần thư mục phụ thuộc thì không thử, ghi vào ghi chú', tests: [/Ca biên cần thư mục phụ thuộc mới chạy được thì không thử, ghi điều đó vào "Ghi chú không chặn"/] },
-  { label: 'không thử trên worktree thật', tests: [/Không bao giờ thử trên worktree thật/] },
+  { label: 'làm trong thư mục lô ở nhánh ticket đã chuyển sẵn', tests: [/Bạn làm trong thư mục lô, đang ở nhánh ticket đã chuyển sẵn/] },
+  { label: 'chạy test liên quan ngay trong thư mục lô, không dựng bản xuất tạm', tests: [/chạy riêng test liên quan ngay trong thư mục lô, không dựng bản xuất tạm và không sao chép thư mục/] },
+  { label: 'không sửa tệp để thử ca biên', tests: [/Không sửa tệp để thử ca biên/] },
+  { label: 'tệp do lệnh test sinh ra thì xoá và nêu trong ghi chú', tests: [/Lệnh test sinh tệp mới thì xoá đúng tệp đó và nêu trong "Ghi chú không chặn"/] },
 ].map((p) => ({ ...p, section: 'Ràng buộc cứng' }));
 
-test('cách thử ca biên không sao chép cả worktree hay thư mục phụ thuộc, chỉ xuất tệp đã commit vào thư mục tạm', () => {
+test('cách thử ca biên chạy ngay trong thư mục lô, không dựng bản xuất tạm hay sao chép thư mục', () => {
   checkPoints(EDGE_CASE, [
-    ['tạo một thư mục tạm mới', 'dùng luôn thư mục hiện tại', /thư mục tạm mới/],
-    ['chỉ các tệp đã commit của nhánh ticket', 'toàn bộ tệp của worktree', /tệp đã commit/],
-    ['git -C <worktree> archive <nhánh-ticket> | tar -x -C <thư-mục-tạm>', 'cp -R <worktree> <thư-mục-tạm>', /tệp đã commit/],
-    ['KHÔNG sao chép cả worktree và không kéo theo thư mục phụ thuộc', 'Sao chép cả worktree', /không sao chép cả worktree/],
-    ['Ca biên cần thư mục phụ thuộc mới chạy được thì không thử', 'Ca biên cần thư mục phụ thuộc thì sao chép nó', /không thử, ghi vào ghi chú/],
-    ['Không bao giờ thử trên worktree thật', 'Thử trên worktree thật', /không thử trên worktree thật/],
+    ['Bạn làm trong thư mục lô, đang ở nhánh ticket đã chuyển sẵn', 'Bạn làm trên bản sao', /thư mục lô ở nhánh ticket/],
+    ['không dựng bản xuất tạm và không sao chép thư mục', 'dựng bản xuất tạm', /không dựng bản xuất tạm/],
+    ['Không sửa tệp để thử ca biên', 'Sửa tệp để thử ca biên', /không sửa tệp để thử/],
+    ['xoá đúng tệp đó và nêu trong "Ghi chú không chặn"', 'bỏ mặc', /xoá và nêu trong ghi chú/],
   ]);
   const t = body();
-  assert.doesNotMatch(t, /sao chép worktree sang/, 'không còn câu bảo sao chép worktree');
-  assert.match(section(t, 'Cách review'), /không kéo theo thư mục phụ thuộc/);
-});
-
-/** Chạy git trong `cwd` với danh tính cố định; trả về đầu ra, ném lỗi nếu git thoát khác 0. */
-const git = (cwd, ...args) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
-
-test('lệnh xuất tệp trong lời agent chạy được thật: ra tệp đã commit, không ra thư mục phụ thuộc hay thay đổi chưa commit', () => {
-  const m = section(body(), 'Ràng buộc cứng').match(/`(git -C <worktree> archive <nhánh-ticket> \| tar -x -C <thư-mục-tạm>)`/);
-  assert.ok(m, 'lời agent phải nêu lệnh xuất tệp đã commit');
-  const dir = mkdtempSync(join(tmpdir(), 'tf-rv-'));
-  try {
-    const wt = join(dir, 'wt');
-    const out = join(dir, 'out');
-    mkdirSync(wt);
-    mkdirSync(out);
-    git(wt, 'init', '-q', '-b', 'ticket');
-    writeFileSync(join(wt, '.gitignore'), 'node_modules/\n');
-    writeFileSync(join(wt, 'a.mjs'), 'export const a = 1;\n');
-    git(wt, 'add', '.');
-    git(wt, 'commit', '-qm', 'base');
-    // Thư mục phụ thuộc (bị bỏ qua), tệp chưa commit và thay đổi chưa commit: không được xuất ra.
-    mkdirSync(join(wt, 'node_modules', 'dep'), { recursive: true });
-    writeFileSync(join(wt, 'node_modules', 'dep', 'index.js'), 'x\n');
-    writeFileSync(join(wt, 'chua-commit.txt'), 'x\n');
-    writeFileSync(join(wt, 'a.mjs'), 'export const a = 2;\n');
-
-    const cmd = m[1].replace('<worktree>', `'${wt}'`).replace('<nhánh-ticket>', 'ticket').replace('<thư-mục-tạm>', `'${out}'`);
-    execFileSync('sh', ['-c', cmd], { encoding: 'utf8' });
-
-    assert.equal(readFileSync(join(out, 'a.mjs'), 'utf8'), 'export const a = 1;\n', 'xuất đúng bản đã commit');
-    assert.ok(!existsSync(join(out, 'node_modules')), 'không kéo theo thư mục phụ thuộc');
-    assert.ok(!existsSync(join(out, 'chua-commit.txt')), 'không kéo theo tệp chưa commit');
-    assert.equal(readFileSync(join(wt, 'a.mjs'), 'utf8'), 'export const a = 2;\n', 'worktree thật không bị đụng');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  assert.doesNotMatch(t, /archive|mktemp|thư-mục-tạm/, 'không còn bản xuất tạm');
+  assert.match(section(t, 'Cách review'), /ngay trong thư mục lô \(đã có thư mục phụ thuộc\)/);
 });
 
 test('phần đầu tệp agent review (mô tả, model, effort, công cụ) vẫn nguyên', () => {
