@@ -235,6 +235,8 @@ test('các lệnh mốc lô, chờ, tạm dừng, treo và lệnh ghi của tài
   const dat = ghiCalls(TEXT).find((c) => c.status === 'dat').line.replace('<số lần đã sửa>', '0').replace(/<[^>]+>/g, 'x');
   const args = [...dat.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
   args[0] = file;
+  // Tổng làm 525 dưới mục tiêu mặc định mới (600): đặt mục tiêu 420 để kiểm dòng vượt mục tiêu.
+  args.push('--muc-tieu', '420');
   const r = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), 'ghi', ...args], { encoding: 'utf8', env: cleanEnv() });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   const written = fs.readFileSync(file, 'utf8');
@@ -248,7 +250,7 @@ test('các lệnh mốc lô, chờ, tạm dừng, treo và lệnh ghi của tài
   assert.equal(m.timing?.review, 20);
   assert.equal(m.timing?.merge, 5);
   assert.equal(m.timing?.total, 525);
-  // Vượt mục tiêu mặc định 420 giây do công cụ tự ghi, kèm chặng dài nhất; người điều phối không truyền gì.
+  // Vượt mục tiêu (420 giây, truyền ở trên) do công cụ tự ghi, kèm chặng dài nhất.
   assert.equal(extra.overTarget?.phase, 'implement');
 
   // Tổng hợp lô thấy mốc (1675 - 1000), hai lượt kiểm đầy đủ (215 giây, tách khỏi phần làm), chờ và tạm dừng của ticket.
@@ -387,16 +389,16 @@ test('lệnh nói rõ không dừng agent vì vượt mục tiêu: dòng vượt
   ]);
   // Không lệnh ghi nào của tài liệu truyền cờ mục tiêu: công cụ tự lấy mục tiêu từ cấu hình.
   for (const c of ghiCalls(TEXT)) assert.ok(!c.flags.includes('--muc-tieu'), `lệnh ghi ${c.status} không được tự truyền --muc-tieu`);
-  // Công cụ tự ghi dòng vượt mục tiêu khi tổng làm lớn hơn mục tiêu mặc định (420).
+  // Công cụ tự ghi dòng vượt mục tiêu khi tổng làm lớn hơn mục tiêu mặc định (600).
   const { dir, issues, file } = lot(t);
   const cli = `node "${path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs')}"`;
-  for (const [cmd, gio] of [['mo-chang', 1000], ['dong-chang', 1600]]) {
+  for (const [cmd, gio] of [['mo-chang', 1000], ['dong-chang', 1700]]) {
     const w = run(`${cli} ${cmd} "${issues}" --ticket 1 --chang thuc-hien --gio ${gio}`, dir);
     assert.equal(w.status, 0, w.out);
   }
   const r = run(`${cli} ghi "${file}" --trang-thai dat --tich-het`, dir);
   assert.equal(r.status, 0, r.out);
-  assert.equal(readExtraMetrics(fs.readFileSync(file, 'utf8')).overTarget?.seconds, 600);
+  assert.equal(readExtraMetrics(fs.readFileSync(file, 'utf8')).overTarget?.seconds, 700);
 });
 
 test('phần tổng kết lô nêu tổng thời gian lô, phần làm, chờ, tạm dừng và các ticket vượt mục tiêu; các khoá nêu tên có thật trong đầu ra của công cụ', (t) => {
@@ -422,13 +424,13 @@ test('phần tổng kết lô nêu tổng thời gian lô, phần làm, chờ, t
     'dong-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1100',
     'chay-tiep "<lô>" --gio 1110',
     'mo-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1110',
-    'dong-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1610',
-    'mo-cho "<lô>" --ticket 1 --gio 1610',
-    'dong-cho "<lô>" --ticket 1 --gio 1640',
+    'dong-chang "<lô>" --ticket 1 --chang thuc-hien --gio 1710',
+    'mo-cho "<lô>" --ticket 1 --gio 1710',
+    'dong-cho "<lô>" --ticket 1 --gio 1740',
     'bat-dau-lo "<lô>" --gio 1000',
-    'gop-cuoi "<lô>" --gio 1700',
-    'bat-dau-kiem "<lô>" --gio 1650',
-    'ket-thuc-kiem "<lô>" --ket-qua xanh --gio 1690',
+    'gop-cuoi "<lô>" --gio 1800',
+    'bat-dau-kiem "<lô>" --gio 1750',
+    'ket-thuc-kiem "<lô>" --ket-qua xanh --gio 1790',
   ]) {
     const w = run(`${cli} ${step.replace('<lô>', issues)}`, dir);
     assert.equal(w.status, 0, `${step}\n${w.out}`);
@@ -442,8 +444,8 @@ test('phần tổng kết lô nêu tổng thời gian lô, phần làm, chờ, t
   assert.ok(mentioned.length >= 6, `mong nêu đủ các khoá, được ${mentioned.join(',')}`);
   for (const k of new Set(mentioned)) assert.ok(k in out.batch, `khoá ${k} không có trong batch`);
   assert.ok('marks' in out, 'thiếu khoá marks');
-  assert.equal(out.batch.batchSeconds, 700);
-  assert.equal(out.batch.workSeconds, 600);
+  assert.equal(out.batch.batchSeconds, 800);
+  assert.equal(out.batch.workSeconds, 700);
   assert.equal(out.batch.waitSeconds, 30);
   assert.equal(out.batch.pausedSeconds, 10);
   assert.equal(out.batch.fullCheckSeconds, 40);

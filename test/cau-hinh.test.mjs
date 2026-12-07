@@ -23,11 +23,10 @@ test('tệp cấu hình nằm ở .claude/ticket-flow.json', () => {
 });
 
 // Tiêu chí 1: thiếu trường thì nhận đủ mặc định.
-test('cấu hình chỉ có nhánh đích nhận đủ mặc định: song song 3, sửa tối đa 2, hai cặp model + mức suy luận của hai agent', () => {
+test('cấu hình chỉ có nhánh đích nhận đủ mặc định: sửa tối đa 2, hai cặp model + mức suy luận của hai agent', () => {
   const r = resolveConfig('{ "targetBranch": "main" }');
   assert.ok(r.ok, JSON.stringify(r.errors));
   assert.equal(r.config.targetBranch, 'main');
-  assert.equal(r.config.parallel, 3);
   assert.equal(r.config.maxFixAttempts, 2);
   assert.deepEqual(r.config.stages, {
     implementer: { model: 'claude-sonnet-5-5', effort: 'medium' },
@@ -56,19 +55,19 @@ test('thiếu một phần trong đối tượng lồng nhau thì phần còn l�
 test('mặc định khai một chỗ, không bị sửa qua kết quả trả về', () => {
   const c = withDefaults({});
   c.stages.reviewer.model = 'khac';
-  c.parallel = 9;
+  c.maxFixAttempts = 9;
   assert.equal(DEFAULTS.stages.reviewer.model, 'claude-sonnet-5-5');
-  assert.equal(DEFAULTS.parallel, 3);
+  assert.equal(DEFAULTS.maxFixAttempts, 2);
   assert.ok(Object.isFrozen(DEFAULTS.stages.reviewer));
   assert.deepEqual(EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
 });
 
 // Tiêu chí 2: giá trị sai cho lỗi nêu tên trường.
-test('song song 0 báo lỗi ở trường parallel', () => {
-  const r = resolveConfig({ targetBranch: 'main', parallel: 0 });
+test('số lần sửa tối đa âm báo lỗi ở trường maxFixAttempts', () => {
+  const r = resolveConfig({ targetBranch: 'main', maxFixAttempts: -1 });
   assert.equal(r.ok, false);
-  assert.deepEqual(fieldsOf(r), ['parallel']);
-  assert.match(r.errors[0].message, /từ 1 trở lên/);
+  assert.deepEqual(fieldsOf(r), ['maxFixAttempts']);
+  assert.match(r.errors[0].message, /từ 0 trở lên/);
 });
 
 test('mức suy luận lạ báo lỗi nêu đúng chặng', () => {
@@ -91,7 +90,7 @@ test('nhiều giá trị sai cùng lúc: mỗi lỗi nêu tên trường của n
   const errors = validateConfig(
     withDefaults({
       targetBranch: 'main',
-      parallel: 1.5,
+      maxFixTickets: 1.5,
       maxFixAttempts: -1,
       testCommand: null,
       workDir: '../ngoai',
@@ -103,7 +102,7 @@ test('nhiều giá trị sai cùng lúc: mỗi lỗi nêu tên trường của n
   assert.deepEqual(errors.map((e) => e.field).sort(), [
     'language.docs',
     'maxFixAttempts',
-    'parallel',
+    'maxFixTickets',
     'repo.commitHook',
     'repo.glossary',
     'stages.implementer.model',
@@ -180,7 +179,7 @@ test('applyOverrides ghi đè trường lồng nhau mà không đụng trường
 });
 
 test('phép gán dòng lệnh: số, null, chuỗi; khoá lạ bị từ chối', () => {
-  assert.deepEqual(parseAssignment('parallel=4'), { ok: true, key: 'parallel', value: 4 });
+  assert.deepEqual(parseAssignment('maxFixAttempts=4'), { ok: true, key: 'maxFixAttempts', value: 4 });
   assert.deepEqual(parseAssignment('repo.glossary=null'), { ok: true, key: 'repo.glossary', value: null });
   assert.deepEqual(parseAssignment('testCommand=npm run test:unit'), { ok: true, key: 'testCommand', value: 'npm run test:unit' });
   assert.deepEqual(parseAssignment('testCommand=""'), { ok: true, key: 'testCommand', value: '' });

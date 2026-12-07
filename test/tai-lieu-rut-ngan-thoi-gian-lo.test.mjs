@@ -6,7 +6,7 @@
 //   MỘT lô tạm (giờ cố định, không đồng hồ thật); lệnh sai thứ tự hay sai tên thì test đỏ;
 // - hướng dẫn nêu ba lưu ý (số đo của ticket bị ngắt có thể thấp hơn thực tế, tham số thời gian cũ đã bỏ, lô chạy dở bằng bản cũ
 //   phải chạy xong trước khi nâng bản) và công cụ thật cư xử đúng như hướng dẫn nói;
-// - số phiên bản là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau.
+// - số phiên bản là 0.6.0 ở mọi nơi khai phiên bản và các nơi khớp nhau.
 // Dữ liệu cố định, không mạng, không thời gian thực.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const ctx = createContext(PACKAGE_ROOT);
 const read = (f) => ctx.read(f);
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.5.1';
+const EXPECTED_VERSION = '0.6.0';
 const HELP = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
 
 const H = {
@@ -210,11 +210,13 @@ test('mục thời điểm lượt kiểm đầy đủ nêu hai giá trị thậ
   assert.equal(DEFAULTS.fullCheckTiming, 'moi-dot');
   for (const v of FULL_CHECK_TIMINGS) assert.ok(s.includes(`\`${v}\``));
   assert.match(s, /`fullCheckTiming`/);
-  const costs = [/dò qua mọi điểm gộp/, /worktree của ticket giữ tới cuối lô/, /chỉ lộ ở cuối/];
+  // Cái giá giữa ticket của lô: hướng dẫn nói "nhánh của ticket" (một thư mục lô từ 0.6.0); lệnh setup còn nói "worktree của ticket".
+  const costs = [/dò qua mọi điểm gộp/, /(worktree|nhánh) của ticket giữ tới cuối lô/, /chỉ lộ ở cuối/];
   for (const re of costs) {
     assert.match(s, re);
     assert.match(read('commands/setup.md'), re, `lệnh setup nêu cùng cái giá ${re}`);
   }
+  assert.match(s, /nhánh của ticket giữ tới cuối lô/);
   assert.match(s, /`\/ticket-flow:setup`/);
   assert.match(s, /vòng tự thử/);
   // Dòng cấu hình của bảng ở mục 1 có mặc định thật.
@@ -447,7 +449,7 @@ function declaredVersions() {
   return found;
 }
 
-test('số phiên bản của gói là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.6.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');

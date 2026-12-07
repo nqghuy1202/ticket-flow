@@ -75,15 +75,15 @@ function gitSandbox(t) {
   fs.mkdirSync(repo);
   ok('git init -q -b main . && echo a > a.txt && git add a.txt && git commit -q -m init');
   ok(`git branch lo/feat main && git worktree add -q "${lot}" lo/feat`);
-  /** Tạo nhánh và worktree ticket từ đầu nhánh lô hiện tại (như bước 3), commit một lần; trả đường dẫn worktree. */
+  /** Luồng một thư mục (bước 3): chuyển sang nhánh ticket cắt từ đầu nhánh lô ngay trong thư mục lô, commit một lần, về nhánh lô. */
   const ticket = (nn) => {
-    const wt = path.join(dir, 'repo-worktrees', 'feat', nn);
-    ok(`git worktree add -q -b ticket/feat/${nn} "${wt}" lo/feat`);
-    ok(`echo ${nn} > t${nn}.txt && git add t${nn}.txt && git commit -q -m t${nn}`, wt);
-    return wt;
+    ok(`git -C "${lot}" checkout -q -b ticket/feat/${nn} lo/feat`);
+    ok(`echo ${nn} > t${nn}.txt && git add t${nn}.txt && git commit -q -m t${nn}`, lot);
+    ok(`git -C "${lot}" checkout -q lo/feat`);
+    return lot;
   };
-  /** Gộp ticket vào nhánh lô trong worktree lô, bằng lệnh gộp của tài liệu. */
-  const mergeIntoLot = (nn) => ok(`git -C "${lot}" merge -q --no-ff "ticket/feat/${nn}" -m "merge: ticket ${nn}"`);
+  /** Gộp tua nhanh ticket vào nhánh lô trong thư mục lô, bằng lệnh gộp của tài liệu (bước 5 mục 2). */
+  const mergeIntoLot = (nn) => ok(`git -C "${lot}" merge -q --ff-only "ticket/feat/${nn}"`);
   /** Thay chỗ giữ chỗ của lệnh trong tài liệu bằng giá trị thật của repo tạm. */
   const fill = (cmd, extra = {}) => {
     let out = cmd.replaceAll('<worktree-lô>', lot).replaceAll('<đích>', 'main').replaceAll('<f>', 'feat');
@@ -95,7 +95,8 @@ function gitSandbox(t) {
 
 /** Lệnh nằm trong dấu backtick của văn bản, khớp mẫu; phải có đúng một. */
 function inlineCommand(text, re) {
-  const found = [...new Set([...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((c) => re.test(c)))];
+  const outside = text.replace(/```[\s\S]*?```/g, '');
+  const found = [...new Set([...outside.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((c) => re.test(c)))];
   assert.equal(found.length, 1, `mong đúng một lệnh khớp ${re}, được: ${found.join(' | ')}`);
   return found[0];
 }
@@ -103,9 +104,8 @@ function inlineCommand(text, re) {
 // ---------- Tiêu chí 1: kiểm nhánh đích trước khi giao ----------
 
 const TARGET_CHECK = [
-  { label: 'chạy lệnh test của cấu hình', tests: [/`testCommand` của cấu hình/] },
-  { label: 'chạy các lệnh kiểm của hook', tests: [/từng lệnh trong `repo\.hookChecks`/] },
-  { label: 'chạy trong worktree của nhánh lô, không checkout nhánh đích', tests: [/chạy trong worktree lô \(không checkout nhánh đích\)/] },
+  { label: 'chạy các lệnh của lượt kiểm đầy đủ (danh sách trong cấu hình, trống thì lệnh test cộng lệnh kiểm của hook)', tests: [/các lệnh của lượt kiểm đầy đủ \(mục "Thời điểm lượt kiểm đầy đủ"\)/] },
+  { label: 'chạy trong thư mục lô, không checkout nhánh đích', tests: [/chạy trong thư mục lô \(không checkout nhánh đích\)/] },
   { label: 'chỉ khi nhánh lô vừa cắt, chưa ticket nào gộp', tests: [/chỉ kiểm khi nhánh lô vừa được cắt/i, /chưa có ticket nào gộp vào/] },
   { label: 'đỏ thì dừng lô, nêu lệnh nào đỏ kèm đầu ra', tests: [/DỪNG LÔ/, /nêu lệnh nào đỏ kèm phần lỗi của đầu ra/] },
   { label: 'đỏ thì không giao ticket nào', tests: [/không giao ticket nào/] },
@@ -118,9 +118,8 @@ test('lệnh có bước kiểm nhánh đích (lệnh test và lệnh kiểm c�
   assert.ok(start !== -1, 'Bước 2 thiếu mục kiểm nhánh đích');
   const item = s2.slice(start);
   assertDetects(item, TARGET_CHECK, [
-    ['chạy lệnh test của cấu hình', '`testCommand` của cấu hình', 'lệnh test'],
-    ['chạy các lệnh kiểm của hook', 'từng lệnh trong `repo.hookChecks`', 'vài lệnh'],
-    ['chạy trong worktree của nhánh lô, không checkout nhánh đích', 'không checkout nhánh đích', ''],
+    ['chạy các lệnh của lượt kiểm đầy đủ (danh sách trong cấu hình, trống thì lệnh test cộng lệnh kiểm của hook)', 'các lệnh của lượt kiểm đầy đủ', 'lệnh test'],
+    ['chạy trong thư mục lô, không checkout nhánh đích', 'không checkout nhánh đích', ''],
     ['đỏ thì dừng lô, nêu lệnh nào đỏ kèm đầu ra', 'DỪNG LÔ', 'đi tiếp'],
     ['đỏ thì không giao ticket nào', 'không giao ticket nào', 'giao như thường'],
     ['nhánh lô đã có code ticket thì bỏ qua và nói rõ', 'bỏ qua việc kiểm nhánh đích và nói rõ', 'kiểm lại'],
@@ -130,19 +129,19 @@ test('lệnh có bước kiểm nhánh đích (lệnh test và lệnh kiểm c�
   // Không giao việc, không ghi kết quả trước bước kiểm.
   const before = TEXT.slice(0, TEXT.indexOf('4. Kiểm nhánh đích trước khi giao ticket nào'));
   assert.doesNotMatch(before, /--trang-thai dang-chay/);
-  // Lệnh thật: dấu hiệu "vừa cắt" là lệnh liệt kê commit gộp của riêng lô, rỗng ở nhánh lô mới cắt.
-  assert.match(item, /log --merges --format="%H %P" "<đích>\.\.lo\/<f>"` không in dòng nào/);
+  // Lệnh thật: dấu hiệu "vừa cắt" là lệnh liệt kê commit của riêng nhánh lô, rỗng ở nhánh lô mới cắt (gộp tua nhanh không có commit gộp).
+  assert.match(item, /log --oneline "<đích>\.\.lo\/<f>"` không in dòng nào/);
 });
 
-test('điều kiện "nhánh lô vừa cắt" của bước kiểm nhánh đích: rỗng khi chưa ticket nào gộp, có dòng khi đã gộp (chạy thật trên repo tạm)', (t) => {
+test('điều kiện "nhánh lô vừa cắt" của bước kiểm nhánh đích: rỗng khi chưa ticket nào gộp, có dòng khi đã gộp tua nhanh (chạy thật trên repo tạm)', (t) => {
   const item = section(TEXT, 'Bước 2');
-  const cmd = inlineCommand(item, /log --merges/);
+  const cmd = inlineCommand(item, /log --oneline/);
   const g = gitSandbox(t);
   assert.equal(g.ok(g.fill(cmd)), '', 'nhánh lô vừa cắt phải không in dòng nào');
   g.ticket('01');
-  assert.equal(g.ok(g.fill(cmd)), '', 'có nhánh ticket nhưng chưa gộp thì vẫn chưa có commit gộp');
+  assert.equal(g.ok(g.fill(cmd)), '', 'có nhánh ticket nhưng chưa gộp thì nhánh lô vẫn chưa có commit');
   g.mergeIntoLot('01');
-  assert.notEqual(g.ok(g.fill(cmd)), '', 'đã có ticket gộp vào nhánh lô thì lệnh phải in dòng (bỏ qua việc kiểm)');
+  assert.notEqual(g.ok(g.fill(cmd)), '', 'đã có ticket gộp tua nhanh vào nhánh lô thì lệnh phải in dòng (bỏ qua việc kiểm)');
 });
 
 // ---------- Tiêu chí 2: lời giao việc theo cấu hình ----------

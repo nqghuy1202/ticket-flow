@@ -62,14 +62,15 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   // Khớp lệnh begin và tệp agent thật.
   const begin = readBegin();
   assert.match(begin, /Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn thay đổi chưa commit, và review độc lập đạt/);
-  assert.match(begin, /Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm/);
+  assert.match(begin, /một lô chỉ có một lượt chạy tại một thời điểm/);
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
 });
 
-test('hướng dẫn có mục vùng chạm: dòng khai, trùng vùng thì không chạy song song, khoá held, cảnh báo thiếu vùng', () => {
+test('hướng dẫn có mục vùng chạm: dòng khai, ticket chạy lần lượt nên vùng không xếp lịch, khoá held, cảnh báo thiếu vùng', () => {
   const s = section(guide, 'Vùng chạm và xếp lịch theo vùng');
   assert.match(s, /\*\*Vùng chạm:\*\*/);
-  assert.match(s, /Hai ticket khai trùng ít nhất một tên vùng thì \*\*không chạy song song\*\*/);
+  assert.match(s, /Ticket chạy \*\*lần lượt\*\* trong một thư mục lô/);
+  assert.match(s, /chọn phần trích của bản đồ hệ thống/);
   assert.match(s, /khoá `held`/);
   assert.match(s, /không hỏng, không `bi-chan`/);
   assert.match(s, /`tf-lo kiem` cảnh báo/);
@@ -194,7 +195,7 @@ test('hướng dẫn nêu đủ bốn trường cấu hình mới với mặc đ
     assert.equal(cells[2], typeof want === 'number' ? String(want) : `\`${want}\``, `${field}: mặc định trong bảng lệch`);
   }
   // Giá trị mặc định thật như tài liệu giả định; cả hai giá trị hợp lệ của docUpdateTiming đều được nêu.
-  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [420, 600, 'cung-commit', null]);
+  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [600, 600, 'cung-commit', null]);
   for (const v of DOC_UPDATE_TIMINGS) assert.ok(s.includes(`\`${v}\``), `mục thiếu giá trị ${v}`);
   // Mức suy luận mặc định mới của chặng thực hiện khớp cấu hình và tệp agent.
   assert.equal(DEFAULTS.stages.implementer.effort, 'medium');

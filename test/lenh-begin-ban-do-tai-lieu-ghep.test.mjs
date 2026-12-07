@@ -254,7 +254,7 @@ test('phần trích bản đồ của lệnh giao-viec chạy thật (thay lện
 // ---------- Tiêu chí 3: vòng điều phối lấy frontier từ công cụ đọc lô và báo ticket bị giữ vì trùng vùng ----------
 
 const FRONTIER_HELD = [
-  { label: 'hỏi frontier bằng công cụ đọc lô', tests: [/tf-lo\.mjs" frontier "<lô>" --song-song <N> --json/] },
+  { label: 'hỏi frontier bằng công cụ đọc lô', tests: [/tf-lo\.mjs" frontier "<lô>" --json/] },
   { label: 'công cụ đã tính đụng vùng, chỉ giao ticket trong frontier', tests: [/Công cụ đã tính đụng vùng/, /chỉ giao ticket có trong `frontier`, không tự tính đụng vùng/] },
   { label: 'khoá held liệt kê ticket bị giữ kèm ticket nó đụng và vùng chung', tests: [/Khoá `held` của JSON liệt kê ticket bị giữ vì trùng vùng/, /`conflicts` \(`number` của ticket nó đụng và `areas`/] },
   { label: 'nêu cho người dùng ticket nào bị giữ vì trùng vùng với ticket nào', tests: [/nêu cho người dùng từng ticket bị giữ và vì sao/, /ticket 03 bị giữ vì trùng vùng cấu hình với ticket 01/] },
@@ -264,7 +264,7 @@ const FRONTIER_HELD = [
 test('vòng điều phối lấy frontier từ công cụ đọc lô (đã tính đụng vùng) và báo ticket bị giữ vì trùng vùng với ticket nào', () => {
   const s3 = item(section(TEXT, 'Bước 3'), 1);
   assertDetects(s3, FRONTIER_HELD, [
-    ['hỏi frontier bằng công cụ đọc lô', '--song-song <N> --json', '--song-song <N>'],
+    ['hỏi frontier bằng công cụ đọc lô', 'frontier "<lô>" --json', 'frontier "<lô>" --jso'],
     ['công cụ đã tính đụng vùng, chỉ giao ticket trong frontier', 'không tự tính đụng vùng', 'tự tính đụng vùng'],
     ['khoá held liệt kê ticket bị giữ kèm ticket nó đụng và vùng chung', 'Khoá `held` của JSON', 'Khoá `markBlocked` của JSON'],
     ['nêu cho người dùng ticket nào bị giữ vì trùng vùng với ticket nào', 'nêu cho người dùng từng ticket bị giữ và vì sao', 'không nói gì'],
@@ -282,10 +282,10 @@ test('lệnh frontier của tài liệu chạy thật: ticket trùng vùng nằm
   fs.writeFileSync(path.join(lot, '01-a.md'), ticket('01', 'Cấu hình, Tài liệu'));
   fs.writeFileSync(path.join(lot, '02-b.md'), ticket('02', 'tài liệu'));
   fs.writeFileSync(path.join(lot, '03-c.md'), ticket('03', 'Công cụ'));
-  const r = sh(fill(cmd, { '<lô>': lot, '<N>': '3' }), dir);
+  const r = sh(fill(cmd, { '<lô>': lot }), dir);
   assert.equal(r.status, 0, r.out);
   const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.frontier.map((x) => x.number), [1, 3]);
+  assert.deepEqual(out.frontier.map((x) => x.number), [1]);
   assert.deepEqual(out.held.map((h) => h.number), [2]);
   assert.equal(out.held[0].conflicts.length, 1);
   assert.equal(out.held[0].conflicts[0].number, 1);

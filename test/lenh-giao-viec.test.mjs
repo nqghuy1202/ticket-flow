@@ -151,26 +151,21 @@ test('dạng thực hiện: không có cấu hình thì dùng mặc định và 
 });
 
 test('dạng thực hiện: cấu hình sai ở bất kỳ trường nào thì thoát 2, không in lời giao việc', (t) => {
-  const { ticketFile } = makeRepo(t, { config: { targetBranch: 'main', parallel: 'ba' }, ticket: TICKET });
+  const { ticketFile } = makeRepo(t, { config: { targetBranch: 'main', maxFixAttempts: 'ba' }, ticket: TICKET });
   const r = run(base('thuc-hien', ticketFile));
   assert.equal(r.code, 2);
-  assert.match(r.err, /parallel/);
+  assert.match(r.err, /maxFixAttempts/);
   assert.equal(r.out, '');
 });
 
-test('ticket đang chạy song song được liệt kê kèm worktree; tham số sai thì thoát 2', (t) => {
+test('không còn mục ticket đang chạy song song; tham số --chay-song-song đã bỏ (thoát 2)', (t) => {
   const { ticketFile } = makeRepo(t, { config: FULL_CONFIG, ticket: TICKET });
-  const ok = run(base('thuc-hien', ticketFile, ['--chay-song-song', '06=/tmp/gv-worktrees/lo-thu/06', '--chay-song-song', '05=/tmp/gv-worktrees/lo-thu/05']));
-  assert.equal(ok.code, 0, ok.err);
-  assert.ok(ok.out.includes('- 06: worktree /tmp/gv-worktrees/lo-thu/06'));
-  assert.ok(ok.out.includes('- 05: worktree /tmp/gv-worktrees/lo-thu/05'));
   const none = run(base('thuc-hien', ticketFile));
-  assert.match(none.out, /Không có ticket nào đang chạy song song/);
-  for (const bad of ['06', '=/abs/path', '06=tuong-doi/06', '06=']) {
-    const r = run(base('thuc-hien', ticketFile, ['--chay-song-song', bad]));
-    assert.equal(r.code, 2, bad);
-    assert.equal(r.out, '');
-  }
+  assert.doesNotMatch(none.out, /đang chạy song song/);
+  const r = run(base('thuc-hien', ticketFile, ['--chay-song-song', '06=/tmp/gv-worktrees/lo-thu/06']));
+  assert.equal(r.code, 2);
+  assert.equal(r.out, '');
+  assert.match(r.err, /--chay-song-song đã bỏ/);
 });
 
 test('dạng review: đường dẫn tệp ticket gốc, quy tắc tài liệu ghép, cờ giao diện, lệnh xem thay đổi giữa hai nhánh', (t) => {

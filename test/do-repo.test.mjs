@@ -72,6 +72,7 @@ test('dò toàn bộ trả giá trị cùng dạng cấu hình kèm nguồn', ()
   assert.deepEqual(r.values, {
     targetBranch: 'main',
     testCommand: 'npm test',
+    depDirs: ['node_modules'],
     repo: { commitHook: true, docCoupling: false, glossary: 'GLOSSARY.md', adrDir: 'docs/adr', webUi: false, astryx: false, hookChecks: [], docUpdateTiming: 'cuoi-lo' },
   });
   assert.match(r.evidence.testCommand, /vitest run/);

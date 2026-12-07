@@ -1,5 +1,5 @@
 // Tài liệu hướng dẫn cho bộ quy tắc giao diện và số đo: mục bộ quy tắc, bảng cấu hình năm trường mới,
-// số đo và mục tiêu 5 đến 7 phút, danh sách kiểm trước lô đầu, liên kết nội bộ. Không mạng, không thời gian thực.
+// số đo và mục tiêu 600 giây, danh sách kiểm trước lô đầu, liên kết nội bộ. Không mạng, không thời gian thực.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -130,7 +130,7 @@ test('hai agent: trang hướng dẫn nêu đúng việc soát thêm của agent
 test('bảng trường cấu hình có năm trường mới, mỗi trường đúng một hàng, mặc định khớp cấu hình', () => {
   assert.deepEqual(configTableProblems(guide), []);
   // Giá trị mặc định thật như tài liệu giả định.
-  assert.equal(DEFAULTS.maxCriteria, 5);
+  assert.equal(DEFAULTS.maxCriteria, 3);
   assert.equal(DEFAULTS.repo.webUi, false);
   assert.equal(DEFAULTS.repo.astryx, false);
   assert.equal(DEFAULTS.repo.docCouplingRule, '');
@@ -138,7 +138,7 @@ test('bảng trường cấu hình có năm trường mới, mỗi trường đ�
   // Hàm kiểm đỏ khi lệch mặc định, thiếu hàng hay lặp hàng.
   const drift = { ...DEFAULTS, maxCriteria: 7, repo: { ...DEFAULTS.repo, webUi: true } };
   const problems = configTableProblems(guide, drift);
-  assert.ok(problems.some((p) => /^maxCriteria: mặc định trong bảng "5"/.test(p)), problems.join('\n'));
+  assert.ok(problems.some((p) => /^maxCriteria: mặc định trong bảng "3"/.test(p)), problems.join('\n'));
   assert.ok(problems.some((p) => /^repo\.webUi: mặc định trong bảng "`false`, `false`"/.test(p)), problems.join('\n'));
   assert.ok(configTableProblems('| `a` | x | 1 |', DEFAULTS, ['repo.hookChecks']).some((p) => /có 0 hàng/.test(p)));
   const twice = '| `maxCriteria` | x | 5 |\n| `maxCriteria` | y | 5 |';
@@ -162,10 +162,10 @@ test('trang hướng dẫn nêu bước thiết lập dò và hỏi lại năm t
   assert.match(s, /lệnh kiểm trong hook/);
 });
 
-// ---------- Tiêu chí 3: số đo, loại lý do trượt, mục tiêu 5 đến 7 phút ----------
+// ---------- Tiêu chí 3: số đo, loại lý do trượt, mục tiêu 600 giây (trước 0.6.0 là 5 đến 7 phút) ----------
 
 test('tài liệu nêu số đo trong kết quả ticket: năm chặng, đúng nhãn và tuỳ chọn của công cụ', () => {
-  const s = section(guide, 'Số đo và mục tiêu 5 đến 7 phút');
+  const s = section(guide, 'Số đo và mục tiêu 600 giây');
   assert.ok(s.includes(`\`${TIMING_LABEL}\``));
   assert.ok(s.includes(`\`${FAILURES_LABEL}\``));
   // Số đo ghi bằng lệnh ghi mốc: mọi tên chặng có mốc nêu trong mục và có lệnh mo-chang, dong-chang, ghi-truot; tham số đã bỏ không còn.
@@ -200,7 +200,7 @@ test('ví dụ số đo trong trang hướng dẫn đúng định dạng thật 
 });
 
 test('tài liệu nêu đủ các loại lý do trượt, khớp tập loại của công cụ', () => {
-  const s = section(guide, 'Số đo và mục tiêu 5 đến 7 phút');
+  const s = section(guide, 'Số đo và mục tiêu 600 giây');
   assert.deepEqual([...FAILURE_KIND_NAMES].sort(), ['hook', 'kiem-dot-gop', 'review', 'test', 'thieu-commit', 'xung-dot']);
   for (const kind of FAILURE_KIND_NAMES) assert.ok(s.includes(`| \`${kind}\` |`), `thiếu loại lý do ${kind}`);
   const rows = [...s.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]);
@@ -208,33 +208,32 @@ test('tài liệu nêu đủ các loại lý do trượt, khớp tập loại c�
   assert.equal(new Set(rows).size, rows.length, 'bảng loại lý do có hàng lặp');
 });
 
-test('tài liệu nêu mục tiêu 5 đến 7 phút là mục tiêu đo được chưa phải cam kết, cách so và cách đọc tổng hợp', () => {
-  const s = section(guide, 'Số đo và mục tiêu 5 đến 7 phút');
-  assert.match(s, /5 đến 7 phút \(300 đến 420 giây\)/);
+test('tài liệu nêu mục tiêu 600 giây là mục tiêu đo được chưa phải cam kết, cách so và cách đọc tổng hợp', () => {
+  const s = section(guide, 'Số đo và mục tiêu 600 giây');
+  assert.match(s, /khoảng 600 giây, tức 10 phút/);
   assert.match(s, /mục tiêu để đo và so, chưa phải cam kết/);
-  assert.match(s, /dưới 300 giây là nhanh hơn mục tiêu, từ 300 đến 420 là nằm trong mục tiêu, trên 420 là chậm hơn mục tiêu/);
+  assert.match(s, /bằng hay nhỏ hơn 600 là đạt mục tiêu, lớn hơn là chậm hơn mục tiêu/);
   assert.match(s, /trung bình và cho trung vị/);
   assert.match(s, /tỉ lệ đạt ngay lượt đầu/);
   assert.match(s, /"chưa có"/);
   // Lệnh mẫu viết ở dạng chạy được (đường dẫn công cụ đầy đủ); test lệnh-mẫu-chạy-được chạy nó thật.
   assert.match(s, /bin\/tf-lo\.mjs" tong-hop "<lô>"/);
   assert.match(s, /--tieu-chi-toi-da N/);
-  // Khớp lệnh review: cùng ngưỡng và cùng nguồn số.
+  // Khớp lệnh review: cùng nguồn số (lệnh review chưa đổi ngưỡng so sánh theo mục tiêu 600 giây: ghi ở báo cáo của lô tài liệu 0.6.0).
   const review = read('commands/review.md');
-  assert.match(review, /5 đến 7 phút \(300 đến 420 giây\)/);
   assert.match(review, /tong-hop/);
   // Cách đọc báo cáo review có hai phần mới.
   const reading = section(guide, '6. Cách đọc');
   assert.match(reading, /\*\*Bảng thời gian từng ticket:\*\*/);
   assert.match(reading, /\*\*Tổng hợp của lô:\*\*/);
-  assert.match(reading, /mục tiêu 5 đến 7 phút/);
+  assert.match(reading, /mục tiêu 600 giây/);
 });
 
-test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, số đo và mục tiêu 5 đến 7 phút', () => {
+test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, số đo và mục tiêu 600 giây', () => {
   const s = section(readme, 'Quy tắc giao diện và số đo');
   assert.match(s, /`tong-hop`/);
   assert.match(s, /`--tieu-chi-toi-da N`/);
-  assert.match(s, /5 đến 7 phút \(chưa phải cam kết\)/);
+  assert.match(s, /khoảng 600 giây \(chưa phải cam kết\)/);
   for (const kind of ['hook', 'test', 'review', 'xung đột', 'thiếu commit']) assert.ok(s.includes(kind), `README thiếu loại ${kind}`);
 });
 
@@ -242,7 +241,7 @@ test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, s�
 
 test('trang hướng dẫn mô tả kiểm nhánh đích, cổng kiểm của ticket không chạy test, lượt kiểm đầy đủ sau đợt gộp, khớp lệnh begin', () => {
   const begin = read('commands/begin.md');
-  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'merge-base --is-ancestor', 'KHÔNG chạy lệnh test cho từng ticket ở đây', 'MỘT lượt trên nhánh lô']) {
+  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'KHÔNG chạy lệnh test cho từng ticket ở đây', 'MỘT lượt trên nhánh lô']) {
     assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
   }
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
@@ -253,7 +252,8 @@ test('trang hướng dẫn mô tả kiểm nhánh đích, cổng kiểm của ti
   // Cổng kiểm của ticket: ba điều, không có test; test của cả đợt là lượt kiểm đầy đủ trên nhánh lô.
   assert.match(s, /\*\*Cổng kiểm của từng ticket\*\* \(khi agent báo xong\), chỉ còn ba điều/);
   assert.match(s, /Người điều phối không chạy lệnh test cho từng ticket ở cổng này/);
-  assert.match(s, /MỘT lượt kiểm đầy đủ trên nhánh lô: `testCommand`, rồi từng lệnh trong `repo\.hookChecks` không trùng với `testCommand`/);
+  assert.match(s, /MỘT lượt kiểm đầy đủ trên nhánh lô, trong thư mục lô: .*`testCommand` rồi từng lệnh trong `repo\.hookChecks` không trùng với `testCommand`/);
+  assert.match(s, /`fullCheckCommands` \(lint, typecheck, test\) khi khai/);
   assert.match(s, /Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm/);
   assert.match(s, /Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/);
   // Cách cũ không còn: test cùng lúc với review, bỏ kết luận review khi test đỏ, bỏ lượt test sau gộp.

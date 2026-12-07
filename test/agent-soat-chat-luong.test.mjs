@@ -135,7 +135,7 @@ const revCodeLines = (t) => lacking(section(t, 'Cách review'), [
 const NO_FULL_SUITE = [
   { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/] },
   { label: 'người điều phối chạy lượt kiểm đầy đủ sau gộp', tests: [/lượt kiểm đầy đủ do người điều phối chạy sau khi/] },
-  { label: 'chỉ thử ca biên trên bản sao khi nghi một tiêu chí', tests: [/Chỉ khi nghi một tiêu chí/, /ca biên trên bản sao/] },
+  { label: 'chỉ chạy test liên quan trong thư mục lô khi nghi một tiêu chí', tests: [/Chỉ khi nghi một tiêu chí/, /ngay trong thư mục lô/] },
 ];
 
 const FAIL_ONLY_WITH_DEFECT = [
@@ -182,7 +182,7 @@ test('agent review thiếu một mặt, một mã GD hoặc câu không chạy �
     ['Pattern sẵn có', 'Kiểu viết', /mặt pattern/],
     ['Hiệu năng', 'Tốc độ', /mặt hiệu năng/],
     ['Không chạy lại đủ bộ test', 'Chạy lại bộ test', /không chạy lại đủ bộ test/],
-    ['Chỉ khi nghi một tiêu chí', 'Luôn luôn', /chỉ thử ca biên/],
+    ['Chỉ khi nghi một tiêu chí', 'Luôn luôn', /chỉ chạy test liên quan trong thư mục lô/],
     ['(../docs/quy-tac-giao-dien.md)', '(../docs/khac.md)', /liên kết/],
   ]) {
     const problems = revProblems(break_(t, from, to));

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
 import { checkFixture } from '../lib/check/fixture.mjs';
 import { parseTicket } from '../lib/tickets/ticket.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const text = ctx.read('skills/to-tickets/SKILL.md');
@@ -105,8 +106,8 @@ test('bộ kiểm skill chép ngoài và liên kết nội bộ vẫn xanh với
   assert.match(section, /Nguồn:.*commit `5beb35b`/);
 });
 
-test('giới hạn số tiêu chí giữ nguyên: ràng buộc maxCriteria mặc định 5 vẫn còn và khối vùng đứng trước nó', () => {
+test('giới hạn số tiêu chí giữ nguyên cơ chế: ràng buộc maxCriteria vẫn còn, mặc định khớp cấu hình, và khối vùng đứng trước nó', () => {
   assert.match(section, /tối đa `maxCriteria` tiêu chí/);
-  assert.match(section, /mặc định 5/);
+  assert.ok(section.includes(`mặc định ${DEFAULTS.maxCriteria} khi cấu hình không khai`));
   assert.ok(section.indexOf(HEADER) < section.indexOf('Ràng buộc về cỡ ticket và giao diện'));
 });
