@@ -36,10 +36,12 @@ Các trường của `.claude/ticket-flow.json`:
 | `testCommand` | Lệnh test chạy ở gốc worktree. Để trống (và danh sách lệnh kiểm của hook ở hàng dưới cũng trống) thì không có lượt kiểm đầy đủ, mỗi ticket chỉ qua commit và review. | dò từ repo |
 | `language.conversation`, `language.docs`, `language.commit` | Ngôn ngữ hội thoại, tài liệu (spec, ticket), thông điệp commit. | `vi`, `vi`, `en` |
 | `workDir` | Thư mục làm việc chứa spec và ticket, tương đối với gốc repo. | `.scratch` |
-| `parallel` | Số agent chạy cùng lúc của `/ticket-flow:begin`. | 3 |
 | `maxFixAttempts` | Số lần sửa tối đa của một ticket trượt cổng kiểm. | 2 |
 | `stages.implementer`, `stages.reviewer` | Model và mức suy luận của hai agent (bảng ở README). Chặng suy nghĩ chạy theo model của phiên. | xem README |
-| `maxCriteria` | Số tiêu chí `- [ ]` tối đa của một ticket sẵn sàng cho agent. Lớn hơn thì lô báo lỗi và không chạy; ticket cỡ đó nên tách nhỏ. | 5 |
+| `maxCriteria` | Số tiêu chí `- [ ]` tối đa của một ticket sẵn sàng cho agent. Lớn hơn thì lô báo lỗi và không chạy; ticket cỡ đó nên tách nhỏ. | 3 |
+| `depDirs` | Danh sách thư mục phụ thuộc cần liên kết vào thư mục lô (đường dẫn tương đối, không thoát ra ngoài repo). | `["node_modules"]` |
+| `typecheckCommand` | Lệnh typecheck; trống thì bỏ bước này. | trống |
+| `fullCheckCommands` | Danh sách lệnh của lượt kiểm đầy đủ; trống thì dùng lệnh test cộng lệnh kiểm của hook. | `[]` |
 | `repo.commitHook`, `repo.docCoupling`, `repo.glossary`, `repo.adrDir` | Đặc điểm dò được của repo. | dò từ repo |
 | `repo.webUi`, `repo.astryx` | Repo có giao diện web không (bật thì ticket đổi phần hiển thị được dặn làm theo bộ quy tắc giao diện); repo có Astryx không (bật thì ticket chọn component và kiểu từ Astryx). Dò từ danh sách tệp và phụ thuộc; không chắc thì hỏi bạn. | `false`, `false` |
 | `repo.docCouplingRule` | Mô tả cách tìm tài liệu ghép với một tệp code (văn bản), vd "bảng ghép trong `docs/map.md`". Bạn xác nhận khi thiết lập; agent được giao nguyên văn. Trống thì agent tự tìm theo cách repo khai. | trống |
@@ -47,7 +49,7 @@ Các trường của `.claude/ticket-flow.json`:
 | `testEnv.target` | Môi trường thử của vòng tự thử: địa chỉ để mở (vd `http://localhost:3000`) hoặc lệnh bật môi trường thử (vd `npm run dev`). Trống nghĩa là repo chưa có môi trường thử; gói không dựng nó giúp bạn. | trống |
 | `testEnv.login` | Cách đăng nhập vào môi trường thử: đường dẫn tới tệp tài khoản thử do bạn tự giữ, hoặc đúng chuỗi `người dùng tự đăng nhập`. Đã có `testEnv.target` thì không được trống. | trống |
 | `testEnv.allowWrite` | Cho phép bước ghi dữ liệu trong kịch bản thử chạy hay không. Tắt thì kịch bản có bước ghi được ghi là chưa thử. | `false` |
-| `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, tính bằng giây (số nguyên dương). Chỉ để soi, không agent nào bị dừng vì vượt. | 420 |
+| `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, tính bằng giây (số nguyên dương). Chỉ để soi, không agent nào bị dừng vì vượt. | 600 |
 | `silenceThresholdSeconds` | Ngưỡng im lặng của agent, tính bằng giây (số nguyên dương); quá ngưỡng thì người điều phối hỏi lại. | 600 |
 | `fullCheckTiming` | Lúc chạy lượt kiểm đầy đủ: `moi-dot` (sau mỗi đợt gộp, hành vi hiện nay) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp; khi đỏ phải dò qua mọi điểm gộp, worktree của ticket giữ tới cuối lô, lỗi của ticket đầu lô chỉ lộ ở cuối). | `moi-dot` |
 | `repo.docUpdateTiming` | Lúc sửa tài liệu ghép: `cung-commit` (cùng commit với code) hoặc `cuoi-lo` (gom về bước cuối lô). | `cung-commit` |
@@ -130,7 +132,7 @@ Muốn sửa ticket sau khi lô chạy thì sửa phần mô tả, tiêu chí; �
 6. Repo có ghép code với tài liệu (`repo.docCoupling`): mỗi ticket có câu nhắc agent cập nhật tài liệu ghép với tệp code đã sửa trong cùng commit. Riêng khi `repo.docUpdateTiming` là `cuoi-lo`, agent không sửa tài liệu ghép mà chỉ liệt kê trong báo cáo; người điều phối sửa một lần ở cuối lô.
 7. Repo có hook commit (`repo.commitHook`): ticket nhắc agent không sửa hook và không bỏ qua hook.
 8. Ticket không được yêu cầu chạy lệnh ghi dữ liệu thật (xem mục An toàn).
-9. Ticket `ready-for-agent` có tối đa `maxCriteria` tiêu chí (mặc định 5); lớn hơn thì tách, mỗi ticket vẫn là một lát cắt dọc kiểm được.
+9. Ticket `ready-for-agent` có tối đa `maxCriteria` tiêu chí (mặc định 3); lớn hơn thì tách, mỗi ticket vẫn là một lát cắt dọc kiểm được.
 10. Repo có giao diện web (`repo.webUi` bật): mỗi ticket đổi phần hiển thị có một câu nhắc làm theo bộ quy tắc giao diện (xem mục "Bộ quy tắc giao diện"). Ticket không đổi phần hiển thị thì không có câu này.
 11. Ticket thêm thư viện giao diện vào repo (bộ component, hệ thiết kế, gói CSS hay biểu tượng) là quyết định của người: đặt `can-nguoi`, ghi cần quyết thư viện nào. Dùng lại thư viện đã có trong repo thì không thuộc ràng buộc này.
 12. Ticket `ready-for-agent` khai vùng chạm bằng dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` (xem mục "Vùng chạm và xếp lịch theo vùng"). Chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được; các phần nối tiếp trên cùng một vùng thì chung một ticket, miễn không vượt `maxCriteria`.
@@ -298,7 +300,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>"
 
 Nó in thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu (ticket đạt không trượt lần nào), số lần trượt theo loại, và các ticket chưa có số đo. So với mục tiêu: dưới 300 giây là nhanh hơn mục tiêu, từ 300 đến 420 là nằm trong mục tiêu, trên 420 là chậm hơn mục tiêu; làm riêng cho trung bình và cho trung vị. Chưa có số thì ghi "chưa có" và không kết luận. Khi chậm, nhìn tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất để biết chậm vì sửa lại ở đâu, và chặng dài nhất trong bảng thời gian của `/ticket-flow:review`.
 
-**Giới hạn số tiêu chí.** Các lệnh con `kiem`, `frontier` và `tong-hop` đều nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket sẵn sàng cho agent; không truyền thì dùng `maxCriteria` trong cấu hình của repo chứa thư mục lô, không có cấu hình thì mặc định 5. Ticket vượt giới hạn là lỗi lô.
+**Giới hạn số tiêu chí.** Các lệnh con `kiem`, `frontier` và `tong-hop` đều nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket sẵn sàng cho agent; không truyền thì dùng `maxCriteria` trong cấu hình của repo chứa thư mục lô, không có cấu hình thì mặc định 3. Ticket vượt giới hạn là lỗi lô.
 
 ## Cổng kiểm hai tầng và đánh đổi của nó
 
@@ -368,7 +370,7 @@ Ngoài năm chặng (mục "Số đo và mục tiêu 5 đến 7 phút"), bản n
 - **Từng ticket**: `tf-lo mo-cho` và `tf-lo dong-cho` (thời gian chờ, vd chờ gộp khi đang có lượt kiểm đầy đủ), `tf-lo tam-dung` và `tf-lo chay-tiep` (thời gian tạm dừng theo yêu cầu), `tf-lo ghi-treo` (sự cố treo, không tính là lần trượt); truyền cho `tf-lo ghi` ở lần ghi cuối: `--kiem-bang` (một dòng nói ticket được kiểm bằng gì) và `--muc-tieu` (ghi đè mục tiêu thời gian, bỏ qua thì dùng `ticketTargetSeconds`). Chúng hiện ở các dòng `Chờ và tạm dừng (giây)`, `Sự cố treo`, `Được kiểm bằng` của mục kết quả. Chờ và tạm dừng ghi RIÊNG, không nằm trong tổng thời gian làm (tổng các chặng).
 - **Cả lô**, ghi bằng `tf-lo bat-dau-lo <thư mục lô>` (mốc bắt đầu lô), `tf-lo gop-cuoi` (mốc ticket cuối gộp xong) và `tf-lo bat-dau-kiem` rồi `tf-lo ket-thuc-kiem --ket-qua <xanh|do>` (một lượt kiểm đầy đủ; công cụ tự lấy giờ và tính độ dài). Dữ liệu nằm trong tệp `moc-lo.json` cạnh các tệp ticket (không phải tệp ticket).
 - **Đọc**: `tf-lo tong-hop <thư mục lô> --json` có thêm khoá `batch` và `marks`. `batch` gồm tổng thời gian lô (`batchSeconds`, theo đồng hồ), phần làm (`workSeconds`), chờ (`waitSeconds`), tạm dừng (`pausedSeconds`), gián đoạn (`interruptionSeconds`) cùng số lần lô bị ngắt (`interruptionCount`), thời gian các lượt kiểm đầy đủ (`fullCheckSeconds`) và các ticket vượt mục tiêu (`overTarget`). Số nào chưa có dữ liệu là `null`, đọc là "không có", không đọc là 0. `/ticket-flow:review` hiện các số này ở đoạn "Số đo cả lô".
-- **Vượt mục tiêu**: ticket có tổng thời gian làm lớn hơn mục tiêu (`ticketTargetSeconds`, mặc định 420 giây) được ghi thêm dòng `Vượt mục tiêu (giây)` kèm chặng dài nhất. Đây chỉ là dữ liệu để soi: **không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu.**
+- **Vượt mục tiêu**: ticket có tổng thời gian làm lớn hơn mục tiêu (`ticketTargetSeconds`, mặc định 600 giây) được ghi thêm dòng `Vượt mục tiêu (giây)` kèm chặng dài nhất. Đây chỉ là dữ liệu để soi: **không agent nào bị dừng, bị hối hay bị thay vì vượt mục tiêu.**
 
 **Kiểm đầy đủ tính riêng ở mức lô.** Chặng `test` của mỗi ticket luôn là 0, nên `workSeconds` không chứa giây nào của lượt kiểm đầy đủ. `fullCheckSeconds` của lô là tổng các lượt kiểm đầy đủ, một số riêng không thuộc ticket nào; `workSeconds`, `waitSeconds`, `pausedSeconds` và `fullCheckSeconds` là bốn số tách bạch, không đếm trùng nhau (trừ phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó).
 
@@ -553,7 +555,7 @@ Trong lúc còn agent chạy, người điều phối kiểm treo theo chu kỳ 
 
 Bản mới thêm bốn trường vào `.claude/ticket-flow.json` (hàng tương ứng trong bảng ở mục 1):
 
-- `ticketTargetSeconds` (mặc định 420): mục tiêu thời gian mỗi ticket, giây. Chỉ để soi, không agent nào bị dừng vì vượt.
+- `ticketTargetSeconds` (mặc định 600): mục tiêu thời gian mỗi ticket, giây. Chỉ để soi, không agent nào bị dừng vì vượt.
 - `silenceThresholdSeconds` (mặc định 600): ngưỡng im lặng của agent, giây; quá ngưỡng thì người điều phối hỏi lại một lần.
 - `repo.docUpdateTiming` (mặc định `cung-commit`): lúc sửa tài liệu ghép khi `repo.docCoupling` bật. `cung-commit`: agent sửa tài liệu cùng commit với code. `cuoi-lo`: agent không sửa tài liệu mà liệt kê tài liệu cần cập nhật trong báo cáo, người điều phối sửa một lần thành một commit trên nhánh lô sau khi mọi ticket đã gộp và trước lượt kiểm đầy đủ cuối cùng.
 - `repo.systemMap` (mặc định `null`): đường dẫn tới tệp bản đồ hệ thống, hoặc `null` nếu repo chưa có (mục "Bản đồ hệ thống").

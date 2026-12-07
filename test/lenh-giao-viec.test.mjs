@@ -151,10 +151,10 @@ test('dạng thực hiện: không có cấu hình thì dùng mặc định và 
 });
 
 test('dạng thực hiện: cấu hình sai ở bất kỳ trường nào thì thoát 2, không in lời giao việc', (t) => {
-  const { ticketFile } = makeRepo(t, { config: { targetBranch: 'main', parallel: 'ba' }, ticket: TICKET });
+  const { ticketFile } = makeRepo(t, { config: { targetBranch: 'main', maxFixAttempts: 'ba' }, ticket: TICKET });
   const r = run(base('thuc-hien', ticketFile));
   assert.equal(r.code, 2);
-  assert.match(r.err, /parallel/);
+  assert.match(r.err, /maxFixAttempts/);
   assert.equal(r.out, '');
 });
 

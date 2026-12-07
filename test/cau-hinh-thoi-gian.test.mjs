@@ -29,7 +29,7 @@ test('tf-config show --json in bốn trường mới với mặc định khi t�
   const r = run(['show', '--json'], root);
   assert.equal(r.status, 0, r.stderr);
   const c = JSON.parse(r.stdout);
-  assert.equal(c.ticketTargetSeconds, 420);
+  assert.equal(c.ticketTargetSeconds, 600);
   assert.equal(c.silenceThresholdSeconds, 600);
   assert.equal(c.repo.docUpdateTiming, 'cung-commit');
   assert.equal(c.repo.systemMap, null);
@@ -40,7 +40,7 @@ test('tf-config show (chữ) in bốn trường mới, đánh dấu mặc địn
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const r = run(['show'], root);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^ticketTargetSeconds: 420 {2}\(mặc định\)$/m);
+  assert.match(r.stdout, /^ticketTargetSeconds: 600 {2}\(mặc định\)$/m);
   assert.match(r.stdout, /^silenceThresholdSeconds: 600 {2}\(mặc định\)$/m);
   assert.match(r.stdout, /^repo\.docUpdateTiming: "cung-commit" {2}\(mặc định\)$/m);
   assert.match(r.stdout, /^repo\.systemMap: null {2}\(mặc định\)$/m);
@@ -55,7 +55,7 @@ test('giá trị người dùng khai cho bốn trường được giữ và hi�
 });
 
 test('mặc định khai trong DEFAULTS và hai giá trị cho phép của thời điểm sửa tài liệu', () => {
-  assert.equal(DEFAULTS.ticketTargetSeconds, 420);
+  assert.equal(DEFAULTS.ticketTargetSeconds, 600);
   assert.equal(DEFAULTS.silenceThresholdSeconds, 600);
   assert.deepEqual([...DOC_UPDATE_TIMINGS], ['cung-commit', 'cuoi-lo']);
 });
@@ -133,7 +133,7 @@ test('cấu hình bản trước (không trường mới, implementer effort hig
   const r = resolveConfig(old);
   assert.ok(r.ok, JSON.stringify(r.errors));
   assert.equal(r.config.stages.implementer.effort, 'high');
-  assert.equal(r.config.ticketTargetSeconds, 420);
+  assert.equal(r.config.ticketTargetSeconds, 600);
   assert.equal(r.config.repo.docUpdateTiming, 'cung-commit');
   const root = tempRepo(old);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

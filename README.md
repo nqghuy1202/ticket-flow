@@ -52,7 +52,7 @@ Ví dụ một dòng cho mỗi lệnh:
 ## Quy tắc giao diện và số đo
 
 - **Bộ quy tắc giao diện** ([docs/quy-tac-giao-dien.md](docs/quy-tac-giao-dien.md), GD-1 đến GD-5): bộ quy tắc mặc định cho web trên màn hình máy tính (từ 1280 trở lên), áp cho ticket đổi phần hiển thị khi cấu hình `repo.webUi` bật. Tệp hướng dẫn agent của repo đích thắng khi mâu thuẫn. Cách ghi đè và vai trò của hai agent ở [hướng dẫn](docs/huong-dan.md).
-- **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (5). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
+- **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (3). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
 - **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng, loại và lý do của từng lần trượt (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so với mục tiêu đo được: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket. Cách đọc ở mục "Số đo và mục tiêu 5 đến 7 phút" của [hướng dẫn](docs/huong-dan.md).
 
 ## Chạy lô nhanh hơn
@@ -64,7 +64,7 @@ Ví dụ một dòng cho mỗi lệnh:
 - **Bản đồ hệ thống:** tệp mô tả repo theo vùng (`repo.systemMap`), giữ mới bằng cách chỉ dò lại vùng đã đổi.
 - **Danh mục kiểm của agent review:** bảy mục bảo mật và hiệu năng, có vi phạm thì trượt.
 - **Số đo mới:** tổng thời gian lô, phần làm, chờ, tạm dừng, vượt mục tiêu (chỉ để soi, không agent nào bị dừng vì vượt), phát hiện treo.
-- **Bốn trường cấu hình mới:** `ticketTargetSeconds` (420), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`). Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
+- **Bốn trường cấu hình mới:** `ticketTargetSeconds` (600), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`). Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
 - **Chạy nhiều phiên cùng lúc:** nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; gói chưa xếp hàng bộ kiểm giữa các phiên.
 
 ## Chính xác và tự thử

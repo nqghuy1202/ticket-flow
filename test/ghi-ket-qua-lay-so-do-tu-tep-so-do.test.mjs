@@ -68,7 +68,7 @@ function recordPassAfterOneFix(dir, { withFailure = true } = {}) {
 test('kịch bản: ticket đạt sau một lần sửa; thực hiện 300, test 0, review 100, gộp 5, sửa lại 100, tổng 505, lý do trượt và vượt mục tiêu 420', (t) => {
   const dir = makeBatch(t);
   recordPassAfterOneFix(dir);
-  const r = ghi(dir, '--trang-thai', 'dat', '--sua', '1');
+  const r = ghi(dir, '--trang-thai', 'dat', '--sua', '1', '--muc-tieu', '420');
   ok(r);
   const lines = resultLines(dir);
   assert.ok(lines.includes('- Thời gian (giây): thực hiện 300, test 0, review 100, gộp 5, sửa lại 100, tổng 505'), lines.join('\n'));

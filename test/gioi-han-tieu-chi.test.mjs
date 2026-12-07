@@ -39,13 +39,13 @@ function run(args) {
 
 // Tiêu chí 1 (logic): báo đúng tệp, số tiêu chí và giới hạn.
 test('ticket sẵn sàng cho agent vượt giới hạn mặc định bị báo đúng tệp kèm số tiêu chí và giới hạn', () => {
-  const batch = readBatch(files({ '01-lon.md': ticket('01', { count: 6 }), '02-vua.md': ticket('02', { count: 5 }) }));
+  const batch = readBatch(files({ '01-lon.md': ticket('01', { count: 6 }), '02-vua.md': ticket('02', { count: 3 }) }));
   assert.equal(batch.ok, false);
   const errs = limitErrors(batch);
   assert.equal(errs.length, 1);
   assert.equal(errs[0].file, '01-lon.md');
   assert.match(errs[0].message, /6 tiêu chí/);
-  assert.match(errs[0].message, /giới hạn 5/);
+  assert.match(errs[0].message, /giới hạn 3/);
 });
 
 test('đúng bằng giới hạn thì không bị báo; mặc định của module khớp mặc định của cấu hình', () => {
@@ -84,7 +84,7 @@ test('kiem: thoát 1 và nêu tệp, số tiêu chí, giới hạn khi có ticke
   const human = run(['kiem', dir]);
   assert.equal(human.code, 1, human.stdout + human.stderr);
   assert.match(human.stdout, /02-lon\.md/);
-  assert.match(human.stdout, /6 tiêu chí.*giới hạn 5/);
+  assert.match(human.stdout, /6 tiêu chí.*giới hạn 3/);
   assert.doesNotMatch(human.stdout.split('Cảnh báo')[0], /01-ok\.md\n\s+-/, 'ticket đúng giới hạn không nằm trong phần lỗi');
 
   const machine = run(['kiem', dir, '--json']);
@@ -93,7 +93,7 @@ test('kiem: thoát 1 và nêu tệp, số tiêu chí, giới hạn khi có ticke
   assert.equal(out.ok, false);
   const e = out.errors.find((x) => x.code === 'qua-nhieu-tieu-chi');
   assert.equal(e.file, '02-lon.md');
-  assert.match(e.message, /6 tiêu chí.*giới hạn 5/);
+  assert.match(e.message, /6 tiêu chí.*giới hạn 3/);
 });
 
 test('kiem: ticket vượt giới hạn ở trạng thái đạt hoặc cần người thì thoát 0', (t) => {
@@ -126,12 +126,12 @@ test('kiem: giới hạn lấy từ cấu hình của repo chứa lô, --repo, h
   assert.equal(run(['kiem', dir, '--tieu-chi-toi-da', '6']).code, 1);
 });
 
-test('kiem: không có cấu hình thì giới hạn mặc định 5', (t) => {
-  const dir = makeDir(t, { '01-a.md': ticket('01', { count: 5 }), '02-b.md': ticket('02', { count: 6 }) });
+test('kiem: không có cấu hình thì giới hạn mặc định 3', (t) => {
+  const dir = makeDir(t, { '01-a.md': ticket('01', { count: 3 }), '02-b.md': ticket('02', { count: 4 }) });
   const r = run(['kiem', dir]);
   assert.equal(r.code, 1);
   assert.match(r.stdout, /02-b\.md/);
-  assert.match(r.stdout, /giới hạn 5/);
+  assert.match(r.stdout, /giới hạn 3/);
 });
 
 test('kiem: giới hạn sai (tuỳ chọn không phải số nguyên dương, cấu hình sai maxCriteria) thì thoát 2', (t) => {
@@ -152,7 +152,7 @@ test('frontier: lô có ticket sẵn sàng vượt giới hạn thì thoát 1 v�
   const blocked = run(['frontier', dir]);
   assert.equal(blocked.code, 1, blocked.stdout + blocked.stderr);
   assert.match(blocked.stdout, /01-a\.md/);
-  assert.match(blocked.stdout, /6 tiêu chí.*giới hạn 5/);
+  assert.match(blocked.stdout, /6 tiêu chí.*giới hạn 3/);
   const ok = run(['frontier', dir, '--tieu-chi-toi-da', '6']);
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
 });
