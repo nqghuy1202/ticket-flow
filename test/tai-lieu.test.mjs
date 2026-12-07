@@ -228,9 +228,7 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
     'lo/<f>',
     'ticket/<f>/<NN>',
     '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo',
-    '<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>',
-    'merge --no-ff',
-    'merge --abort',
+    'merge --ff-only',
     'tf-lo.mjs" ghi',
   ]) assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
   for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>', 'merge --no-ff', 'merge --abort', 'tf-lo ghi']) {

@@ -31,6 +31,7 @@ const EXPECTED = [
   `${R}tf-lo.mjs" dong-cho "<lô>" --ticket <NN>`,
   `${R}tf-lo.mjs" kiem "<lô>"`,
   `${R}tf-lo.mjs" kiem "<lô>" --json`,
+  `${R}tf-lo.mjs" dung-thu-muc-lo "<worktree-lô>" --checkout-chinh "<gốc>"`,
   `${R}tf-lo.mjs" ban-do "<bản-đồ>" --json`,
   `${R}tf-lo.mjs" ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json`,
   `${R}tf-lo.mjs" frontier "<lô>" --json`,
@@ -81,7 +82,10 @@ function makeRepo(t) {
   fs.writeFileSync(path.join(repo, '.scratch', 'lo-thu', 'spec.md'), '# spec\n');
   const map = path.join(repo, 'ban-do.md');
   fs.writeFileSync(map, MAP);
-  return { repo, lot, file, map };
+  // Checkout chính giả có sẵn thư mục phụ thuộc mặc định, để lệnh dựng thư mục lô có gì để liên kết.
+  const main = path.join(repo, 'goc');
+  fs.mkdirSync(path.join(main, 'node_modules'), { recursive: true });
+  return { repo, lot, file, map, main };
 }
 
 /** Điền chỗ giữ chỗ bằng giá trị thử hợp lệ. */
@@ -91,7 +95,8 @@ function fill(command, env) {
     ['<lô>', env.lot],
     ['<bản-đồ>', env.map],
     ['<NN>', '01'],
-    ['<N>', '2'],
+    ['<worktree-lô>', env.repo],
+    ['<gốc>', env.main],
     ['<f>', 'lo-thu'],
     ['<chặng>', 'thuc-hien'],
     ['<loại>', 'review'],

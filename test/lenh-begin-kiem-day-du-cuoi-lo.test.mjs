@@ -96,8 +96,16 @@ function gitSandbox(t) {
     ok(`git -C "${lot}" merge -q --no-ff "ticket/feat/${nn}" -m "merge: ticket ${nn}"`);
     return { merge: ok(`git -C "${lot}" rev-parse HEAD`), head: ok(`git rev-parse ticket/feat/${nn}`, wt) };
   };
+  /** Luồng một thư mục: nhánh ticket cắt ngay trong thư mục lô, một commit, về nhánh lô rồi tua nhanh; trả { gop, truoc }. */
+  const mergedFf = (nn) => {
+    const truoc = ok(`git -C "${lot}" rev-parse HEAD`);
+    ok(`git -C "${lot}" checkout -q -b ticket/feat/${nn} lo/feat`);
+    ok(`echo ${nn} > f${nn}.txt && git add f${nn}.txt && git commit -q -m t${nn}`, lot);
+    ok(`git -C "${lot}" checkout -q lo/feat && git -C "${lot}" merge -q --ff-only ticket/feat/${nn}`);
+    return { gop: ok(`git -C "${lot}" rev-parse HEAD`), truoc };
+  };
   const fill = (cmd) => cmd.replaceAll('<worktree-lô>', lot).replaceAll('<đích>', 'main').replaceAll('<f>', 'feat');
-  return { sh, ok, mergedTicket, fill };
+  return { sh, ok, mergedTicket, mergedFf, fill, lot };
 }
 
 // ---------- Tiêu chí 1: nhánh cuoi-lo có đủ các ý ----------
@@ -106,36 +114,36 @@ const MODE_POINTS = [
   { label: 'có nhánh cuoi-lo: kiểm một lần khi mọi ticket đã gộp', tests: [/- `cuoi-lo`: kiểm một lần khi mọi ticket đã gộp/] },
   { label: 'không kiểm giữa lô', tests: [/Không chạy lượt kiểm đầy đủ giữa lô/] },
   { label: 'ticket qua cổng thì gộp ngay, không chờ lượt kiểm', tests: [/Ticket qua cổng kiểm thì gộp ngay[^\n]*không chờ lượt kiểm/] },
-  { label: 'nhánh lô không đỏ giữa lô nên không chặn cắt worktree mới', tests: [/Nhánh lô không ở trạng thái đỏ giữa lô nên không chặn việc cắt worktree mới/] },
+  { label: 'nhánh lô không đỏ giữa lô nên không chặn chuyển sang nhánh ticket mới', tests: [/Nhánh lô không ở trạng thái đỏ giữa lô nên không chặn việc chuyển sang nhánh ticket mới/] },
   { label: 'một lượt duy nhất khi mọi ticket đã gộp', tests: [/Một lượt duy nhất khi mọi ticket đã gộp/, /không còn ticket nào chờ gộp/] },
   { label: 'lượt cuối sau bước tài liệu ghép cuối lô', tests: [/làm bước đó trước \(bước 5 mục 8\)/] },
   { label: 'lượt đỏ dò trên mọi điểm gộp của lô theo thủ tục hiện có', tests: [/Lượt đỏ thì theo thủ tục hiện có \(bước 5 mục 6\)/, /dò theo điểm gộp trên MỌI điểm gộp của lô theo thứ tự gộp/] },
   { label: 'ticket gây lỗi sửa lại loại kiem-dot-gop, gộp bản sửa rồi chạy lại lượt', tests: [/vào luồng sửa lại với loại trượt `kiem-dot-gop`/, /gộp bản sửa rồi chạy lại lượt kiểm đầy đủ/] },
-  { label: 'giữ worktree và nhánh ticket tới khi lượt phủ xanh', tests: [/chỉ dọn sau khi lượt kiểm phủ chúng xanh[^\n]*giữ tới cuối lô/] },
+  { label: 'giữ nhánh ticket tới khi lượt phủ xanh', tests: [/Nhánh của ticket chỉ xoá sau khi lượt kiểm phủ chúng xanh[^\n]*giữ tới cuối lô/] },
 ];
 
-test('lời lệnh có nhánh cuoi-lo: không kiểm giữa lô, gộp ngay, một lượt khi mọi ticket đã gộp, lượt đỏ dò mọi điểm gộp và sửa lại như cũ, giữ worktree tới khi xanh', () => {
+test('lời lệnh có nhánh cuoi-lo: không kiểm giữa lô, gộp ngay, một lượt khi mọi ticket đã gộp, lượt đỏ dò mọi điểm gộp và sửa lại như cũ, giữ nhánh ticket tới khi xanh', () => {
   const s = section(TEXT, MODE_SECTION);
   assertDetects(s, MODE_POINTS, [
     ['có nhánh cuoi-lo: kiểm một lần khi mọi ticket đã gộp', '- `cuoi-lo`: kiểm một lần khi mọi ticket đã gộp', '- `cuoi-lo`: kiểm sau mỗi đợt'],
     ['không kiểm giữa lô', 'Không chạy lượt kiểm đầy đủ giữa lô', 'Chạy lượt kiểm đầy đủ giữa lô'],
     ['ticket qua cổng thì gộp ngay, không chờ lượt kiểm', 'không chờ lượt kiểm vì', 'chờ lượt kiểm vì'],
-    ['nhánh lô không đỏ giữa lô nên không chặn cắt worktree mới', 'không chặn việc cắt worktree mới', 'chặn việc cắt worktree mới'],
+    ['nhánh lô không đỏ giữa lô nên không chặn chuyển sang nhánh ticket mới', 'không chặn việc chuyển sang nhánh ticket mới', 'chặn việc chuyển sang nhánh ticket mới'],
     ['một lượt duy nhất khi mọi ticket đã gộp', 'Một lượt duy nhất khi mọi ticket đã gộp', 'Một lượt sau mỗi đợt'],
     ['lượt cuối sau bước tài liệu ghép cuối lô', 'làm bước đó trước (bước 5 mục 8)', 'bỏ qua'],
     ['lượt đỏ dò trên mọi điểm gộp của lô theo thủ tục hiện có', 'trên MỌI điểm gộp của lô', 'trên điểm gộp cuối'],
     ['ticket gây lỗi sửa lại loại kiem-dot-gop, gộp bản sửa rồi chạy lại lượt', 'gộp bản sửa rồi chạy lại lượt kiểm đầy đủ', 'bỏ ticket đó'],
-    ['giữ worktree và nhánh ticket tới khi lượt phủ xanh', 'chỉ dọn sau khi lượt kiểm phủ chúng xanh', 'dọn ngay sau khi gộp'],
+    ['giữ nhánh ticket tới khi lượt phủ xanh', 'chỉ xoá sau khi lượt kiểm phủ chúng xanh', 'xoá ngay sau khi gộp'],
   ]);
 });
 
-// Các bước dưới nhắc đúng nhánh cuoi-lo ở chỗ mình (giữa lô không chờ lượt kiểm, một lượt cuối lô, đợt là cả lô, giữ worktree).
+// Các bước dưới nhắc đúng nhánh cuoi-lo ở chỗ mình (giữa lô không chờ lượt kiểm, một lượt cuối lô, đợt là cả lô, giữ nhánh ticket).
 const STEP_POINTS = [
-  { label: 'bước 5 mục 1: cuoi-lo gộp ngay, không điều kiện chờ lượt kiểm', tests: [/Chế độ `cuoi-lo`: không có lượt kiểm giữa lô nên không có điều kiện chờ nào ở trên/] },
+  { label: 'bước 5 mục 1: cuoi-lo gộp ngay, không điều kiện chờ lượt kiểm', tests: [/Chế độ `cuoi-lo`: gộp ngay, không chờ lượt kiểm/] },
   { label: 'bước 5 mục 5: cuoi-lo chỉ một lượt khi mọi ticket đã gộp', tests: [/Chế độ `cuoi-lo`: không chạy sau mỗi đợt; chỉ chạy MỘT lượt khi mọi ticket đã gộp/] },
-  { label: 'bước 5 mục 5: moi-dot vẫn chạy sau mỗi đợt', tests: [/Chế độ `moi-dot`: khi đã gộp xong và không có lượt nào đang chạy, người điều phối chạy MỘT lượt/] },
+  { label: 'bước 5 mục 5: moi-dot vẫn chạy sau mỗi đợt', tests: [/Chế độ `moi-dot`: khi đã gộp xong, người điều phối chạy MỘT lượt/] },
   { label: 'bước 5 mục 6: cuoi-lo đợt là cả lô, dò trên mọi điểm gộp', tests: [/chế độ `cuoi-lo`: đợt là cả lô, nên bước 2 dò trên mọi điểm gộp của lô/] },
-  { label: 'bước 5 mục 7: cuoi-lo giữ worktree tới khi lượt phủ xanh', tests: [/Chế độ `cuoi-lo`: lượt kiểm duy nhất chạy cuối lô nên worktree và nhánh của mọi ticket giữ tới đó; chỉ dọn khi lượt phủ chúng xanh/] },
+  { label: 'bước 5 mục 7: cuoi-lo giữ nhánh ticket tới khi lượt phủ xanh', tests: [/Chế độ `cuoi-lo`: lượt kiểm duy nhất chạy cuối lô nên nhánh của mọi ticket giữ tới đó; chỉ xoá khi lượt phủ chúng xanh/] },
   { label: 'bước 5 mục 8: cuoi-lo không có đợt nào ngoài đợt cuối', tests: [/chế độ `cuoi-lo` không có đợt nào ngoài đợt cuối/] },
 ];
 
@@ -143,30 +151,30 @@ test('các bước 5 nhắc đúng nhánh cuoi-lo ở chỗ mình và vẫn gi�
   const s5 = section(TEXT, 'Bước 5');
   // Mục 8 của bước 5 (tài liệu ghép cuối lô) nằm ở tệp tách; ý của nó vẫn được canh ở đó.
   assertDetects([s5, SPLIT.taiLieuGhep].join('\n'), STEP_POINTS, [
-    ['bước 5 mục 1: cuoi-lo gộp ngay, không điều kiện chờ lượt kiểm', 'không có điều kiện chờ nào ở trên', 'vẫn chờ lượt kiểm'],
+    ['bước 5 mục 1: cuoi-lo gộp ngay, không điều kiện chờ lượt kiểm', 'Chế độ `cuoi-lo`: gộp ngay, không chờ lượt kiểm', 'Chế độ `cuoi-lo`: vẫn chờ lượt kiểm'],
     ['bước 5 mục 5: cuoi-lo chỉ một lượt khi mọi ticket đã gộp', 'chỉ chạy MỘT lượt khi mọi ticket đã gộp', 'chạy sau mỗi đợt'],
     ['bước 5 mục 5: moi-dot vẫn chạy sau mỗi đợt', 'Chế độ `moi-dot`: khi đã gộp xong', 'Khi đã gộp xong'],
     ['bước 5 mục 6: cuoi-lo đợt là cả lô, dò trên mọi điểm gộp', 'đợt là cả lô, nên bước 2 dò trên mọi điểm gộp của lô', 'đợt như cũ'],
-    ['bước 5 mục 7: cuoi-lo giữ worktree tới khi lượt phủ xanh', 'worktree và nhánh của mọi ticket giữ tới đó', 'worktree dọn ngay'],
+    ['bước 5 mục 7: cuoi-lo giữ nhánh ticket tới khi lượt phủ xanh', 'nhánh của mọi ticket giữ tới đó', 'nhánh dọn ngay'],
     ['bước 5 mục 8: cuoi-lo không có đợt nào ngoài đợt cuối', 'không có đợt nào ngoài đợt cuối', 'có nhiều đợt'],
   ]);
   // Mỗi chỗ nằm đúng mục của nó.
-  assert.match(item(s5, 1), /Chế độ `cuoi-lo`: không có lượt kiểm giữa lô/);
+  assert.match(item(s5, 1), /Chế độ `cuoi-lo`: gộp ngay/);
   assert.match(item(s5, 5), /Chế độ `cuoi-lo`: không chạy sau mỗi đợt/);
   assert.match(item(s5, 6), /chế độ `cuoi-lo`: đợt là cả lô/);
   assert.match(item(s5, 7), /Chế độ `cuoi-lo`: lượt kiểm duy nhất chạy cuối lô/);
-  // Cách của moi-dot còn nguyên: chỉ gộp khi không có lượt đang chạy và nhánh lô không đỏ; dọn khi lượt phủ ticket xanh.
-  assert.match(item(s5, 1), /Chỉ gộp khi không có lượt kiểm đầy đủ đang chạy .* và nhánh lô không đỏ \(mục 6\)/);
-  assert.match(item(s5, 7), /Dọn khi lượt kiểm đầy đủ phủ ticket xanh/);
-  // Vòng điều phối: nhánh lô đỏ chặn cắt worktree mới ở moi-dot, và cuoi-lo chạy lượt cuối khi cờ done lên.
+  // Cách của moi-dot còn nguyên: chỉ gộp khi nhánh lô không đỏ; xoá nhánh khi lượt phủ ticket xanh.
+  assert.match(item(s5, 1), /Chỉ gộp khi nhánh lô không đỏ \(mục 6\)/);
+  assert.match(item(s5, 7), /Xoá nhánh ticket khi lượt kiểm đầy đủ phủ ticket xanh/);
+  // Vòng điều phối: nhánh lô đỏ chặn nhánh ticket mới ở moi-dot, và cuoi-lo chạy lượt cuối khi cờ done lên.
   const s3 = section(TEXT, 'Bước 3');
-  assert.match(item(s3, 5), /nhánh lô đang đỏ[^\n]*KHÔNG cắt worktree mới[^\n]*chế độ `cuoi-lo` không có lượt kiểm giữa lô nên nhánh lô không đỏ giữa lô/);
+  assert.match(item(s3, 5), /nhánh lô đang đỏ[^\n]*KHÔNG chuyển sang nhánh ticket mới[^\n]*chế độ `cuoi-lo` không có lượt kiểm giữa lô nên nhánh lô không đỏ giữa lô/);
   assert.match(item(s3, 3), /Chế độ `cuoi-lo` [^\n]*khi cờ `done` lên mà phiên này chưa có lượt kiểm đầy đủ xanh sau ticket gộp cuối, chạy lượt kiểm đầy đủ cuối lô/);
   assert.match(item(s3, 4), /Chế độ `cuoi-lo`: chưa chạy lượt nào, ticket chờ lượt cuối lô/);
 });
 
-test('lệnh git dò điểm gộp của lượt đỏ cuoi-lo chạy thật: in đủ mọi điểm gộp của lô, đọc từ dòng cuối lên đúng thứ tự gộp, cha thứ hai là đầu nhánh ticket', (t) => {
-  const cmd = inlineCommand(section(TEXT, MODE_SECTION), /log --merges/);
+test('lệnh git dò điểm gộp của lượt đỏ cuoi-lo chạy thật trên lô cũ gộp bằng commit gộp (tệp chạy lại): in đủ mọi điểm gộp, đọc từ dòng cuối lên đúng thứ tự gộp, cha thứ hai là đầu nhánh ticket', (t) => {
+  const cmd = inlineCommand(SPLIT.chayLai, /log --merges/);
   const g = gitSandbox(t);
   const tickets = ['01', '02', '03'].map((nn) => g.mergedTicket(nn));
   const lines = g.ok(g.fill(cmd)).split('\n');
@@ -182,6 +190,28 @@ test('lệnh git dò điểm gộp của lượt đỏ cuoi-lo chạy thật: in
     tickets.map((x) => x.head),
     'cột thứ ba là đầu nhánh ticket của điểm gộp đó'
   );
+});
+
+test('điểm gộp của lô một thư mục (gộp tua nhanh) đọc lại được từ git: đầu nhánh ticket và điểm cắt theo reflog, mỗi ticket một khoảng nối tiếp nhau', (t) => {
+  const doc = SPLIT.chayLai;
+  const headCmd = inlineCommand(doc, /^git -C "<worktree-lô>" rev-parse "ticket\/<f>\/<NN>"$/);
+  const reflogCmd = inlineCommand(doc, /reflog show --format=%H/);
+  const g = gitSandbox(t);
+  const tickets = ['01', '02', '03'].map((nn) => g.mergedFf(nn));
+  tickets.forEach((x, i) => {
+    const sub = { '<NN>': ['01', '02', '03'][i] };
+    const fillNn = (c) => Object.entries(sub).reduce((s, [k, v]) => s.replaceAll(k, v), g.fill(c));
+    assert.equal(g.ok(fillNn(headCmd)), x.gop, 'điểm gộp là đầu nhánh ticket');
+    const cut = g.ok(`${fillNn(reflogCmd)} | tail -n 1`);
+    assert.equal(cut, x.truoc, 'dòng cuối reflog là điểm cắt = điểm trước điểm gộp');
+    assert.equal(g.ok(`git -C "${g.lot}" rev-list --count "${cut}..ticket/feat/${sub['<NN>']}"`), '1', 'ticket có một commit riêng');
+  });
+  assert.equal(tickets[1].truoc, tickets[0].gop);
+  assert.equal(tickets[2].truoc, tickets[1].gop);
+  // Nhánh ticket vừa cắt, chưa commit: không có commit riêng nên không được coi là đã gộp.
+  g.ok(`git -C "${g.lot}" checkout -q -b ticket/feat/04 lo/feat`);
+  const cut4 = g.ok(`git -C "${g.lot}" reflog show --format=%H ticket/feat/04 | tail -n 1`);
+  assert.equal(g.ok(`git -C "${g.lot}" rev-list --count "${cut4}..ticket/feat/04"`), '0');
 });
 
 // ---------- Tiêu chí 2: lệnh đọc cấu hình ghi trong lời lệnh chạy thật trên repo tạm ----------
@@ -245,8 +275,8 @@ test('chế độ moi-dot giữ nguyên: mục thời điểm nói cách đã m�
   assert.match(s, /- `moi-dot` \(mặc định\): cách làm đã mô tả ở các bước dưới, không đổi/);
   const s5 = section(TEXT, 'Bước 5');
   for (const re of [
-    /Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm/,
-    /Đợt là các ticket đã gộp vào nhánh lô mà chưa nằm trong lượt kiểm đầy đủ nào đã bắt đầu/,
+    /một lô chỉ có một lượt chạy tại một thời điểm/,
+    /Đợt là ticket vừa gộp/,
     /Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/,
     /dừng ở điểm ĐẦU TIÊN đỏ/,
   ]) assert.match(s5, re, `bước 5 mất ý của moi-dot: ${re}`);

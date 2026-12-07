@@ -86,7 +86,7 @@ Ngoài kịch bản, người điều phối làm thêm các việc sau (trừ k
 
 Trước khi ghi `--nguon`, xác định lỗi do ai:
 
-- `lo`: lỗi do lô gây ra. Hành vi sai nằm ở phần code lô đã đổi: đối chiếu nơi lỗi phát ra (tệp trong dấu vết lỗi, cửa vào bị gọi) với tệp mà các ticket đã gộp đổi (`git -C "<worktree-lô>" diff --name-only "<điểm-gộp>^1" "<điểm-gộp>"`, điểm gộp đọc như bước 3 mục 3) và đọc code; hoặc lỗi chỉ xuất hiện sau thay đổi của ticket của lô. Chỉ lỗi `lo` sinh ticket sửa.
+- `lo`: lỗi do lô gây ra. Hành vi sai nằm ở phần code lô đã đổi: đối chiếu nơi lỗi phát ra (tệp trong dấu vết lỗi, cửa vào bị gọi) với tệp mà các ticket đã gộp đổi (`git -C "<worktree-lô>" diff --name-only "<trước-điểm-gộp>" "<điểm-gộp>"`, hai điểm đọc như bước 5 mục 4 và `docs/begin/chay-lai-sau-khi-bi-ngat.md`) và đọc code; hoặc lỗi chỉ xuất hiện sau thay đổi của ticket của lô. Chỉ lỗi `lo` sinh ticket sửa.
 - `co-san`: lỗi có sẵn, không do lô: nơi lỗi phát ra không thuộc tệp nào ticket của lô đã đổi, kể cả lỗi bảng điều khiển hay mạng đã có trước lô. Người điều phối không chạy bản của nhánh đích để đối chiếu (giới hạn cứng: không đụng nhánh đích), nên chỉ kết luận `co-san` khi đọc code và thay đổi của lô đủ chắc.
 - `khong-ro`: không chắc nguồn. Ghi `khong-ro`, không đoán; để người dùng quyết.
 - Lỗi `co-san` và `khong-ro` KHÔNG sinh ticket sửa và không tính vào lỗi còn mở: chúng nằm ở mục riêng của báo cáo thử và được nêu ở tổng kết, để lô không phình ra ngoài phạm vi.
