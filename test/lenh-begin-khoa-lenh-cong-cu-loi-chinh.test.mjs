@@ -33,7 +33,7 @@ const EXPECTED = [
   `${R}tf-lo.mjs" kiem "<lô>" --json`,
   `${R}tf-lo.mjs" ban-do "<bản-đồ>" --json`,
   `${R}tf-lo.mjs" ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json`,
-  `${R}tf-lo.mjs" frontier "<lô>" --song-song <N> --json`,
+  `${R}tf-lo.mjs" frontier "<lô>" --json`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai bi-chan --ly-do "<reason>"`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dang-chay --nhanh "ticket/<f>/<NN>"`,
   `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
@@ -156,8 +156,8 @@ test('mọi lệnh gọi công cụ trong lời chính lấy ra và chạy thậ
 test('lệnh bị gõ sai tên hay tuỳ chọn thì chạy đỏ (mã thoát 2), nên phép thử lệnh có răng', (t) => {
   const wrongName = toolCommands(MAIN).map((c) => c.replace('" frontier "', '" frontierr "'));
   assert.ok(failingCommands(wrongName, t).some((f) => f.cmd.includes('frontierr') && f.status === 2));
-  const wrongFlag = toolCommands(MAIN).map((c) => c.replace('--song-song', '--song-songg'));
-  assert.ok(failingCommands(wrongFlag, t).some((f) => f.cmd.includes('--song-songg') && f.status === 2));
+  const wrongFlag = toolCommands(MAIN).map((c) => c.replace('--trang-thai', '--trang-thaii'));
+  assert.ok(failingCommands(wrongFlag, t).some((f) => f.cmd.includes('--trang-thaii') && f.status === 2));
   const wrongLoai = toolCommands(MAIN).map((c) => c.replace('--ticket <NN> --loai', '--ticket <NN> --loaii'));
   assert.ok(failingCommands(wrongLoai, t).some((f) => f.cmd.includes('--loaii') && f.status !== 0));
 });

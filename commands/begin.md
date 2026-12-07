@@ -191,7 +191,7 @@ Lặp tới khi lô xong:
 1. Hỏi frontier:
 
    ```sh
-   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --song-song <N> --json
+   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --json
    ```
 
    Công cụ đã tính đụng vùng: ticket khai cùng một vùng chạm với ticket đang chạy, hoặc với ticket đã nhận trước nó trong cùng lượt, không vào `frontier`. Người điều phối chỉ giao ticket có trong `frontier`, không tự tính đụng vùng. Khoá `held` của JSON liệt kê ticket bị giữ vì trùng vùng, mỗi mục kèm `conflicts` (`number` của ticket nó đụng và `areas` là các vùng chung). Mỗi khi `held` có mục và khác lần nêu trước, nêu cho người dùng từng ticket bị giữ và vì sao, dạng "ticket 03 bị giữ vì trùng vùng cấu hình với ticket 01", để họ biết ticket đó chưa chạy vì đụng vùng chứ không phải bị bỏ sót. Ticket bị giữ không hỏng và không bị chặn: không ghi `bi-chan`, không ghi gì vào tệp ticket; nó tự vào `frontier` khi ticket nó đụng không còn chạy.
@@ -256,7 +256,6 @@ Ba lệnh, mỗi dạng một lệnh (`<lô>/<tệp>` là đường dẫn tệp 
 
 Tham số thêm, chỉ cho dạng `thuc-hien` và `sua-lai` (dạng `review` không nhận cả ba):
 
-- `--chay-song-song "ticket-<NN>=<worktree-tuyệt-đối>"`: một ticket đang chạy song song, lặp cho mỗi ticket đang có agent thực hiện hay sửa lại (ticket có chặng `thuc-hien` hay `sua-lai` đang mở và worktree đã giao); không có ticket nào thì bỏ.
 - `--trich-them "<phần-trích>"`: tham số DUY NHẤT để đưa phần trích bản đồ riêng của repo vào (xem luật dưới).
 - Không truyền `--ban-do` và `--repo`: công cụ tự lấy bản đồ hiện hành (`ban-do-cap-nhat.md` cạnh thư mục lô nếu có, không thì `repo.systemMap`; bước 2 mục 5) và cấu hình của repo chứa tệp ticket. Bản đồ do gói lập thì công cụ tự trích theo vùng ticket khai (dòng `**Vùng chạm:**` của tệp ticket), nêu rõ vùng chưa có trong bản đồ và khi ticket không khai vùng hay repo không có bản đồ thì tự ghi "không có phần trích bản đồ" kèm lý do.
 
@@ -377,7 +376,7 @@ Khi frontier báo `done`, không còn agent nào chạy và vòng tự thử cu�
 1. In tổng kết, mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model) và số ticket đạt / hỏng / bị chặn / cần người:
    - `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem "<lô>" --json` cho số, tiêu đề, trạng thái và vị trí mục kết quả (`result.start`, `result.end`) của từng ticket;
    - số lần sửa và model đọc ở dòng `Số lần sửa đã dùng` và `Model` trong mục kết quả của tệp ticket (đúng các dòng CLI chỉ ra); ticket không có dòng đó thì ghi "chưa có", không đoán;
-   - số ticket theo trạng thái lấy từ `summary` của `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --song-song <N> --json`.
+   - số ticket theo trạng thái lấy từ `summary` của `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier "<lô>" --json`.
 2. Nêu kết quả lượt kiểm đầy đủ cuối cùng trên nhánh lô: các lệnh đã chạy (`testCommand` và lệnh kiểm của hook không trùng) và kết quả xanh. Lô không có lệnh nào để kiểm thì ghi rõ "không có lượt kiểm đầy đủ" thay vì nói xanh.
    - Nói đúng chế độ đã dùng (`fullCheckTiming`): `moi-dot` thì lượt kiểm đầy đủ chạy sau mỗi đợt gộp; `cuoi-lo` thì lượt kiểm đầy đủ chạy MỘT lần cuối lô, và nêu lượt cuối đã phủ những ticket nào (số ticket của các ticket `dat` đã gộp vào nhánh lô lúc lượt đó xanh, kể cả bản sửa của ticket gây lỗi; ticket hỏng đã gỡ khỏi nhánh lô không có trong danh sách). Lô không có lệnh kiểm nào thì không nêu chế độ như một lượt đã chạy.
    - Nêu kết quả vòng tự thử, đọc bằng `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu "<lô>" --json` (không tự đếm, không đoán; không có báo cáo thử thì ghi "chưa có" và nói vòng tự thử không chạy): số kịch bản đạt, hỏng, chưa thử (`counts`); lỗi còn mở (`openErrors`) kèm ticket sửa đã viết và số ticket sửa trên giới hạn (`fixTickets`, `fixCount`, `maxFixTickets`); kịch bản chưa thử kèm lý do nguyên văn, trong đó phần giao diện chưa thử vì mục môi trường thử trống, kịch bản chờ người đăng nhập và bước ghi dữ liệu bị bỏ vì `testEnv.allowWrite` tắt; lỗi có sẵn và lỗi không rõ nguồn (`preExisting`) để người dùng quyết, không có ticket sửa cho chúng; ticket cũ chưa có mục kịch bản thử (`withoutSection`).
