@@ -189,7 +189,7 @@ const oldConstraintProblems = (text) => {
   const out = lacking(section(text, 'Ràng buộc cứng'), [
     { label: 'chỉ đọc, không sửa tệp', tests: [/Chỉ đọc\. Không sửa, tạo hay xoá tệp/] },
     { label: 'không commit, đổi nhánh, gộp, push', tests: [/Không commit, không đổi nhánh, không gộp, không push/] },
-    { label: 'thử ca biên chỉ trên bản sao tạm', tests: [/tạo một thư mục tạm mới/, /KHÔNG sao chép cả worktree và không kéo theo thư mục phụ thuộc/, /Không bao giờ thử trên worktree thật/] },
+    { label: 'thử ca biên ngay trong thư mục lô, không sửa tệp', tests: [/chạy riêng test liên quan ngay trong thư mục lô/, /Không sửa tệp để thử ca biên/] },
   ]);
   out.push(...lacking(section(text, 'Cách review'), [
     { label: 'không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test/, /lượt kiểm đầy đủ do người điều phối chạy sau khi/] },
@@ -213,7 +213,7 @@ test('phá ràng buộc cũ (chỉ đọc, đủ bộ test, một phần của �
     ['Chỉ đọc. Không sửa, tạo hay xoá tệp', 'Được sửa tệp', /chỉ đọc/],
     ['Không commit, không đổi nhánh, không gộp, không push', 'Được commit', /không commit/],
     ['Không chạy lại đủ bộ test', 'Chạy lại đủ bộ test', /không chạy lại đủ bộ test/],
-    ['Không bao giờ thử trên worktree thật', 'Thử trên worktree thật', /bản sao tạm/],
+    ['Không sửa tệp để thử ca biên', 'Sửa tệp để thử ca biên', /không sửa tệp/],
     ['KẾT LUẬN: ĐẠT | TRƯỢT', 'KẾT QUẢ: XONG', /thiếu phần "KẾT LUẬN/],
     ['Tiêu chí:\n- [x', 'Danh sách:\n- [x', /thiếu phần "Tiêu chí:"/],
     ['Ghi chú không chặn:\n- <', 'Ghi chú:\n- <', /thiếu phần "Ghi chú không chặn:"/],

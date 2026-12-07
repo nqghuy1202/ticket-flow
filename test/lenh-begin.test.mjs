@@ -157,11 +157,11 @@ test('agent thực hiện có ràng buộc cứng: chỉ sửa trong worktree, k
   const tools = parseTools(data.tools);
   if (tools) for (const t of ['Edit', 'Write']) assert.ok(tools.includes(t), `agent thực hiện cần ${t}`);
   for (const [what, re] of [
-    ['chỉ sửa trong worktree', /Chỉ sửa tệp bên trong worktree được giao/],
-    ['không push, không đổi nhánh', /Không đổi nhánh.*không push/],
+    ['chỉ sửa trong thư mục lô được giao', /Chỉ sửa tệp bên trong thư mục lô được giao/],
+    ['không push, không đổi nhánh', /không đổi nhánh.*không push/],
     ['không sửa, không bỏ qua hook', /Không sửa hook commit, không bỏ qua hook \(không `--no-verify`/],
     ['ghép tài liệu theo cấu hình', /`repo\.docCoupling`.*với mỗi tệp code đã sửa, tìm tài liệu ghép/],
-    ['dựng thư mục phụ thuộc', /Worktree mới chưa có thư mục phụ thuộc/],
+    ['thư mục phụ thuộc là liên kết dựng sẵn, không cài hay sao chép', /không cài, không sao chép, không xoá nó/],
     ['không đổi tệp khoá', /không đổi tệp khoá/],
     ['commit mới khi sửa', /tạo commit MỚI/],
     ['mỗi tiêu chí có test', /Mỗi tiêu chí `- \[ \]` phải có ít nhất một test/],
@@ -173,7 +173,7 @@ test('agent review chỉ đọc, không thấy hội thoại của agent thực 
   assert.match(text, /không thấy hội thoại hay báo cáo của agent thực hiện/);
   assert.match(text, /Chỉ đọc\. Không sửa/);
   assert.match(text, /diff <nhánh-lô>\.\.\.<nhánh-ticket>/);
-  assert.match(text, /thư mục tạm/);
+  assert.match(text, /ngay trong thư mục lô/);
   for (const line of ['KẾT LUẬN: ĐẠT | TRƯỢT', 'Tiêu chí:', 'Lỗi phải sửa:', 'Ghi chú không chặn:']) {
     assert.ok(text.includes(line), `định dạng trả lời thiếu: ${line}`);
   }
