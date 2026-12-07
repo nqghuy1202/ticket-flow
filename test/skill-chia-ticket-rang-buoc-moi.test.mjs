@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
 import { checkFixture } from '../lib/check/fixture.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const text = ctx.read('skills/to-tickets/SKILL.md');
@@ -29,7 +30,7 @@ test('ràng buộc giới hạn tiêu chí: tối đa maxCriteria, mặc định
   assert.match(limit, /Giới hạn số tiêu chí/);
   assert.match(limit, /`ready-for-agent`/);
   assert.match(limit, /tối đa `maxCriteria` tiêu chí/);
-  assert.match(limit, /mặc định 5/);
+  assert.ok(limit.includes(`mặc định ${DEFAULTS.maxCriteria} khi cấu hình không khai`));
   assert.match(limit, /Lớn hơn thì tách/);
 });
 
