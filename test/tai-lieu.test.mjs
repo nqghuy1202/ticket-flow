@@ -200,10 +200,10 @@ test('trang hướng dẫn có danh sách kiểm trước lô đầu đủ các 
     ['đã khai lệnh kiểm của hook và cách tìm tài liệu ghép', /đã khai lệnh kiểm của hook.*cách tìm tài liệu ghép/i],
     ['bỏ qua test cần mạng và nhạy thời gian', /bỏ qua test cần mạng và test nhạy thời gian/],
     ['thư mục phụ thuộc được git bỏ qua', /Thư mục phụ thuộc .*git bỏ qua/],
-    ['worktree mới có phụ thuộc để chạy test', /worktree mới/],
-    ['lệnh test chạy được ở worktree mới', /Lệnh test chạy được từ gốc worktree mới/],
-    ['hook chạy đủ bộ test thì giảm song song', /hook commit chạy đủ bộ test thì giảm số song song/],
-    ['cùng sửa tệp dùng chung thì song song 1', /cùng sửa một tệp dùng chung .*song song 1/],
+    ['thư mục lô có phụ thuộc để chạy test', /tf-lo dung-thu-muc-lo.*thư mục lô dùng được/],
+    ['lệnh test chạy được ở thư mục lô', /Lệnh test chạy được từ gốc thư mục lô/],
+    ['hook chạy đủ bộ test thì làm nhẹ hook', /hook commit chạy cả lint, typecheck và toàn bộ test thì làm nhẹ hook/],
+    ['sự kiện đã kiểm theo ký hiệu và khớp code', /ký hiệu \(không số dòng\).*tf-lo kiem-su-kien/],
     ['ghép code với tài liệu có câu nhắc', /ghép code với tài liệu: ticket đã có câu nhắc/],
     ['chưa commit sẽ không có mặt', /chỉ thấy code đã commit trên nhánh đó.*chưa commit.*không có mặt/],
     ['lô thử đầu nên nhỏ', /Lô thử đầu tiên nên nhỏ/],
@@ -231,17 +231,24 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
     'merge --ff-only',
     'tf-lo.mjs" ghi',
   ]) assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
-  for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>', 'merge --no-ff', 'merge --abort', 'tf-lo ghi']) {
+  // Một thư mục lô, ticket lần lượt: không còn worktree theo từng ticket, gộp tua nhanh thay cho gộp --no-ff của ticket.
+  for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', 'merge --ff-only ticket/<f>/<NN>', 'merge --no-ff lo/<f>', 'tf-lo ghi']) {
     assert.ok(guide.includes(s), `trang hướng dẫn thiếu "${s}"`);
   }
-  assert.match(guide, new RegExp(`\`parallel\` của cấu hình, mặc định 3`));
+  assert.ok(!guide.includes('<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>`: nhánh'), 'bảng nhánh không còn hàng worktree ticket');
+  assert.doesNotMatch(guide, /`parallel` của cấu hình, mặc định 3/);
   assert.match(guide, new RegExp(`\`maxFixAttempts\` lần sửa \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
   // Chạy lại sau khi ngắt: điều kiện "đã gộp" chỉ xét commit gộp của riêng lô, không dựa vào thông điệp.
   const resume = guide.slice(guide.indexOf('**Chạy lại sau khi bị ngắt.**'), guide.indexOf('**Tổng kết.**'));
-  assert.match(resume, /`<đích>\.\.lo\/<f>`/);
-  assert.match(resume, /cha thứ hai/);
+  assert.match(resume, /[Tt]rạng thái nhánh trong thư mục lô/);
+  assert.match(resume, /nhánh ticket nằm trọn trong nhánh lô/);
   assert.match(resume, /ít nhất một commit riêng/);
   assert.match(resume, /Không dựa vào thông điệp commit/);
+  // Điều kiện chi tiết (kể cả lô cũ gộp bằng commit gộp) nằm ở tệp tình huống mà mục trỏ tới.
+  const resumeFile = read('docs/begin/chay-lai-sau-khi-bi-ngat.md');
+  assert.match(resume, /\(begin\/chay-lai-sau-khi-bi-ngat\.md\)/);
+  assert.match(resumeFile, /<đích>\.\.lo\/<f>/);
+  assert.match(resumeFile, /cha thứ hai/);
   // Cổng kiểm hai tầng: cổng của ticket có agent review và không có test riêng; test của đợt là lượt kiểm đầy đủ sau gộp.
   assert.ok(guide.includes('`ticket-flow:reviewer`'), 'cổng của ticket có agent review');
   assert.ok(guide.indexOf('Người điều phối không chạy lệnh test cho từng ticket ở cổng này') < guide.indexOf('MỘT lượt kiểm đầy đủ trên nhánh lô'), 'cổng ticket trước lượt kiểm đầy đủ');

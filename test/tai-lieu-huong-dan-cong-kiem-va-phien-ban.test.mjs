@@ -66,10 +66,11 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
 });
 
-test('hướng dẫn có mục vùng chạm: dòng khai, trùng vùng thì không chạy song song, khoá held, cảnh báo thiếu vùng', () => {
+test('hướng dẫn có mục vùng chạm: dòng khai, ticket chạy lần lượt nên vùng không xếp lịch, khoá held, cảnh báo thiếu vùng', () => {
   const s = section(guide, 'Vùng chạm và xếp lịch theo vùng');
   assert.match(s, /\*\*Vùng chạm:\*\*/);
-  assert.match(s, /Hai ticket khai trùng ít nhất một tên vùng thì \*\*không chạy song song\*\*/);
+  assert.match(s, /Ticket chạy \*\*lần lượt\*\* trong một thư mục lô/);
+  assert.match(s, /chọn phần trích của bản đồ hệ thống/);
   assert.match(s, /khoá `held`/);
   assert.match(s, /không hỏng, không `bi-chan`/);
   assert.match(s, /`tf-lo kiem` cảnh báo/);

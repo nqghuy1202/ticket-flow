@@ -5,7 +5,7 @@
 // - MỌI lệnh mẫu của công cụ (`tf-lo.mjs`, `tf-config.mjs`) trong khối ```sh của hướng dẫn được lấy ra từ chính văn bản, thay chỗ giữ chỗ
 //   bằng giá trị của lô tạm, rồi chạy thật như tiến trình con; lệnh nào không chạy được thì test đỏ;
 // - hướng dẫn nêu hai điều gói không làm (dựng môi trường thử, đổi hook commit) và công cụ thật không làm chúng;
-// - số phiên bản là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau.
+// - số phiên bản là 0.6.0 ở mọi nơi khai phiên bản và các nơi khớp nhau.
 // Dữ liệu cố định, không mạng, không thời gian thực.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ const read = (f) => ctx.read(f);
 const readBegin = () => [read('commands/begin.md'), ...SPLIT_SCENARIOS.map((s) => read(s.file))].join('\n');
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.5.1';
+const EXPECTED_VERSION = '0.6.0';
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (không tính dòng trong khối code). */
 function section(text, heading) {
@@ -432,7 +432,7 @@ test('mục môi trường thử nói gói không dựng môi trường thử, b
   assert.match(begin, /chỉ chạy khi `testEnv\.allowWrite` là true/);
   assert.match(s, /số ticket sửa tối đa cho MỘT mã lỗi/);
   assert.match(s, /mặc định 3, số nguyên dương/);
-  assert.match(s, /Là lệnh bật thì chạy nền trong worktree lô/);
+  assert.match(s, /Là lệnh bật thì chạy nền trong thư mục lô/);
   assert.match(begin, /chạy lệnh đó nền trong worktree lô/);
   assert.match(s, /vòng tự thử chỉ làm phần không cần trình duyệt/);
   assert.match(s, /Cấu hình cũ không có mục `testEnv` vẫn hợp lệ/);
@@ -610,7 +610,7 @@ function versionProblems(versions, expected) {
   return problems;
 }
 
-test('số phiên bản của gói là 0.5.1 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.6.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');
