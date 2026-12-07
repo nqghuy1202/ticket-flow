@@ -138,6 +138,12 @@ test('--set đặt được ba trường mới qua lệnh write; đặt parallel
   assert.match(rejected.stderr, /khoá lạ "parallel"/);
 });
 
+test('tf-lo --help không in "undefined" (mô tả frontier không còn dùng DEFAULTS.parallel)', () => {
+  const r = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { encoding: 'utf8' });
+  assert.doesNotMatch(r.stdout + r.stderr, /undefined/);
+  assert.match(r.stdout + r.stderr, /không có thì 3\./);
+});
+
 test('DEFAULTS mới là hằng bất biến, không còn parallel', () => {
   assert.equal('parallel' in DEFAULTS, false);
   assert.equal(Object.isFrozen(DEFAULTS.depDirs), true);

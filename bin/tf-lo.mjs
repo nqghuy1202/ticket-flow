@@ -651,7 +651,7 @@ const COMMANDS = {
       'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song, vùng chạm: không nhận ticket đụng ' +
       'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
       'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
-      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì ${DEFAULTS.parallel}. ` +
+      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì 3. ` +
       'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
       `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
       'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +

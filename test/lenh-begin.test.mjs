@@ -240,7 +240,7 @@ test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, 
   assert.ok(missing, 'thiếu nhánh chưa có cấu hình');
   assert.match(missing, /`\/ticket-flow:setup`.*dừng/);
   assert.match(s1, /`testCommand` trống và `repo\.hookChecks` cũng trống.*không có lượt kiểm đầy đủ sau gộp, mỗi ticket chỉ qua cổng commit và review/);
-  assert.match(s1, new RegExp(`\`parallel\` của cấu hình \\(mặc định ${DEFAULTS.parallel}\\)`));
+  assert.match(s1, new RegExp(`\`parallel\` của cấu hình \\(mặc định 3\\)`));
   assert.match(s1, /lô mới nhất/);
 });
 
