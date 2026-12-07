@@ -88,6 +88,17 @@ import {
   validateResult,
   writeResult,
 } from '../lib/tickets/index.mjs';
+import {
+  FACT_STATES,
+  LEDGER_FILE,
+  MAX_FACT_LENGTH,
+  addFact,
+  formatFactList,
+  formatLedger,
+  parseLedger,
+  removeFact,
+  selectFacts,
+} from '../lib/tickets/ledger.mjs';
 
 /** Lỗi gọi sai phát hiện trong lúc chạy lệnh-con: thoát 2 kèm cách dùng. */
 class UsageError extends Error {}
@@ -358,6 +369,30 @@ function applyTimeline(dir, change) {
 function readTicketOption(values) {
   if (values.ticket === undefined) throw new UsageError('Cần --ticket N.');
   return parseCount('ticket', values.ticket, 1);
+}
+
+/** Đường dẫn sổ sự kiện của repo: nằm trong thư mục làm việc chứa thư mục lô (ngoài thư mục lô), dùng chung mọi lô. */
+const ledgerPath = (dir) => path.join(path.dirname(path.resolve(dir)), LEDGER_FILE);
+
+/** Đọc sổ; tệp chưa có là sổ trống, tệp hỏng thì ném UsageError nêu số dòng hỏng (không bao giờ ghi đè). */
+function readLedger(dir) {
+  const file = ledgerPath(dir);
+  const parsed = parseLedger(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
+  if (parsed.errors) throw new UsageError(`Tệp sổ sự kiện hỏng ${file}: ${parsed.errors.join('; ')}`);
+  return { file, facts: parsed.facts };
+}
+
+/** Ghi sổ qua tệp tạm rồi đổi tên. */
+function writeLedger(file, facts) {
+  const tmp = `${file}.tf-tmp`;
+  fs.writeFileSync(tmp, formatLedger(facts));
+  fs.renameSync(tmp, file);
+}
+
+/** Đọc tuỳ chọn chuỗi bắt buộc của lệnh sổ sự kiện. */
+function requireOption(values, name, hint) {
+  if (values[name] === undefined) throw new UsageError(`Cần --${name} ${hint}.`);
+  return values[name];
 }
 
 /** Lệnh-con mở hoặc đóng khoảng chờ của một ticket. */
@@ -911,6 +946,76 @@ const COMMANDS = {
         json: { ok: true, dir, file, ticket, kind: last.kind, name: last.name, reason: last.reason, failures: failures.length },
         text: `Đã ghi lần trượt ${last.name} của ticket ${ticket}: ${last.reason} (đã ghi ${failures.length} lần trượt, ${file}).`,
       };
+    },
+  },
+  'su-kien-them': {
+    usage: `su-kien-them <thư-mục-lô> --ticket <lô>/<NN> --su-kien "<một dòng, tối đa ${MAX_FACT_LENGTH} ký tự>" [--json]`,
+    description:
+      `Thêm một sự kiện của repo vào sổ ${LEDGER_FILE} (nằm trong thư mục làm việc chứa thư mục lô, dùng chung mọi lô; chưa có thì tạo) kèm ticket đã gặp nó. ` +
+      'Sự kiện mới ở trạng thái chờ xác nhận; thêm lại cùng nội dung (không phân biệt hoa thường và khoảng trắng thừa) từ ticket khác là một lần xác nhận, ' +
+      'đủ hai ticket khác nhau thì thành đã xác nhận; cùng ticket thêm lại không đổi gì (thoát 0, báo đã có). ' +
+      `Sự kiện rỗng, nhiều dòng, quá ${MAX_FACT_LENGTH} ký tự, ticket sai dạng, sự kiện đã gỡ hay tệp sổ hỏng thì thoát 2, không ghi. ` +
+      'Giá trị bắt đầu bằng dấu "-" thì viết --su-kien=<…> (dính liền dấu =).',
+    options: { ticket: { type: 'string' }, 'su-kien': { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = requireOption(values, 'ticket', '<lô>/<NN>');
+      const text = requireOption(values, 'su-kien', '"<một dòng sự kiện>"');
+      const { file, facts } = readLedger(dir);
+      const result = addFact(facts, { text, ticket });
+      if (result.errors) throw new UsageError(result.errors.join('; '));
+      if (result.outcome !== 'da-co') writeLedger(file, result.facts);
+      const f = result.fact;
+      const verb = { them: 'Đã thêm sự kiện', 'xac-nhan': 'Đã ghi thêm một lần xác nhận cho sự kiện', 'da-co': `Ticket ${ticket} đã gặp sự kiện này, không đổi` }[result.outcome];
+      return {
+        exitCode: 0,
+        json: { ok: true, file, outcome: result.outcome, state: f.state, text: f.text, tickets: f.tickets },
+        text: `${verb}: ${f.text} (${f.state}, ${f.tickets.length} ticket: ${f.tickets.join(', ')}; ${file}).`,
+      };
+    },
+  },
+  'su-kien-go': {
+    usage: `su-kien-go <thư-mục-lô> --ticket <lô>/<NN> --su-kien "<sự kiện>" --ly-do "<một dòng, tối đa ${MAX_FACT_LENGTH} ký tự>" [--json]`,
+    description:
+      `Gỡ một sự kiện khỏi sổ ${LEDGER_FILE}: đổi trạng thái thành đã gỡ kèm ticket gỡ và lý do, dòng vẫn còn. ` +
+      'Sự kiện không có trong sổ, lý do rỗng hay nhiều dòng, ticket sai dạng hay tệp sổ hỏng thì thoát 2, không ghi; sự kiện đã gỡ rồi thì thoát 0, không đổi. ' +
+      'Giá trị bắt đầu bằng dấu "-" thì viết --ly-do=<…> (dính liền dấu =).',
+    options: { ticket: { type: 'string' }, 'su-kien': { type: 'string' }, 'ly-do': { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = requireOption(values, 'ticket', '<lô>/<NN>');
+      const text = requireOption(values, 'su-kien', '"<sự kiện>"');
+      const reason = requireOption(values, 'ly-do', '"<một dòng lý do>"');
+      const { file, facts } = readLedger(dir);
+      const result = removeFact(facts, { text, ticket, reason });
+      if (result.errors) throw new UsageError(result.errors.join('; '));
+      if (result.outcome === 'go') writeLedger(file, result.facts);
+      const f = result.fact;
+      return {
+        exitCode: 0,
+        json: { ok: true, file, outcome: result.outcome, state: f.state, text: f.text, removedBy: f.removedBy, reason: f.reason },
+        text:
+          result.outcome === 'go'
+            ? `Đã gỡ sự kiện: ${f.text} (bởi ${f.removedBy}: ${f.reason}; ${file}).`
+            : `Sự kiện đã gỡ từ trước bởi ${f.removedBy}, không đổi: ${f.text}.`,
+      };
+    },
+  },
+  'su-kien-xem': {
+    usage: `su-kien-xem <thư-mục-lô> [--trang-thai <${FACT_STATES.join('|')}>] [--lo <tên-lô> [--vai-tro <them|du-xac-nhan|xac-nhan|go>]] [--json]`,
+    description:
+      `Chỉ đọc: in các sự kiện của sổ ${LEDGER_FILE} theo trạng thái. Sổ chưa có thì báo sổ trống (thoát 0). ` +
+      '--trang-thai da-xac-nhan cho các sự kiện đã xác nhận (đầu vào cho lời giao việc). ' +
+      '--lo chỉ giữ sự kiện mà lô đó có ticket thêm (them), làm đủ xác nhận (du-xac-nhan), xác nhận thêm (xac-nhan) hay gỡ (go); --vai-tro thu hẹp theo một vai trò. ' +
+      'Có --json thì in { facts: [{ state, text, tickets, removedBy, reason, roles }] }. Trạng thái hay vai trò lạ, hay tệp sổ hỏng thì thoát 2.',
+    options: { 'trang-thai': { type: 'string' }, lo: { type: 'string' }, 'vai-tro': { type: 'string' } },
+    run({ target: dir, values }) {
+      const state = values['trang-thai'];
+      if (state !== undefined && !FACT_STATES.includes(state)) throw new UsageError(`Trạng thái lạ "${state}" (hợp lệ: ${FACT_STATES.join(', ')}).`);
+      const role = values['vai-tro'];
+      if (role !== undefined && !['them', 'du-xac-nhan', 'xac-nhan', 'go'].includes(role)) throw new UsageError(`Vai trò lạ "${role}" (hợp lệ: them, du-xac-nhan, xac-nhan, go).`);
+      if (role !== undefined && values.lo === undefined) throw new UsageError('--vai-tro cần đi kèm --lo.');
+      const { file, facts } = readLedger(dir);
+      const selected = selectFacts(facts, { state, batch: values.lo, role });
+      return { exitCode: 0, json: { file, facts: selected }, text: formatFactList(selected) };
     },
   },
   'ghi-tai-lieu': {
