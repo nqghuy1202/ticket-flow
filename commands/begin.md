@@ -120,6 +120,71 @@ Khi người dùng bảo tạm dừng hoặc cho chạy tiếp, đọc `${CLAUDE
 
 Khi chạy lại một lô đã bị ngắt (lô đã có mốc bắt đầu từ phiên trước, hoặc có tệp ticket còn `dang-chay` mà phiên này chưa giao agent nào), đọc `${CLAUDE_PLUGIN_ROOT}/docs/begin/chay-lai-sau-khi-bi-ngat.md` trước khi làm tiếp và làm đúng như tệp đó nói.
 
+## Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện
+
+Bốn việc ghi lên đĩa bằng công cụ, mỗi việc đúng một lệnh ở đúng mốc; người điều phối không giữ số hay sự kiện trong đầu và không thêm sự kiện của riêng mình.
+
+### Kiểm sự kiện của ticket trước khi giao
+
+Ngay trước khi giao agent thực hiện (bước 3 mục 5 và agent thực hiện mới ở bước 3 mục 4), khi thư mục lô đã đứng ở nhánh ticket, kiểm mục "Sự kiện đã kiểm" của ticket với code thật. `--repo` là thư mục lô, vì code của các ticket đã gộp có ở đó còn tệp ticket nằm ở checkout chính:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem-su-kien "<lô>/<tệp>" --repo "<worktree-lô>"
+```
+
+- Thoát 0: giao như thường (ticket loại tài liệu in "không cần kiểm" cũng thoát 0).
+- Thoát 1: ticket lệch code (có ký hiệu không còn trong tệp, tệp không có, hoặc ticket thiếu mục sự kiện). Xử lý như ticket thiếu hay sai (mục "Lời giao việc do công cụ sinh"): không giao, ghi `can-nguoi` kèm lý do nêu đúng dòng lệch của đầu ra, rời nhánh ticket, báo người dùng.
+- Thoát 2: tuỳ chọn truyền sai; sửa lệnh, không phải ticket sai.
+
+### Số đo của lượt agent
+
+Mỗi lần agent thực hiện, sửa lại hay review trả về, gọi ĐÚNG MỘT lần (ngay sau `dong-chang` của lượt đó; không gọi lại khi agent gửi lặp báo cáo, vì lệnh cộng dồn các lần gọi như các lượt):
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>
+```
+
+- `--goi-cong-cu` và `--token`: chép đúng số lượt gọi công cụ và số token trong phần thống kê mà công cụ gọi agent con (hay công cụ nhắn tin, khi tiếp tục agent cũ) trả về cho lượt vừa xong, không làm tròn; thống kê chỉ cho số cộng dồn của agent thì lấy hiệu với số đã ghi cho các lượt trước của agent đó.
+- `--commit` và `--giay-hook`: lấy từ báo cáo của agent (mục số lần commit của lượt và thời gian mỗi lần commit): số lần commit, và tổng thời gian các lần commit đổi ra số giây nguyên. Lượt review không có commit nên bỏ hai tuỳ chọn này.
+- Số nào thống kê hay báo cáo không có thì bỏ tuỳ chọn đó, không điền 0 và không đoán; phải còn ít nhất một số.
+
+### Lỗi lặp: ghi dấu và làm theo câu trả lời
+
+Mỗi khi agent báo lỗi hook hay lỗi test (trong báo cáo, hoặc khi gộp bị hook chặn) gọi lệnh đầu; mỗi khi agent gửi lại một báo cáo giống báo cáo đã nhận gọi lệnh sau. Đoạn đầu ra lỗi hay nội dung báo cáo chép nguyên văn, đặt trong dấu nháy đơn (dấu nháy đơn bên trong nối bằng `'\''`; bắt đầu bằng dấu `-` thì viết `--dau=<…>`):
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dau "<đoạn đầu ra lỗi nguyên văn>"
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dang bao-cao --dau "<nội dung báo cáo gửi lại>"
+```
+
+Công cụ trả một trong ba câu (dòng `Trả lời: …`). Không câu nào bảo dừng agent, và người điều phối cũng không dừng hay thay agent vì lỗi lặp:
+
+- `tiep-tuc`: không làm gì thêm, agent tiếp tục.
+- `nhac`: gửi NGUYÊN VĂN câu ở dòng "Câu nhắc gửi nguyên văn cho agent" cho chính agent đó bằng công cụ nhắn tin, không thêm lời; agent vẫn chạy tiếp.
+- `danh-dau`: ghi ticket cần người xem kèm lý do là dấu lỗi lặp (lệnh ghi dưới); agent vẫn chạy tiếp, khi nó báo xong thì xử lý như bình thường (đạt thì ghi `dat` đè lên):
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<dấu lỗi lặp và ticket cần người xem>"
+  ```
+
+### Sổ sự kiện sau khi ticket xong
+
+Sau khi ghi kết quả `dat` hoặc `hong` (bước 5 mục 4, bước 6 mục "Hết lượt"), đọc mục "Điều đã phải tự dò" trong báo cáo cuối của agent thực hiện (`<f>` là tên tính-năng):
+
+- Mỗi điều khác "không có" thêm một lần, chép nguyên văn, chỉ cắt cho vừa một dòng tối đa 200 ký tự, không thêm tên hay lệnh nào ngoài báo cáo (công cụ tự tính xác nhận; đủ hai ticket khác nhau thì sự kiện mới vào lời giao việc):
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-them "<lô>" --ticket "<f>/<NN>" --su-kien "<một dòng, tối đa 200 ký tự>"
+  ```
+
+- Báo cáo nói một sự kiện đã nạp trong lời giao việc là sai thì gỡ nó, sự kiện chép nguyên văn như trong lời giao việc:
+
+  ```sh
+  node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-go "<lô>" --ticket "<f>/<NN>" --su-kien "<sự kiện sai nguyên văn>" --ly-do "<một dòng lý do>"
+  ```
+
+Lệnh thoát 2 vì sự kiện quá dài, nhiều dòng hay rỗng thì rút lại cho đúng rồi gọi lại, không bỏ điều đó.
+
 ## Thời điểm lượt kiểm đầy đủ
 
 Trường `fullCheckTiming` của cấu hình (đọc ở bước 1 mục 3) chọn lúc chạy lượt kiểm đầy đủ. Cách chạy một lượt (gồm gì, `bat-dau-kiem`, `ket-thuc-kiem`) giống nhau ở cả hai chế độ (bước 5 mục 5); chỉ khác lúc chạy và việc quanh nó.
@@ -211,7 +276,7 @@ Lặp tới khi lô xong:
 3. Có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào đang chạy, không còn ticket nào chờ gộp, không có lượt kiểm đầy đủ đang chạy và lượt kiểm đầy đủ cuối cùng xanh (hoặc lô không có lệnh nào để kiểm, bước 1 mục 6): làm vòng tự thử cuối lô (mục "Vòng tự thử cuối lô", đứng giữa bước 7 và bước 8); xong vòng đó (hết lỗi mở, hoặc dừng sớm) mới sang bước 8. Vòng tự thử viết thêm ticket sửa thì quay lại bước này để chạy chúng như mọi ticket. Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh và vòng tự thử đã xong; nhánh lô đang đỏ thì lô chưa xong. Chế độ `cuoi-lo` (mục "Thời điểm lượt kiểm đầy đủ"): khi cờ `done` lên mà phiên này chưa có lượt kiểm đầy đủ xanh sau ticket gộp cuối, chạy lượt kiểm đầy đủ cuối lô trên nhánh lô (bước 5 mục 5; sau bước tài liệu ghép cuối lô nếu có, bước 5 mục 8) rồi mới xét điều kiện trên; đỏ thì truy ticket gây lỗi như bước 5 mục 6, trên mọi điểm gộp của lô. Chạy lại lô đã có ticket `dat` (đã gộp ở phiên trước bị ngắt): lượt kiểm đầy đủ xanh phải là của chính phiên này, vì phiên trước có thể đã bị ngắt giữa lúc gộp và lượt kiểm. Phiên này chưa có lượt kiểm đầy đủ xanh nào thì trước khi coi lô xong, chạy một lượt kiểm đầy đủ trên nhánh lô (bước 5 mục 5), kể cả khi không còn ticket nào để gộp; xanh mới được vào vòng tự thử, đỏ thì truy ticket gây lỗi như bước 5 mục 6 (điểm gộp của ticket đã gộp ở phiên trước đọc như bước 5 mục 4, và lô chưa xong). Lượt này không ghi số đo cho ticket nào. Lô không có lệnh nào để kiểm thì không có lượt.
 4. Ticket `dang-chay` còn sót từ lần chạy trước bị ngắt (không có agent nào của phiên này đang làm): làm theo mục "Ticket dang-chay còn sót" của tệp chạy lại sau khi bị ngắt (đã đọc ở mục "Chạy lại lô sau khi bị ngắt") để kiểm nó đã gộp chưa (có thể bị ngắt sau khi gộp mà chưa ghi `dat`) và nhận nhánh ticket dở trong thư mục lô; lô cũ còn worktree theo ticket cũng được nhận ở đó.
    - Đã gộp: KHÔNG giao lại, KHÔNG ghi `hong`, không chạy lệnh test riêng cho ticket. Ghi `dat` như bước 5 mục 4, với `--sua` bằng số lần trượt đã ghi của ticket trong tệp số đo (đọc bằng `giay-chang`, mục "Bước 6"; ticket chưa có lần trượt nào thì bỏ `--sua`), không có tham số thời gian: số đo là phần đã ghi trong tệp số đo ở phiên trước (chặng dở đã được `bat-dau-phien` đóng), ticket không có sự kiện nào trong tệp thì hiện "chưa có", không bịa; `--review` ghi "đã gộp ở lần chạy trước bị ngắt; không có nhận xét review của lần đó", `--kiem-bang` ghi "đã gộp ở lần chạy trước bị ngắt; chưa rõ review và test liên quan của lần đó; lượt kiểm đầy đủ của đợt gộp sau đó phủ nó", `--model` ghi model không rõ nếu không biết. Rồi đưa ticket vào đợt kế tiếp của lượt kiểm đầy đủ (bước 5 mục 5) để nhánh lô được kiểm; lượt đỏ thì truy ticket gây lỗi như bước 5 mục 6. Chế độ `cuoi-lo`: chưa chạy lượt nào, ticket chờ lượt cuối lô cùng mọi ticket đã gộp.
-   - Chưa gộp: chuyển vào nhánh ticket dở và giao một agent thực hiện mới làm tiếp (không tính là một lần sửa; lời giao việc dạng `thuc-hien` do công cụ sinh như mục 5); mở một khoảng mới của chặng `thuc-hien` (`mo-chang`) ngay trước khi giao, các khoảng đã đo của ticket vẫn còn và cộng dồn.
+   - Chưa gộp: chuyển vào nhánh ticket dở và giao một agent thực hiện mới làm tiếp (không tính là một lần sửa; kiểm sự kiện của ticket trước khi giao như mục 5; lời giao việc dạng `thuc-hien` do công cụ sinh như mục 5); mở một khoảng mới của chặng `thuc-hien` (`mo-chang`) ngay trước khi giao, các khoảng đã đo của ticket vẫn còn và cộng dồn.
 5. Với ticket trong `frontier` (tuần tự: mỗi lúc chỉ một ticket đứng trong thư mục lô), trừ khi nhánh lô đang đỏ (lượt kiểm đầy đủ gần nhất đỏ, chưa có lượt xanh sau đó, bước 5 mục 6): khi đó KHÔNG chuyển sang nhánh ticket mới và không giao ticket mới, chỉ ticket gây lỗi được sửa lại, và quay lại giao khi nhánh lô xanh trở lại (chế độ `cuoi-lo` không có lượt kiểm giữa lô nên nhánh lô không đỏ giữa lô và điều kiện này không chặn gì; nó chỉ chặn khi lượt kiểm cuối lô đỏ):
    1. Chuyển sang nhánh ticket trong thư mục lô, cắt từ ĐẦU NHÁNH LÔ hiện tại (để thấy code của các ticket đã gộp). Thư mục phải sạch (`git -C "<worktree-lô>" status --porcelain` trống) và đứng ở nhánh lô (`git -C "<worktree-lô>" checkout "lo/<f>"` nếu chưa):
 
@@ -226,7 +291,7 @@ Lặp tới khi lô xong:
       node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dang-chay --nhanh "ticket/<f>/<NN>"
       ```
 
-   3. Mở chặng thực hiện (`mo-chang "<lô>" --ticket <NN> --chang thuc-hien`, mục "Đo thời gian và loại lý do trượt") rồi giao cho agent `ticket-flow:implementer` (chạy nền) bằng lời giao việc dạng `thuc-hien` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). Ticket thiếu hay sai thì không giao, xử lý theo mục đó (chặng chỉ mở khi giao).
+   3. Kiểm sự kiện của ticket (`kiem-su-kien`, mục "Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện"); lệch thì xử lý như ticket sai, không giao. Mở chặng thực hiện (`mo-chang "<lô>" --ticket <NN> --chang thuc-hien`, mục "Đo thời gian và loại lý do trượt") rồi giao cho agent `ticket-flow:implementer` (chạy nền) bằng lời giao việc dạng `thuc-hien` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). Ticket thiếu hay sai thì không giao, xử lý theo mục đó (chặng chỉ mở khi giao).
 6. Rời nhánh ticket khi ticket hỏng hoặc dừng vì ticket thiếu hay sai (`can-nguoi`): đảm bảo thư mục lô sạch rồi chuyển về nhánh lô, GIỮ nhánh ticket. Thay đổi chưa commit của agent thì cất bằng `git -C "<worktree-lô>" stash push --include-untracked -m "ticket/<f>/<NN>"` (không bỏ việc đã làm; chỉ cất khi `git -C "<worktree-lô>" status --porcelain` có dòng), rồi `git -C "<worktree-lô>" checkout "lo/<f>"`. Ticket đạt thì không cần: bước 5 mục 2 đã chuyển về nhánh lô khi gộp. Chỉ nhận ticket kế sau khi thư mục lô đứng ở nhánh lô và sạch.
 7. Trong lúc có agent đang chạy, chạy vòng kiểm treo theo chu kỳ bằng ngưỡng im lặng (mục "Vòng kiểm treo"): hỏi công cụ đọc lô agent nào cần hỏi lại rồi gửi agent đó một tin hỏi tình trạng, không dừng và không thay agent. Người dùng bảo tạm dừng hay cho chạy tiếp thì xử lý như mục "Tạm dừng theo yêu cầu".
 
@@ -263,7 +328,7 @@ Luật cho người điều phối:
 
 - Không thêm sự kiện về code vào lời giao việc: không con số, tên (tệp, hàm, lệnh, trường, nhánh), hiện trạng, hành vi hay thứ tự nào ngoài tệp ticket và đầu ra của công cụ. Mọi sự kiện về code nằm trong tệp ticket. Người điều phối không viết thêm câu nào trước, giữa hay sau đầu ra khi giao.
 - Phần trích bản đồ riêng của repo (bản đồ không do gói lập, bước 2 mục 5) chỉ đi qua `--trich-them`: chép NGUYÊN VĂN đoạn liên quan tới vùng ticket khai, không diễn đạt lại, không thêm; công cụ đặt nó trong khối "Phần người điều phối thêm (không do công cụ sinh từ ticket)". Không có chỗ nào khác để thêm phần trích. Bản đồ do gói lập thì không dùng `--trich-them`.
-- Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc. Ticket thiếu hay sai là một trong: lệnh `giao-viec` thoát khác 0 vì chính tệp ticket (không đọc được, thiếu thông tin cần); ticket có con số, tên hay sự kiện lệch với code thật mà người điều phối thấy; agent thực hiện báo ticket lệch code làm một tiêu chí không thể đáp ứng; mục "Đối chiếu sự kiện" của kết luận review ghi lệch làm sai tiêu chí (lỗi nằm ở ticket, gửi sửa lại code không giúp gì). Lệnh thoát khác 0 vì tuỳ chọn người điều phối truyền sai thì sửa lệnh, không phải ticket sai. Cách xử lý: không giao agent và không giao lượt kế tiếp, ghi ticket cần người quyết kèm lý do nêu đúng tệp, tiêu chí và điều lệch, rời nhánh ticket như bước 3 mục 6 (chuyển về nhánh lô, giữ nhánh ticket), rồi nói với người dùng ticket nào sai ở đâu và họ cần sửa tệp ticket VÀ đổi dòng `**Status:**` về `ready-for-agent` (ticket đang `can-nguoi` không bao giờ vào frontier, nên chỉ sửa nội dung thì chạy lại lô vẫn bỏ qua nó và lô báo xong), rồi mới chạy lại lô (nhánh ticket còn thì dùng tiếp, không cắt lại). Ticket phụ thuộc vào nó chờ, không ghi `bi-chan`; ticket khác chạy tiếp:
+- Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc. Ticket thiếu hay sai là một trong: lệnh `giao-viec` thoát khác 0 vì chính tệp ticket (không đọc được, thiếu thông tin cần); ticket có con số, tên hay sự kiện lệch với code thật mà người điều phối thấy; lệnh `kiem-su-kien` thoát 1; agent thực hiện báo ticket lệch code làm một tiêu chí không thể đáp ứng; mục "Đối chiếu sự kiện" của kết luận review ghi lệch làm sai tiêu chí (lỗi nằm ở ticket, gửi sửa lại code không giúp gì). Lệnh thoát khác 0 vì tuỳ chọn người điều phối truyền sai thì sửa lệnh, không phải ticket sai. Cách xử lý: không giao agent và không giao lượt kế tiếp, ghi ticket cần người quyết kèm lý do nêu đúng tệp, tiêu chí và điều lệch, rời nhánh ticket như bước 3 mục 6 (chuyển về nhánh lô, giữ nhánh ticket), rồi nói với người dùng ticket nào sai ở đâu và họ cần sửa tệp ticket VÀ đổi dòng `**Status:**` về `ready-for-agent` (ticket đang `can-nguoi` không bao giờ vào frontier, nên chỉ sửa nội dung thì chạy lại lô vẫn bỏ qua nó và lô báo xong), rồi mới chạy lại lô (nhánh ticket còn thì dùng tiếp, không cắt lại). Ticket phụ thuộc vào nó chờ, không ghi `bi-chan`; ticket khác chạy tiếp:
 
   ```sh
   node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<ticket thiếu hay sai ở đâu>"
@@ -278,10 +343,10 @@ Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn 
 
 Khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cuoi-lo` (báo cáo của agent có mục `Tài liệu cần cập nhật`), đọc `${CLAUDE_PLUGIN_ROOT}/docs/begin/tai-lieu-ghep-cuoi-lo.md` (mục "Ghi danh sách tài liệu khi nhận báo cáo") trước khi làm tiếp, rồi ghi mục đó lên đĩa ngay khi nhận báo cáo như tệp đó nói.
 
-Khi agent thực hiện báo xong: đóng chặng thực hiện hoặc sửa lại bằng `dong-chang` (mục "Đo thời gian và loại lý do trượt").
+Khi agent thực hiện báo xong: đóng chặng thực hiện hoặc sửa lại bằng `dong-chang` (mục "Đo thời gian và loại lý do trượt"), rồi ghi số đo của lượt bằng `ghi-luot` (mục "Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện"). Báo cáo có lỗi hook hay lỗi test, hoặc là báo cáo gửi lại, thì ghi dấu bằng `phat-hien-ket` và làm theo câu trả lời (cùng mục).
 
 1. Kiểm có commit mới và không còn thay đổi chưa commit: `git -C "<worktree>" log --oneline "lo/<f>..ticket/<f>/<NN>"` phải có dòng, `git -C "<worktree>" status --porcelain` phải trống. Không đạt thì coi như trượt loại `thieu-commit` (bước 6).
-2. Review độc lập: gọi agent `ticket-flow:reviewer` (chạy nền; phải đợi mới gọi được thì khoảng đợi là khoảng chờ của ticket, `mo-cho` lúc agent báo xong và `dong-cho` ngay trước khi gọi, không vào chặng `review`; mở chặng `review` bằng `mo-chang` lúc gọi và đóng bằng `dong-chang` lúc nhận kết luận) bằng lời giao review dạng `review` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). KHÔNG đưa hội thoại hay báo cáo của agent thực hiện, và người điều phối không thêm lời nào ngoài đầu ra. Đầu ra đã có sẵn: chỉ đọc; diff BA CHẤM; luật test chứng minh hành vi; quy tắc tài liệu ghép (chế độ cuối lô: tài liệu ghép chưa được cập nhật trên nhánh ticket là đúng thiết kế, người điều phối cập nhật ở cuối lô, không trượt vì lý do đó); cờ giao diện web và Astryx.
+2. Review độc lập: gọi agent `ticket-flow:reviewer` (chạy nền; phải đợi mới gọi được thì khoảng đợi là khoảng chờ của ticket, `mo-cho` lúc agent báo xong và `dong-cho` ngay trước khi gọi, không vào chặng `review`; mở chặng `review` bằng `mo-chang` lúc gọi và đóng bằng `dong-chang` lúc nhận kết luận, rồi ghi số đo của lượt review bằng `ghi-luot`) bằng lời giao review dạng `review` do công cụ sinh, đưa nguyên đầu ra (mục "Lời giao việc do công cụ sinh"). KHÔNG đưa hội thoại hay báo cáo của agent thực hiện, và người điều phối không thêm lời nào ngoài đầu ra. Đầu ra đã có sẵn: chỉ đọc; diff BA CHẤM; luật test chứng minh hành vi; quy tắc tài liệu ghép (chế độ cuối lô: tài liệu ghép chưa được cập nhật trên nhánh ticket là đúng thiết kế, người điều phối cập nhật ở cuối lô, không trượt vì lý do đó); cờ giao diện web và Astryx.
    - Quy tắc chạy test của agent review (khớp tệp agent review): Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô nên agent review không nhận và không chạy lệnh test đầy đủ. Chỉ khi nghi một tiêu chí mới chạy riêng test liên quan tới tiêu chí đó, và thử ca biên trên bản xuất bằng `git archive` sang thư mục tạm, không kéo theo thư mục phụ thuộc, không bao giờ trên worktree thật.
    - Định dạng kết luận là định dạng DUY NHẤT của agent review (mục "Định dạng trả lời" của tệp agent review), trùng nguyên văn với khối dưới đây; người điều phối đọc kết luận theo đúng khối này:
 
@@ -329,7 +394,7 @@ Ghi chú không chặn:
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<test liên quan agent đã chạy: kết quả>" --kiem-bang "<được kiểm bằng gì>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het
    ```
 
-   `<số lần đã sửa>` là số lần trượt đã ghi của ticket (mục "Bước 6"). Số giây các chặng, thời gian chờ, tạm dừng, sự cố treo, gián đoạn và các lần trượt kèm lý do do công cụ tự lấy từ tệp số đo; không truyền gì thêm. Dòng "vượt mục tiêu" do công cụ tự ghi.
+   `<số lần đã sửa>` là số lần trượt đã ghi của ticket (mục "Bước 6"). Số giây các chặng, thời gian chờ, tạm dừng, sự cố treo, gián đoạn và các lần trượt kèm lý do do công cụ tự lấy từ tệp số đo; không truyền gì thêm. Dòng "vượt mục tiêu" do công cụ tự ghi. Ghi `dat` xong thì đưa điều đã phải tự dò của báo cáo vào sổ sự kiện (mục "Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện").
 
 5. Lượt kiểm đầy đủ sau đợt gộp. Chế độ `cuoi-lo`: không chạy sau mỗi đợt; chỉ chạy MỘT lượt khi mọi ticket đã gộp (mục "Thời điểm lượt kiểm đầy đủ"), cách chạy giống hệt dưới đây. Chế độ `moi-dot`: khi đã gộp xong, người điều phối chạy MỘT lượt trên nhánh lô, trong thư mục lô. Lượt gồm các lệnh của lượt kiểm đầy đủ (mục "Thời điểm lượt kiểm đầy đủ": `fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo.hookChecks` không trùng; lệnh trùng chỉ chạy một lần); mỗi lệnh chạy dạng `cd "<worktree-lô>" && <lệnh>`, chạy hết rồi nêu lệnh nào đỏ kèm phần lỗi của đầu ra. Gọi `bat-dau-kiem` trước khi chạy lượt và `ket-thuc-kiem --ket-qua <xanh|do>` sau khi chạy hết (mục "Số đo của lô, chờ, tạm dừng và phát hiện treo"); công cụ tự lấy giờ và tính độ dài lượt.
    - Một thư mục lô, tuần tự: lượt kiểm chạy xong rồi mới nhận ticket kế (bước 3 mục 5), nên một lô chỉ có một lượt chạy tại một thời điểm.
@@ -355,13 +420,15 @@ Trượt là một trong: thiếu commit (`thieu-commit`), test đỏ ngoài lư
    - Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột.
    - Kiểm đợt gộp đỏ (`kiem-dot-gop`): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn; kết quả người điều phối tự đối chiếu ở bước 5 mục 6 (test đỏ khớp thay đổi của ticket nào) dùng để chọn ticket, KHÔNG đưa vào lý do.
    - Theo chỉ dẫn của dạng `sua-lai` do công cụ sinh, agent không gộp nhánh và không đổi nhánh, nên việc đưa nhánh ticket lên theo nhánh lô là của người điều phối (mục 3), làm TRƯỚC khi gửi. Agent chỉ sửa nguyên nhân (hook chặn thì sửa nguyên nhân, không bỏ qua hook), chạy lại test liên quan và commit đúng một lần.
-3. Trước khi gửi, thư mục lô phải đứng ở nhánh ticket (đang ở nhánh lô, vd sau tua nhanh hỏng hay lượt kiểm đỏ, thì `git -C "<worktree-lô>" checkout "ticket/<f>/<NN>"`). Rồi đưa nhánh ticket lên theo nhánh lô (nhánh lô đã đi tiếp khi lượt kiểm đỏ chỉ ra ticket cũ sau khi ticket sau đã gộp; chưa đi tiếp thì git báo đã cập nhật và không đổi gì): `git -C "<worktree-lô>" merge --no-edit "lo/<f>"` trên nhánh ticket (thư mục sạch; thông điệp gộp do git sinh; nhánh lô chỉ được đọc). Không xung đột thì nhánh ticket đã chứa đầu nhánh lô và bản sửa gộp tua nhanh được. Có xung đột (`git -C "<worktree-lô>" diff --name-only --diff-filter=U` không trống): để nguyên gộp dở trong thư mục lô, ghi MỘT lần trượt loại `xung-dot` bằng `ghi-truot` với lý do là danh sách tệp xung đột, rồi sinh lại lời giao việc `giao-viec --dang sua-lai` với `--ly-do-truot` là danh sách tệp xung đột đó (như mục 2, xung đột khi gộp) và gửi NGUYÊN đầu ra; không viết thêm câu nào ngoài đầu ra của công cụ. Gộp dở còn trong thư mục, nên commit của agent hoàn tất gộp. Gộp hỏng không xung đột (hook chặn): giữ nguyên đầu ra, huỷ bằng `merge --abort`, ghi một lần trượt loại `hook` với nguyên văn đầu ra. Mở chặng sửa lại (`mo-chang "<lô>" --ticket <NN> --chang sua-lai`) lúc gửi và đóng nó (`dong-chang`) khi agent báo xong. Rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
+3. Trước khi gửi, thư mục lô phải đứng ở nhánh ticket (đang ở nhánh lô, vd sau tua nhanh hỏng hay lượt kiểm đỏ, thì `git -C "<worktree-lô>" checkout "ticket/<f>/<NN>"`). Rồi đưa nhánh ticket lên theo nhánh lô (nhánh lô đã đi tiếp khi lượt kiểm đỏ chỉ ra ticket cũ sau khi ticket sau đã gộp; chưa đi tiếp thì git báo đã cập nhật và không đổi gì): `git -C "<worktree-lô>" merge --no-edit "lo/<f>"` trên nhánh ticket (thư mục sạch; thông điệp gộp do git sinh; nhánh lô chỉ được đọc). Không xung đột thì nhánh ticket đã chứa đầu nhánh lô và bản sửa gộp tua nhanh được. Có xung đột (`git -C "<worktree-lô>" diff --name-only --diff-filter=U` không trống): để nguyên gộp dở trong thư mục lô, ghi MỘT lần trượt loại `xung-dot` bằng `ghi-truot` với lý do là danh sách tệp xung đột, rồi sinh lại lời giao việc `giao-viec --dang sua-lai` với `--ly-do-truot` là danh sách tệp xung đột đó (như mục 2, xung đột khi gộp) và gửi NGUYÊN đầu ra; không viết thêm câu nào ngoài đầu ra của công cụ. Gộp dở còn trong thư mục, nên commit của agent hoàn tất gộp. Gộp hỏng không xung đột (hook chặn): giữ nguyên đầu ra, huỷ bằng `merge --abort`, ghi một lần trượt loại `hook` với nguyên văn đầu ra, và ghi dấu lỗi bằng `phat-hien-ket` (mục "Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện"). Mở chặng sửa lại (`mo-chang "<lô>" --ticket <NN> --chang sua-lai`) lúc gửi và đóng nó (`dong-chang`) khi agent báo xong. Rồi qua lại bước 4. Review lại thì nhờ CHÍNH agent review cũ (tiếp tục bằng công cụ nhắn tin) kiểm lại đúng các ca nó đã dùng để chứng minh lỗi, cùng mọi tiêu chí.
 
 **Hết lượt:** ghi hỏng kèm lý do, GIỮ nhánh ticket để người dùng xem lại, rời nhánh ticket như bước 3 mục 6 (thư mục lô sạch, đứng ở nhánh lô). Lần trượt cuối đã được ghi ở mục 1 nhưng không được sửa, nên số lần trượt đã ghi bằng số lần sửa cộng một (`--sua` là số lần sửa đã dùng; lệch thì công cụ từ chối):
 
 ```sh
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>"
 ```
+
+Ghi `hong` xong thì cũng đưa điều đã phải tự dò của báo cáo cuối vào sổ sự kiện (mục "Kiểm sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện").
 
 Ticket hỏng vì `kiem-dot-gop` vẫn còn code trên nhánh lô (đã gộp trước đó): gỡ nó khỏi nhánh lô bằng cách đảo các commit của ticket, từ điểm gộp mới nhất tới cũ nhất, trong thư mục lô (đứng ở nhánh lô): `git -C "<worktree-lô>" revert --no-edit "<trước-điểm-gộp>..<điểm-gộp>"` (gộp tua nhanh); lô cũ gộp bằng commit gộp thì `git -C "<worktree-lô>" revert -m 1 --no-edit "<điểm-gộp>"` (hook vẫn chạy, không bỏ qua). Đảo xung đột thì huỷ bằng `git -C "<worktree-lô>" revert --abort`, dừng lô và báo người dùng rằng nhánh lô đang đỏ, không tự xử lý thêm. Đảo xong thì chạy lại lượt kiểm đầy đủ (bước 5 mục 5).
 

@@ -46,6 +46,14 @@ const EXPECTED = [
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>"`,
   `${R}tf-lo.mjs" bao-cao-thu "<lô>" --json`,
   `${R}tf-lo.mjs" tong-hop "<lô>" --json`,
+  // Ticket 12: kiểm sự kiện, số đo lượt, lỗi lặp và sổ sự kiện.
+  `${R}tf-lo.mjs" kiem-su-kien "<lô>/<tệp>" --repo "<worktree-lô>"`,
+  `${R}tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>`,
+  `${R}tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dau "<đoạn đầu ra lỗi nguyên văn>"`,
+  `${R}tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dang bao-cao --dau "<nội dung báo cáo gửi lại>"`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<dấu lỗi lặp và ticket cần người xem>"`,
+  `${R}tf-lo.mjs" su-kien-them "<lô>" --ticket "<f>/<NN>" --su-kien "<một dòng, tối đa 200 ký tự>"`,
+  `${R}tf-lo.mjs" su-kien-go "<lô>" --ticket "<f>/<NN>" --su-kien "<sự kiện sai nguyên văn>" --ly-do "<một dòng lý do>"`,
 ];
 
 /** Lệnh công cụ có tham số (không tính dòng chỉ nêu tên công cụ) của văn bản, theo thứ tự xuất hiện, không trùng. */
@@ -66,7 +74,8 @@ function sh(command, cwd) {
 }
 
 const MAP = '# Bản đồ\n\n**Commit:** abcdef1\n\n## Mã\n\n**Đường dẫn:** lib/\n**Mô tả:** mã\n';
-const TICKET = '# 1: Chức năng\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** dang-chay\n\n- [ ] tiêu chí một\n';
+const TICKET =
+  '# 1: Chức năng\n\n**What to build:** việc\n\n**Blocked by:** None\n\n**Status:** dang-chay\n\n## Sự kiện đã kiểm\n\n- `lib/a.mjs`: `foo`\n\n- [ ] tiêu chí một\n';
 
 /** Repo tạm có cấu hình, lô `lo-thu` với ticket 01 đang chạy, spec và bản đồ. */
 function makeRepo(t) {
@@ -80,6 +89,9 @@ function makeRepo(t) {
   const file = path.join(lot, '01-chuc-nang.md');
   fs.writeFileSync(file, TICKET);
   fs.writeFileSync(path.join(repo, '.scratch', 'lo-thu', 'spec.md'), '# spec\n');
+  // Mã mà mục "Sự kiện đã kiểm" của ticket nêu, để lệnh kiểm sự kiện thấy đủ ký hiệu (--repo là thư mục lô).
+  fs.mkdirSync(path.join(repo, 'lib'));
+  fs.writeFileSync(path.join(repo, 'lib', 'a.mjs'), 'export const foo = 1;\n');
   const map = path.join(repo, 'ban-do.md');
   fs.writeFileSync(map, MAP);
   // Checkout chính giả có sẵn thư mục phụ thuộc mặc định, để lệnh dựng thư mục lô có gì để liên kết.
@@ -115,6 +127,13 @@ function fill(command, env) {
     ['<lý do trượt lần cuối>', 'review trượt'],
     ['<kết quả test>', 'đỏ'],
     ['<kết luận review>', 'TRƯỢT'],
+    ['<số>', '7'],
+    ['<đoạn đầu ra lỗi nguyên văn>', 'hook: lint lỗi'],
+    ['<nội dung báo cáo gửi lại>', 'báo cáo xong'],
+    ['<dấu lỗi lặp và ticket cần người xem>', 'hook lỗi lặp'],
+    ['<một dòng, tối đa 200 ký tự>', 'chạy npm test từ gốc'],
+    ['<sự kiện sai nguyên văn>', 'chạy npm test từ gốc'],
+    ['<một dòng lý do>', 'lệnh đã đổi'],
   ];
   let out = command;
   for (const [k, v] of values) out = out.replaceAll(k, v);
@@ -128,6 +147,7 @@ function preludes(command) {
   if (/ dong-chang /.test(command)) pre.push(command.replace(' dong-chang ', ' mo-chang '));
   if (/ dong-cho /.test(command)) pre.push(command.replace(' dong-cho ', ' mo-cho '));
   if (/ ket-thuc-kiem /.test(command)) pre.push(`${R}tf-lo.mjs" bat-dau-kiem "<lô>"`);
+  if (/ su-kien-go /.test(command)) pre.push(`${R}tf-lo.mjs" su-kien-them "<lô>" --ticket "<f>/<NN>" --su-kien "<sự kiện sai nguyên văn>"`);
   if (/--trang-thai hong/.test(command)) pre.push(`${R}tf-lo.mjs" ghi-truot "<lô>" --ticket <NN> --loai <loại> --ly-do "<lý do một dòng, tối đa 200 ký tự>"`);
   return pre;
 }
