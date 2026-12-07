@@ -69,6 +69,8 @@ import {
   formatExtract,
   formatMapErrors,
   formatMapList,
+  checkFacts,
+  formatFactsCheck,
   formatStaleAreas,
   formatSilence,
   formatTicketNumber,
@@ -103,6 +105,31 @@ function loadBatchFiles(dir) {
     .map((e) => e.name)
     .sort()
     .map((name) => ({ name, content: fs.readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+const isInside = (root, target) => target === root || target.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+
+/**
+ * Đọc một tệp của repo cho lệnh kiem-su-kien: { text }, hoặc { code, reason } khi lệch.
+ * Đường dẫn tuyệt đối, thoát ra ngoài `root` bằng ".." hay qua liên kết thì không đọc.
+ */
+function readInRepo(root, file) {
+  if (path.isAbsolute(file) || /^[A-Za-z]:[\\/]/.test(file)) return { code: 'ngoai-repo', reason: 'đường dẫn ngoài repo (đường dẫn tuyệt đối)' };
+  const full = path.resolve(root, file);
+  if (!isInside(root, full)) return { code: 'ngoai-repo', reason: 'đường dẫn ngoài repo' };
+  let real;
+  try {
+    real = fs.realpathSync(full);
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return { code: 'khong-co-tep', reason: 'không có tệp' };
+    return { code: 'khong-doc-duoc', reason: `không đọc được: ${err.code ?? err.message}` };
+  }
+  if (!isInside(fs.realpathSync(root), real)) return { code: 'ngoai-repo', reason: 'đường dẫn ngoài repo (liên kết trỏ ra ngoài)' };
+  try {
+    return { text: fs.readFileSync(real, 'utf8') };
+  } catch (err) {
+    return { code: 'khong-doc-duoc', reason: `không đọc được: ${err.code ?? err.message}` };
+  }
 }
 
 /**
@@ -537,6 +564,25 @@ const COMMANDS = {
         json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
       };
+    },
+  },
+  'kiem-su-kien': {
+    usage: 'kiem-su-kien <tệp-ticket> [--repo <gốc-repo>] [--json]',
+    description:
+      'Chỉ đọc. Kiểm mục "Sự kiện đã kiểm" của một ticket với code thật. Mỗi dòng sự kiện có dạng "- `tệp`: `ký hiệu`, `ký hiệu`…"; tệp phải có trong gốc repo ' +
+      'và chứa mỗi ký hiệu như một từ trọn (định danh, phần "(…)" sau tên bị bỏ; dòng "Commit lúc kiểm" và dòng mô tả không có tệp bị bỏ qua). ' +
+      'Đường dẫn tuyệt đối hay thoát ra ngoài gốc repo (kể cả qua liên kết) không được đọc và báo lệch. Gốc repo lấy từ --repo, không có thì repo chứa tệp ticket. ' +
+      'Mọi ký hiệu có thì thoát 0; có lệch thì in từng dòng lệch và thoát 1; ticket thiếu mục sự kiện hay không có dòng đọc được thì thoát 1 kèm lời báo; ' +
+      'ticket loại tài liệu thì thoát 0 kèm "không cần kiểm". JSON: "ok", "skipped", "reason", "checked" (tệp và ký hiệu từng dòng đã kiểm), "mismatches".',
+    target: 'file',
+    options: { repo: { type: 'string' } },
+    run({ target: file, values }) {
+      const repo = values.repo !== undefined ? values.repo : findRepoRoot(path.dirname(path.resolve(file)));
+      if (repo === null) throw new UsageError('Không tìm thấy gốc repo của tệp ticket: truyền --repo <gốc-repo>.');
+      if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) throw new UsageError(`--repo không phải thư mục: ${repo}`);
+      const { ticket } = parseTicket(path.basename(file), fs.readFileSync(file, 'utf8'));
+      const result = checkFacts(ticket, (name) => readInRepo(path.resolve(repo), name));
+      return { exitCode: result.ok ? 0 : 1, json: { file, repo, ...result }, text: formatFactsCheck(result) };
     },
   },
   'kich-ban': {
