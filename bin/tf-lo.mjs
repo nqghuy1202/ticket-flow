@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
-import { DEP_STATUS, linkDependencies } from '../lib/tickets/dep-links.mjs';
+import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
