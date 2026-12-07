@@ -151,3 +151,10 @@ test('parseFactLines: ký hiệu gọi hàm lấy tên, cụm từ và cờ bị
   assert.deepEqual(parseFactLines(['a/b.mjs: foo, bar']), [{ file: 'a/b.mjs', symbols: ['foo', 'bar'] }]);
   assert.deepEqual(parseFactLines(['- Commit lúc kiểm: 9a48881', 'Test có sẵn để theo lối: `x/y.mjs`']), []);
 });
+
+test('--help giữ nguyên chữ cách dùng của kich-ban và có kiem-su-kien trên dòng riêng', () => {
+  const r = spawnSync(process.execPath, [CLI, '--help'], { encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /^ {2}kich-ban <thư-mục-lô> \[--tieu-chi-toi-da N\]/m);
+  assert.match(r.stdout, /^ {2}kiem-su-kien <tệp-ticket> \[--repo <gốc-repo>\] \[--json\]$/m);
+});

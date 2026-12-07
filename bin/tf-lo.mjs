@@ -566,7 +566,8 @@ const COMMANDS = {
       };
     },
   },
-  'kiem-su-kien': {    usage: 'kiem-su-kien <tệp-ticket> [--repo <gốc-repo>] [--json]',
+  'kiem-su-kien': {
+    usage: 'kiem-su-kien <tệp-ticket> [--repo <gốc-repo>] [--json]',
     description:
       'Chỉ đọc. Kiểm mục "Sự kiện đã kiểm" của một ticket với code thật. Mỗi dòng sự kiện có dạng "- `tệp`: `ký hiệu`, `ký hiệu`…"; tệp phải có trong gốc repo ' +
       'và chứa mỗi ký hiệu như một từ trọn (định danh, phần "(…)" sau tên bị bỏ; dòng "Commit lúc kiểm" và dòng mô tả không có tệp bị bỏ qua). ' +
@@ -585,7 +586,7 @@ const COMMANDS = {
     },
   },
   'kich-ban': {
-    usage: 'kich-ban<thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    usage: 'kich-ban <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. In danh sách kịch bản thử của cả lô (mục "Kịch bản thử" của ticket: mỗi kịch bản một đề mục "###" với "**Vai trò:**", các bước đánh số, ' +
       '"**Kết quả mong đợi:**"; bước có đuôi "(ghi dữ liệu)" là bước ghi dữ liệu) để vòng tự thử dùng. Khoá "groups" trong JSON gom theo vai trò: nhóm ' +
