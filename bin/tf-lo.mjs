@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
+import { DEP_STATUS, linkDependencies } from '../lib/tickets/dep-links.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -1189,6 +1190,29 @@ const COMMANDS = {
       }
       const answer = fixTicketLimit(batch.tickets, values['ma-loi'], maxFixTickets);
       return { exitCode: 0, json: { ok: true, dir, limitSource: source, ...answer }, text: formatFixLimit(answer) };
+    },
+  },
+  'dung-thu-muc-lo': {
+    usage: 'dung-thu-muc-lo <thư-mục-lô> --checkout-chinh <thư-mục-checkout-chính> [--json]',
+    description:
+      'Ghi liên kết (chỉ tạo liên kết mới). Dựng phần phụ thuộc cho thư mục lô (worktree của nhánh lô, có .git): với mỗi đường dẫn trong depDirs ' +
+      `của ${CONFIG_FILE} (đọc ở thư mục lô, không có thì mặc định ${DEFAULTS.depDirs.join(', ')}) tạo liên kết tuyệt đối tới bản ở checkout chính, tạo thư mục cha nếu thiếu. ` +
+      'Liên kết đã đúng đích thì giữ nguyên và báo đã sẵn sàng (chạy lại không đổi gì, thoát 0). Không xoá, không ghi đè, không cài gói, không gọi mạng: ' +
+      'liên kết sai đích, liên kết vòng, thư mục hay tệp thật ở chỗ cần liên kết, hay checkout chính thiếu thư mục phụ thuộc thì báo lỗi nêu đường dẫn, không sửa gì chỗ đó ' +
+      'và thoát 1 (thư mục khác vẫn xử lý riêng); thư mục lô không có .git thì thoát 1. Đường dẫn khai thoát ra ngoài repo thì thoát 2. ' +
+      'JSON: "ok", "results" (mỗi thư mục có "dir", "status" là da-tao, da-san-sang hay loi, và "message"), hoặc "error" khi thư mục lô không dùng được.',
+    options: { 'checkout-chinh': { type: 'string' } },
+    run({ target: dir, values }) {
+      const main = values['checkout-chinh'];
+      if (main === undefined || main.trim() === '') throw new UsageError('Thiếu --checkout-chinh <thư-mục-checkout-chính>.');
+      if (!fs.existsSync(main) || !fs.statSync(main).isDirectory()) throw new UsageError(`--checkout-chinh không phải thư mục: ${main}`);
+      let depDirs = DEFAULTS.depDirs;
+      if (fs.existsSync(path.join(dir, '.git'))) depDirs = readRepoConfig(dir, values, 'depDirs')?.depDirs ?? DEFAULTS.depDirs;
+      const outcome = linkDependencies({ mainRoot: main, worktree: dir, depDirs });
+      if (outcome.fatal) return { exitCode: 1, json: { ok: false, dir, error: outcome.fatal }, text: `Lỗi: ${outcome.fatal}` };
+      const lines = outcome.results.map((r) => `${r.status === DEP_STATUS.error ? 'LỖI' : r.status === DEP_STATUS.created ? 'Đã tạo' : 'Đã sẵn sàng'}: ${r.message}`);
+      lines.push(outcome.ok ? (outcome.results.some((r) => r.status === DEP_STATUS.created) ? 'Đã dựng phần phụ thuộc cho thư mục lô.' : 'Thư mục lô đã sẵn sàng, không đổi gì.') : 'Có lỗi: không sửa chỗ lỗi.');
+      return { exitCode: outcome.ok ? 0 : 1, json: { ok: outcome.ok, dir, results: outcome.results }, text: lines.join('\n') };
     },
   },
   treo: {
