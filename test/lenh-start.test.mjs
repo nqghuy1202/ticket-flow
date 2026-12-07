@@ -1,4 +1,4 @@
-// Kiểm cấu trúc lệnh /start (commands/start.md) và model chặng suy nghĩ
+// Kiểm cấu trúc lệnh /start (commands/start.md); chặng suy nghĩ chạy theo model của phiên
 // khai ở phần đầu tệp của lệnh và hai skill to-spec, to-tickets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,6 @@ import { DEFAULTS } from '../lib/config/index.mjs';
 
 const FILE = 'commands/start.md';
 const ctx = createContext(PACKAGE_ROOT);
-const THINKING = DEFAULTS.stages.thinking;
 const PREFIX = '/ticket-flow:';
 
 const frontmatter = (file) => {
@@ -27,25 +26,22 @@ function section(text, heading) {
   return lines.slice(start, end === -1 ? undefined : end).join('\n');
 }
 
-// Tiêu chí 1: lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số, khai model Fable mức medium.
-test('lệnh /start tồn tại, có description, argument-hint ba phần, model và mức suy luận của chặng suy nghĩ', () => {
+// Tiêu chí 1: lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số; không khai model hay mức suy luận (theo phiên).
+test('lệnh /start tồn tại, có description, argument-hint ba phần, không khai model hay mức suy luận', () => {
   assert.ok(ctx.files.includes(FILE), `thiếu ${FILE}`);
   const { data } = frontmatter(FILE);
   assert.ok(data.description?.trim(), 'thiếu description');
   assert.equal(data['argument-hint'], '<làm gì> | <thế nào> | <kết quả mong muốn>');
-  assert.equal(data.model, THINKING.model);
-  assert.equal(data.effort, THINKING.effort);
+  assert.equal(data.model, undefined, 'chặng suy nghĩ chạy theo model của phiên');
+  assert.equal(data.effort, undefined, 'chặng suy nghĩ chạy theo mức suy luận của phiên');
 });
 
-// Tiêu chí 2: hai skill to-spec và to-tickets cũng khai model Fable mức medium.
-test('skill to-spec và to-tickets khai model và mức suy luận của chặng suy nghĩ, ghi vào danh sách thay đổi', () => {
+// Tiêu chí 2: hai skill to-spec và to-tickets cũng không khai model hay mức suy luận.
+test('skill to-spec và to-tickets không khai model hay mức suy luận', () => {
   for (const name of ['to-spec', 'to-tickets']) {
-    const file = `skills/${name}/SKILL.md`;
-    const { data } = frontmatter(file);
-    assert.equal(data.model, THINKING.model, name);
-    assert.equal(data.effort, THINKING.effort, name);
-    const changes = ctx.read(file).slice(ctx.read(file).search(/^## ticket-flow\s*$/m));
-    assert.ok(changes.includes(`\`model: ${THINKING.model}\``) && changes.includes(`\`effort: ${THINKING.effort}\``), `${name}: danh sách thay đổi chưa ghi model/effort`);
+    const { data } = frontmatter(`skills/${name}/SKILL.md`);
+    assert.equal(data.model, undefined, name);
+    assert.equal(data.effort, undefined, name);
   }
 });
 
@@ -104,18 +100,11 @@ test('bước 5 có dòng "Bước tiếp theo" đúng lệnh có tiền tố ch
   }
 });
 
-// Tiêu chí 4: nhắc đặt model phiên cho chặng suy nghĩ; thiếu cấu hình thì bảo chạy lệnh thiết lập.
-test('lệnh mở đầu bằng dòng nhắc model phiên lấy từ cấu hình, chỉ nhắc mà không khẳng định model', () => {
+// Tiêu chí 4: không còn dòng nhắc model phiên; thiếu cấu hình thì bảo chạy lệnh thiết lập.
+test('lệnh không còn mục nhắc đặt model phiên và không nhắc stages.thinking', () => {
   const text = body();
-  const open = section(text, 'Mở đầu mỗi lượt');
-  assert.ok(text.indexOf('## Mở đầu mỗi lượt') < text.indexOf('## Bước 1:'), 'dòng nhắc phải đứng trước bước 1');
-  assert.match(open, /`stages\.thinking`/);
-  assert.ok(open.includes(`\`${THINKING.model}\` mức \`${THINKING.effort}\``), 'phải nêu giá trị mặc định của chặng suy nghĩ');
-  assert.match(open, /Fable 5\.2 mức medium/);
-  assert.match(open, /\/model /);
-  assert.match(open, /các lượt trả lời sau quay về model của phiên/);
-  assert.match(open, /`CLAUDE_EFFORT`/);
-  assert.match(open, /chỉ nhắc, không khẳng định/);
+  assert.ok(!text.includes('## Mở đầu'), 'không còn mục nhắc model');
+  assert.doesNotMatch(text, /stages\.thinking|claude-fable/);
 });
 
 test('lệnh đọc cấu hình bằng CLI của gói; thiếu cấu hình thì bảo chạy /ticket-flow:setup; không lệnh test thì nói cổng kiểm chỉ còn review', () => {

@@ -173,18 +173,18 @@ test('bảng model theo chặng trong tài liệu khớp giá trị mặc địn
   }
   // Hàm kiểm đỏ khi lệch model, lệch mức, thiếu chặng hay thừa chặng.
   const bad = modelRows(
-    ['| a | `stages.thinking` | `model-khac` | `low` | x |', '| b | `stages.la` | `m` | `high` | x |'].join('\n'),
+    ['| a | `stages.reviewer` | `model-khac` | `low` | x |', '| b | `stages.la` | `m` | `high` | x |'].join('\n'),
   );
   const problems = modelTableProblems(bad);
-  for (const re of [/thinking: model model-khac/, /thinking: mức low/, /implementer: có 0 dòng/, /chặng lạ: la/]) {
+  for (const re of [/reviewer: model model-khac/, /reviewer: mức low/, /implementer: có 0 dòng/, /chặng lạ: la/]) {
     assert.ok(problems.some((p) => re.test(p)), `${re}: ${problems}`);
   }
 });
 
-test('README nói model trong lệnh chỉ hiệu lực một lượt, đặt model phiên bằng /model, hai agent cố định model, đổi ở stages của tệp cấu hình', () => {
+test('README nói chặng suy nghĩ chạy theo model của phiên, hai agent cố định model, đổi ở stages của tệp cấu hình', () => {
   const s = section(read(README), 'Model theo chặng');
-  assert.match(s, /chỉ có hiệu lực trong lượt chạy lệnh đó/);
-  assert.ok(s.includes(`\`/model ${DEFAULTS.stages.thinking.model}\``), 'phải chỉ cách đặt model phiên');
+  assert.match(s, /chạy theo model và mức suy luận của phiên Claude/);
+  assert.doesNotMatch(s, /claude-fable/);
   assert.match(s, /Hai agent cố định model trong tệp agent/);
   assert.ok(s.includes(`sửa \`stages\` trong \`${CONFIG_FILE}\``), 'phải nói cách đổi model');
 });

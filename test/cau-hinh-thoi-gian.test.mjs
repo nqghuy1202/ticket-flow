@@ -102,14 +102,14 @@ test('giá trị đúng ở biên được chấp nhận', () => {
 });
 
 // Tiêu chí 3: mức suy luận mặc định.
-test('chặng thực hiện mặc định medium; suy nghĩ và review giữ mặc định cũ', () => {
+test('chặng thực hiện mặc định medium; review giữ mặc định cũ; chặng suy nghĩ không có mặc định (theo phiên)', () => {
   assert.equal(DEFAULTS.stages.implementer.effort, 'medium');
-  assert.equal(DEFAULTS.stages.thinking.effort, 'medium');
+  assert.equal(DEFAULTS.stages.thinking, undefined);
   assert.equal(DEFAULTS.stages.reviewer.effort, 'high');
   const r = resolveConfig(base);
   assert.deepEqual(
-    [r.config.stages.thinking.effort, r.config.stages.implementer.effort, r.config.stages.reviewer.effort],
-    ['medium', 'medium', 'high'],
+    [r.config.stages.implementer.effort, r.config.stages.reviewer.effort],
+    ['medium', 'high'],
   );
 });
 

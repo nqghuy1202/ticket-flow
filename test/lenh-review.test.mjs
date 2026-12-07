@@ -12,7 +12,6 @@ import { RESULT_FIELDS } from '../lib/tickets/write.mjs';
 
 const FILE = 'commands/review.md';
 const ctx = createContext(PACKAGE_ROOT);
-const THINKING = DEFAULTS.stages.thinking;
 const PREFIX = '/ticket-flow:';
 const NEXT_HEADING = 'Bước 8';
 
@@ -70,13 +69,13 @@ const gitCommands = (text) =>
   [...text.matchAll(new RegExp(`\\bgit\\s+([a-z][a-z-]*)${WORD_END}(?:\\s+([a-z][a-z-]*)${WORD_END})?`, 'gm'))].map((m) => (m[1] === 'worktree' ? `worktree ${m[2]}` : m[1]));
 
 // Tiêu chí 1: lệnh tồn tại, đủ phần đầu tệp, có mô tả tham số.
-test('lệnh /review tồn tại, có description, argument-hint, model và mức suy luận của chặng suy nghĩ', () => {
+test('lệnh /review tồn tại, có description, argument-hint, không khai model hay mức suy luận', () => {
   assert.ok(ctx.files.includes(FILE), `thiếu ${FILE}`);
   const { data } = frontmatter();
   assert.ok(data.description?.trim(), 'thiếu description');
   assert.equal(data['argument-hint'], '[thư mục lô | số ticket]');
-  assert.equal(data.model, THINKING.model);
-  assert.equal(data.effort, THINKING.effort);
+  assert.equal(data.model, undefined, 'chạy theo model của phiên');
+  assert.equal(data.effort, undefined, 'chạy theo mức suy luận của phiên');
   assert.match(body(), /\$ARGUMENTS/);
 });
 
@@ -93,15 +92,10 @@ test('lệnh nêu cách hiểu tham số: thư mục lô, số ticket, bỏ tr�
   assert.match(s2, /`lo\/<tính-năng>`/);
 });
 
-test('lệnh mở đầu bằng dòng nhắc model phiên lấy từ cấu hình, chỉ nhắc mà không khẳng định model', () => {
+test('lệnh không còn mục nhắc đặt model phiên và không nhắc stages.thinking', () => {
   const text = body();
-  const open = section(text, 'Mở đầu');
-  assert.ok(text.indexOf('## Mở đầu') < text.indexOf('## Bước 1:'), 'dòng nhắc phải đứng trước bước 1');
-  assert.match(open, /`stages\.thinking`/);
-  assert.ok(open.includes(`\`${THINKING.model}\` mức \`${THINKING.effort}\``), 'phải nêu giá trị mặc định của chặng suy nghĩ');
-  assert.match(open, /\/model /);
-  assert.match(open, /`CLAUDE_EFFORT`/);
-  assert.match(open, /chỉ nhắc, không khẳng định/);
+  assert.ok(!text.includes('## Mở đầu'), 'không còn mục nhắc model');
+  assert.doesNotMatch(text, /stages\.thinking|claude-fable/);
 });
 
 test('thiếu cấu hình thì bảo chạy /ticket-flow:setup', () => {

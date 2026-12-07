@@ -23,14 +23,13 @@ test('tệp cấu hình nằm ở .claude/ticket-flow.json', () => {
 });
 
 // Tiêu chí 1: thiếu trường thì nhận đủ mặc định.
-test('cấu hình chỉ có nhánh đích nhận đủ mặc định: song song 3, sửa tối đa 2, ba cặp model + mức suy luận', () => {
+test('cấu hình chỉ có nhánh đích nhận đủ mặc định: song song 3, sửa tối đa 2, hai cặp model + mức suy luận của hai agent', () => {
   const r = resolveConfig('{ "targetBranch": "main" }');
   assert.ok(r.ok, JSON.stringify(r.errors));
   assert.equal(r.config.targetBranch, 'main');
   assert.equal(r.config.parallel, 3);
   assert.equal(r.config.maxFixAttempts, 2);
   assert.deepEqual(r.config.stages, {
-    thinking: { model: 'claude-fable-5-2', effort: 'medium' },
     implementer: { model: 'claude-sonnet-5-5', effort: 'medium' },
     reviewer: { model: 'claude-sonnet-5-5', effort: 'high' },
   });
@@ -49,16 +48,16 @@ test('thiếu một phần trong đối tượng lồng nhau thì phần còn l�
   });
   assert.ok(r.ok, JSON.stringify(r.errors));
   assert.deepEqual(r.config.stages.implementer, { model: 'claude-sonnet-5-5', effort: 'xhigh' });
-  assert.deepEqual(r.config.stages.thinking, DEFAULTS.stages.thinking);
+  assert.equal(r.config.stages.thinking, undefined, 'chặng suy nghĩ không có mặc định');
   assert.deepEqual(r.config.language, { conversation: 'vi', docs: 'vi', commit: 'vi' });
   assert.equal(r.config.ghiChuRieng, 'giữ');
 });
 
 test('mặc định khai một chỗ, không bị sửa qua kết quả trả về', () => {
   const c = withDefaults({});
-  c.stages.thinking.model = 'khac';
+  c.stages.reviewer.model = 'khac';
   c.parallel = 9;
-  assert.equal(DEFAULTS.stages.thinking.model, 'claude-fable-5-2');
+  assert.equal(DEFAULTS.stages.reviewer.model, 'claude-sonnet-5-5');
   assert.equal(DEFAULTS.parallel, 3);
   assert.ok(Object.isFrozen(DEFAULTS.stages.reviewer));
   assert.deepEqual(EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
@@ -97,7 +96,7 @@ test('nhiều giá trị sai cùng lúc: mỗi lỗi nêu tên trường của n
       testCommand: null,
       workDir: '../ngoai',
       language: { docs: '' },
-      stages: { thinking: { model: '' } },
+      stages: { implementer: { model: '' } },
       repo: { commitHook: 'co', glossary: '' },
     }),
   );
@@ -107,7 +106,7 @@ test('nhiều giá trị sai cùng lúc: mỗi lỗi nêu tên trường của n
     'parallel',
     'repo.commitHook',
     'repo.glossary',
-    'stages.thinking.model',
+    'stages.implementer.model',
     'testCommand',
     'workDir',
   ]);

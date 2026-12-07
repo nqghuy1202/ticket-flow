@@ -1,8 +1,6 @@
 ---
 description: Chặng suy nghĩ của ticket-flow — tóm tắt yêu cầu, kiểm điều kiện, grill, ghi ràng buộc viết spec và ticket; mỗi lượt một bước rồi nêu đúng lệnh tiếp theo
 argument-hint: "<làm gì> | <thế nào> | <kết quả mong muốn>"
-model: claude-fable-5-2
-effort: medium
 ---
 
 # Chặng suy nghĩ: từ mô tả ngắn tới spec và ticket
@@ -18,15 +16,6 @@ Luật chung cho cả lệnh:
 - Hội thoại bằng ngôn ngữ hội thoại của cấu hình (`language.conversation`); spec và ticket viết bằng ngôn ngữ tài liệu (`language.docs`).
 - Quy tắc trong tệp hướng dẫn của repo đích (vd `CLAUDE.md`, `AGENTS.md`) thắng nội dung lệnh này.
 - Mọi lệnh dưới đây chạy ở gốc repo. Công cụ cấu hình: `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs"`.
-
-## Mở đầu mỗi lượt: nhắc model phiên cho chặng suy nghĩ
-
-Đọc cấu hình trước (xem bước 2), rồi mở đầu câu trả lời bằng một dòng nhắc, lấy model và mức suy luận từ `stages.thinking` của cấu hình (mặc định `claude-fable-5-2` mức `medium`, tức Fable 5.2 mức medium):
-
-> Chặng suy nghĩ (grill, spec, ticket) nên chạy bằng model `<stages.thinking.model>` mức suy luận `<stages.thinking.effort>`. Lệnh này tự dùng model đó trong lượt này, nhưng các lượt trả lời sau quay về model của phiên. Hãy đặt model phiên bằng `/model <stages.thinking.model>` và đổi mức suy luận trong cài đặt model.
-
-- Mức suy luận hiện tại đọc được qua biến môi trường `CLAUDE_EFFORT` (chạy `printenv CLAUDE_EFFORT`). Khác mức của cấu hình thì nói rõ đang ở mức nào và cần mức nào; không đọc được thì nói không kiểm được.
-- Model của phiên không có cách đọc được ghi trong tài liệu, nên chỉ nhắc, không khẳng định phiên đang chạy model nào.
 
 ## Bước 1: xác định đang ở bước nào và tóm tắt yêu cầu
 

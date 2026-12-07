@@ -43,7 +43,7 @@ test('có cấu hình: in cấu hình hiệu lực (văn bản và --json), đi�
   const config = JSON.parse(json.stdout);
   assert.equal(config.parallel, 2);
   assert.equal(config.maxFixAttempts, 2);
-  assert.deepEqual(config.stages.thinking, { model: 'claude-fable-5-2', effort: 'medium' });
+  assert.equal(config.stages.thinking, undefined);
 
   const text = run(['show', '--repo', root], os.tmpdir());
   assert.equal(text.status, 0, text.stderr);

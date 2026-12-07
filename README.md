@@ -96,13 +96,12 @@ Giá trị mặc định (khoá `stages` trong `.claude/ticket-flow.json`):
 
 | Chặng | Khoá cấu hình | Model | Mức suy luận | Khai ở đâu |
 |---|---|---|---|---|
-| Suy nghĩ: start, grill, spec, ticket, xem kết quả | `stages.thinking` | `claude-fable-5-2` | `medium` | Phần đầu tệp của lệnh `start`, `review` và skill `to-spec`, `to-tickets` |
 | Agent thực hiện ticket | `stages.implementer` | `claude-sonnet-5-5` | `medium` | Tệp agent `agents/implementer.md` |
 | Agent review ticket | `stages.reviewer` | `claude-sonnet-5-5` | `high` | Tệp agent `agents/reviewer.md` |
 
 Lưu ý:
 
-- Model và mức suy luận khai trong lệnh hay skill **chỉ có hiệu lực trong lượt chạy lệnh đó**; các lượt trả lời sau quay về model của phiên. Vì vậy với chặng suy nghĩ, hãy đặt model phiên bằng `/model claude-fable-5-2` và đặt mức suy luận trong cài đặt model. Đầu mỗi lượt, lệnh nhắc điều này và báo nếu mức suy luận của phiên khác quy định (model của phiên không đọc được nên chỉ nhắc).
+- Chặng suy nghĩ (lệnh `start`, `review`, skill `grilling`, `to-spec`, `to-tickets`) không khai model hay mức suy luận: chạy theo model và mức suy luận của phiên Claude đang dùng. Muốn đổi thì đổi model của phiên (`/model`).
 - Hai agent cố định model trong tệp agent của gói, không phụ thuộc model của phiên. Người điều phối (`/ticket-flow:begin`) chạy theo model của phiên.
 - Đổi model hay mức suy luận: sửa `stages` trong `.claude/ticket-flow.json` của repo (hoặc chạy lại `/ticket-flow:setup`). Mức hợp lệ: `low`, `medium`, `high`, `xhigh`, `max`. Với hai agent, `/ticket-flow:begin` truyền model của cấu hình khi công cụ giao việc cho phép; không truyền được thì nói rõ là agent chạy model khai trong tệp agent.
 

@@ -15,10 +15,6 @@
   "silenceThresholdSeconds": 600,
   "fullCheckTiming": "moi-dot",
   "stages": {
-    "thinking": {
-      "model": "claude-fable-5-2",
-      "effort": "medium"
-    },
     "implementer": {
       "model": "claude-sonnet-5-5",
       "effort": "medium"

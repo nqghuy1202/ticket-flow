@@ -2,8 +2,6 @@
 name: to-tickets
 description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
 disable-model-invocation: true
-model: claude-fable-5-2
-effort: medium
 ---
 
 # To Tickets
@@ -153,7 +151,6 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Câu gốc bảo người dùng chạy lệnh thiết lập của kho gốc khi chưa có tracker được thay bằng câu trỏ tới hai tệp đi kèm và cấu hình ticket-flow.
   - Ở bước 5, câu "tracker do lệnh thiết lập của kho gốc cấu hình" được thay bằng "tracker đã cấu hình", kèm liên kết tới [issue-tracker-local.md](issue-tracker-local.md).
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
-  - Thêm `model: claude-fable-5-2` và `effort: medium` vào phần đầu tệp: model và mức suy luận mặc định của chặng suy nghĩ; chỉ có hiệu lực trong lượt chạy skill, các lượt sau quay về model của phiên.
   - Thêm mục này, gồm các ràng buộc viết ticket của gói: bốn ràng buộc đánh số, rồi ba ràng buộc về cỡ ticket và giao diện: ticket sẵn sàng cho agent có tối đa `maxCriteria` tiêu chí (lớn hơn thì tách), câu nhắc bộ quy tắc giao diện khi cấu hình nói repo có giao diện web (`repo.webUi`), ticket thêm thư viện giao diện vào repo đặt là cần người quyết.
   - Mẫu ticket cục bộ (`local-ticket-template`) có thêm một dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` sau dòng `**Status:**`; đây là dòng công cụ đọc lô của gói đọc để xếp lịch theo vùng.
   - Thêm khối ràng buộc chia ticket theo vùng: ticket sẵn sàng cho agent khai vùng chạm (tên vùng lấy từ bản đồ hệ thống khi repo có, không có thì đặt tên nhất quán trong lô); chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được, còn các phần nối tiếp trên cùng một vùng để chung một ticket trong giới hạn số tiêu chí; thêm ticket kiểm giao diện trên trình duyệt ở cuối lô khi repo có giao diện web và lô có ticket đổi phần hiển thị; hai nhánh xử lý tài liệu ghép theo cấu hình `repo.docUpdateTiming` (đưa tên tài liệu ghép dùng chung vào vùng chạm khi sửa cùng commit, không thêm câu nhắc sửa tài liệu vào từng ticket khi sửa cuối lô). Giới hạn số tiêu chí không đổi.

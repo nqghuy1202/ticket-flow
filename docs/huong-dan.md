@@ -38,7 +38,7 @@ Các trường của `.claude/ticket-flow.json`:
 | `workDir` | Thư mục làm việc chứa spec và ticket, tương đối với gốc repo. | `.scratch` |
 | `parallel` | Số agent chạy cùng lúc của `/ticket-flow:begin`. | 3 |
 | `maxFixAttempts` | Số lần sửa tối đa của một ticket trượt cổng kiểm. | 2 |
-| `stages.thinking`, `stages.implementer`, `stages.reviewer` | Model và mức suy luận từng chặng (bảng ở README). | xem README |
+| `stages.implementer`, `stages.reviewer` | Model và mức suy luận của hai agent (bảng ở README). Chặng suy nghĩ chạy theo model của phiên. | xem README |
 | `maxCriteria` | Số tiêu chí `- [ ]` tối đa của một ticket sẵn sàng cho agent. Lớn hơn thì lô báo lỗi và không chạy; ticket cỡ đó nên tách nhỏ. | 5 |
 | `repo.commitHook`, `repo.docCoupling`, `repo.glossary`, `repo.adrDir` | Đặc điểm dò được của repo. | dò từ repo |
 | `repo.webUi`, `repo.astryx` | Repo có giao diện web không (bật thì ticket đổi phần hiển thị được dặn làm theo bộ quy tắc giao diện); repo có Astryx không (bật thì ticket chọn component và kiểu từ Astryx). Dò từ danh sách tệp và phụ thuộc; không chắc thì hỏi bạn. | `false`, `false` |
@@ -877,4 +877,4 @@ Skill `grilling`, `to-spec`, `to-tickets` cùng hai tệp mô tả tracker và n
 - [skills/to-spec/LICENSE](../skills/to-spec/LICENSE)
 - [skills/to-tickets/LICENSE](../skills/to-tickets/LICENSE)
 
-Mỗi tệp chép từ ngoài có mục `ticket-flow` ở cuối, ghi nguồn (kèm commit) và liệt kê đúng những chỗ đã sửa so với bản gốc: bỏ phần riêng của kho gốc, thêm đoạn đọc cấu hình dự án, đổi nhãn `ready-for-human` thành `can-nguoi`, khai model của chặng suy nghĩ. Bộ kiểm của gói (quy tắc `skill-chep-ngoai`) đỏ khi một skill chép từ ngoài mất tệp giấy phép hay dòng ghi nguồn.
+Mỗi tệp chép từ ngoài có mục `ticket-flow` ở cuối, ghi nguồn (kèm commit) và liệt kê đúng những chỗ đã sửa so với bản gốc: bỏ phần riêng của kho gốc, thêm đoạn đọc cấu hình dự án, đổi nhãn `ready-for-human` thành `can-nguoi`. Skill chặng suy nghĩ không khai model: chạy theo model của phiên. Bộ kiểm của gói (quy tắc `skill-chep-ngoai`) đỏ khi một skill chép từ ngoài mất tệp giấy phép hay dòng ghi nguồn.
