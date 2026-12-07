@@ -182,6 +182,48 @@ test('chạy thật: ticket hỏng hay dừng thì thư mục lô sạch rồi c
   assert.ok(fs.existsSync(path.join(g.lot, 'do-dang.txt')), 'việc dở được lấy lại');
 });
 
+test('chạy thật: nhánh lô đã đi tiếp so với nhánh ticket cũ, người điều phối tự đưa nhánh ticket lên rồi bản sửa của agent vẫn gộp tua nhanh được; xung đột để gộp dở', (t) => {
+  assert.doesNotMatch(TEXT, /Agent đã kéo nhánh lô vào nhánh ticket/, 'agent không được kéo nhánh lô');
+  assert.doesNotMatch(TEXT, /chỉ dẫn của dạng `sua-lai`[^\n]*gộp nhánh lô vào nhánh ticket/);
+  const g = sandbox(t);
+  const cut = lotCommand(/checkout -b "ticket\/<f>\/<NN>" "lo\/<f>"/);
+  const toTicket = lotCommand(/^git -C "<worktree-lô>" checkout "ticket\/<f>\/<NN>"$/);
+  const back = lotCommand(/^git -C "<worktree-lô>" checkout "lo\/<f>"$/);
+  const ff = lotCommand(/merge --ff-only "ticket\/<f>\/<NN>"/);
+  const update = lotCommand(/merge --no-edit "lo\/<f>"/, section(TEXT, 'Bước 6'));
+  // Ticket 01 và 02 gộp tua nhanh lần lượt.
+  for (const [nn, file] of [['01', 'a1.txt'], ['02', 'shared.txt']]) {
+    g.ok(g.fill(cut, nn));
+    g.ok(`echo ${nn} > ${file} && git add ${file} && git commit -q -m t${nn}`, g.lot);
+    g.ok(g.fill(back));
+    g.ok(g.fill(ff, nn));
+  }
+  // Lượt kiểm đỏ chỉ ra ticket 01: quay lại nhánh của nó; bản sửa của agent là commit mới trên đầu cũ.
+  g.ok(g.fill(toTicket));
+  g.ok('echo fix > a1.txt && git add a1.txt && git commit -q -m sua01', g.lot);
+  g.ok(g.fill(back));
+  assert.notEqual(g.sh(g.fill(ff)).status, 0, 'không đưa lên thì tua nhanh hỏng');
+  g.ok(g.fill(toTicket));
+  g.ok(g.fill(update));
+  assert.equal(g.sh(`git merge-base --is-ancestor lo/feat ticket/feat/01`, g.lot).status, 0, 'nhánh ticket đã chứa đầu nhánh lô');
+  g.ok(g.fill(update)); // chạy lại khi đã cập nhật: không đổi gì, không lỗi
+  assert.equal(g.ok(`git -C "${g.lot}" status --porcelain`), '');
+  g.ok(g.fill(back));
+  g.ok(g.fill(ff));
+  assert.equal(g.head('lo/feat'), g.head('ticket/feat/01'));
+  assert.equal(g.ok(`git -C "${g.lot}" show lo/feat:a1.txt`), 'fix');
+  assert.equal(g.ok(`git -C "${g.lot}" show lo/feat:shared.txt`), '02', 'việc của ticket 02 còn nguyên');
+  // Xung đột: ticket 03 cắt từ lô hiện tại và sửa shared.txt; nhánh lô sau đó đổi shared.txt khác đi.
+  g.ok(g.fill(cut, '03'));
+  g.ok('echo ba > shared.txt && git add shared.txt && git commit -q -m t03', g.lot);
+  g.ok(g.fill(back));
+  g.ok('echo khac > shared.txt && git add shared.txt && git commit -q -m lo-doi', g.lot);
+  g.ok(g.fill(toTicket, '03'));
+  assert.notEqual(g.sh(g.fill(update, '03')).status, 0);
+  assert.match(g.ok(`git -C "${g.lot}" diff --name-only --diff-filter=U`), /shared\.txt/);
+  assert.match(TEXT, /để nguyên gộp dở trong thư mục lô/);
+});
+
 test('văn bản nêu đủ ý: chuyển nhánh ticket, gộp tua nhanh khi đạt, chuyển về nhánh lô khi hỏng hay dừng vì ticket sai, giữ nhánh ticket', () => {
   const s3 = section(TEXT, 'Bước 3');
   assert.match(s3, /Chuyển sang nhánh ticket trong thư mục lô, cắt từ ĐẦU NHÁNH LÔ hiện tại/);
