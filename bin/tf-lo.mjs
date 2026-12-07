@@ -6,7 +6,7 @@
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
-// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
+// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
 // `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
@@ -22,10 +22,12 @@ import {
   MAX_FAILURE_REASON,
   REPORT_FILE,
   TIMELINE_FILE,
+  TURN_FIELDS,
   TIMELINE_PHASE_NAMES,
   addFailure,
   addHang,
   addStuck,
+  addTurnMetrics,
   STUCK_FORM_NAMES,
   MAX_SIGNATURE_LENGTH,
   closePhase,
@@ -46,10 +48,13 @@ import {
   startPause,
   startSession,
   ticketMeasures,
+  ticketTurns,
   timelineResultMetrics,
   aggregateBatch,
   addRun,
   aggregateMetrics,
+  aggregateTurns,
+  formatTurnsSummary,
   buildAssignment,
   fixTicketLimit,
   formatFixLimit,
@@ -795,6 +800,8 @@ const COMMANDS = {
       'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
       '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
       'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
+      'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
+      '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: LIMIT_OPTIONS,
     run({ target: dir, values }) {
@@ -813,6 +820,7 @@ const COMMANDS = {
       const { marks, error: marksError } = readMarksFile(dir);
       const { timeline, error: timelineError } = readTimelineForSummary(dir);
       const batchSummary = aggregateBatch(entries, marks, timeline);
+      const turns = aggregateTurns(entries);
       return {
         exitCode: 0,
         json: {
@@ -828,6 +836,7 @@ const COMMANDS = {
           })),
           summary,
           batch: batchSummary,
+          turns,
           marks,
           ...(marksError ? { marksError } : {}),
           ...(timelineError ? { timelineError } : {}),
@@ -835,6 +844,7 @@ const COMMANDS = {
         text: [
           formatMetricsSummary(summary),
           formatBatchSummary(batchSummary),
+          formatTurnsSummary(turns),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
           ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
@@ -922,6 +932,31 @@ const COMMANDS = {
         exitCode: 0,
         json: { ok: true, dir, file, ticket, seconds, hangs: count },
         text: `Đã ghi sự cố treo ${seconds} giây của ticket ${ticket} (đã ghi ${count} sự cố, ${file}).`,
+      };
+    },
+  },
+  'ghi-luot': {
+    usage: `ghi-luot <thư-mục-lô> --ticket N ${TURN_FIELDS.map(([, option]) => `[--${option} N]`).join(' ')} [--json]`,
+    description:
+      `Ghi số đo của MỘT lượt agent (thực hiện, sửa lại hay review) của một ticket vào tệp số đo ${TIMELINE_FILE}: --goi-cong-cu (số lượt gọi công cụ), ` +
+      '--token (số token, lấy từ phần thống kê công cụ gọi agent con trả về), --commit (số lần commit) và --giay-hook (thời gian hook, giây, lấy từ báo cáo của agent). ' +
+      'Mỗi số tuỳ chọn, là số nguyên không âm (in và cộng không làm tròn, token hàng triệu được); phải truyền ít nhất một số. Các lượt cộng dồn trong tệp số đo; ' +
+      'số nào không có lần ghi nào vẫn là "chưa có", không phải 0. Không xem đồng hồ. Lệnh ghi kết quả (ghi) tự lấy tổng bốn số vào mục kết quả và ' +
+      'tong-hop in trung vị và tổng của từng số trên các ticket có số. LƯU Ý: gọi hai lần là cộng hai lần như hai lượt, nên người chạy lô phải gọi ĐÚNG MỘT LẦN cho mỗi lượt ' +
+      '(không gọi lại khi gửi lặp). Số âm, số thập phân hay không phải số (nêu tên tham số), không truyền số nào, ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi. ' +
+      'Đọc lại bằng lệnh-con giay-chang.',
+    options: { ticket: { type: 'string' }, ...Object.fromEntries(TURN_FIELDS.map(([, option]) => [option, { type: 'string' }])) },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      const input = { ticket };
+      for (const [key, option] of TURN_FIELDS) if (values[option] !== undefined) input[key] = parseCount(option, values[option], 0);
+      const { file, timeline } = applyTimeline(dir, (existing) => addTurnMetrics(existing, input, batchTicketNumbers(dir)));
+      const turns = ticketTurns(timeline, ticket);
+      const shown = TURN_FIELDS.map(([key, , name]) => `${name} ${turns[key] ?? 'chưa có'}`).join(', ');
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, turns },
+        text: `Đã ghi số đo lượt của ticket ${ticket}; tổng cộng dồn: ${shown} (${file}).`,
       };
     },
   },
@@ -1500,6 +1535,7 @@ const COMMANDS = {
       let hangs;
       let interruptions;
       let stuck;
+      let turns;
       const before = fs.readFileSync(file, 'utf8');
       let fromTimeline = null;
       const measured = timelineResultMetrics(
@@ -1507,6 +1543,7 @@ const COMMANDS = {
         parseTicket(path.basename(file), before).ticket.number,
       );
       if (!measured.ok) throw new UsageError(measured.errors.join('; '));
+      turns = measured.turns ?? undefined;
       if (measured.hasEvents) {
         fromTimeline = measured;
         Object.assign(durations, measured.durations);
@@ -1524,6 +1561,7 @@ const COMMANDS = {
         hangs,
         interruptions: interruptions ?? undefined,
         stuck: stuck ?? undefined,
+        turns,
         verifiedBy: values['kiem-bang'],
         targetSeconds: target?.targetSeconds,
         fixAttempts,
@@ -1572,6 +1610,7 @@ const COMMANDS = {
           ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
           ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
           ...(checked.result.stuck ? { stuck: checked.result.stuck } : {}),
+          ...(checked.result.turns ? { turns: checked.result.turns } : {}),
           ...(checked.result.verifiedBy ? { verifiedBy: checked.result.verifiedBy } : {}),
           ...(over ? { overTarget: over } : {}),
           changed: after !== before,
