@@ -222,6 +222,11 @@ test('chạy thật: nhánh lô đã đi tiếp so với nhánh ticket cũ, ngư
   assert.notEqual(g.sh(g.fill(update, '03')).status, 0);
   assert.match(g.ok(`git -C "${g.lot}" diff --name-only --diff-filter=U`), /shared\.txt/);
   assert.match(TEXT, /để nguyên gộp dở trong thư mục lô/);
+  // Không có văn bản ngoài đầu ra công cụ: lý do xung đột đi qua --ly-do-truot, không có khối riêng của người điều phối.
+  const s6 = section(TEXT, 'Bước 6');
+  assert.doesNotMatch(TEXT, /Khối của người điều phối|khối riêng/);
+  assert.match(s6, /ghi MỘT lần trượt loại `xung-dot`[^\n]*`giao-viec --dang sua-lai` với `--ly-do-truot`[^\n]*không viết thêm câu nào ngoài đầu ra của công cụ/);
+  assert.match(section(TEXT, 'Lời giao việc do công cụ sinh'), /Người điều phối không viết thêm câu nào trước, giữa hay sau đầu ra khi giao/);
 });
 
 test('văn bản nêu đủ ý: chuyển nhánh ticket, gộp tua nhanh khi đạt, chuyển về nhánh lô khi hỏng hay dừng vì ticket sai, giữ nhánh ticket', () => {
