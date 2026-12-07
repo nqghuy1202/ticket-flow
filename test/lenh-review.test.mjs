@@ -182,7 +182,7 @@ test('khoá JSON lệnh dựa vào có thật trong đầu ra kiem và frontier'
   assert.ok(Number.isInteger(ticket.result.start) && Number.isInteger(ticket.result.end));
   const lines = fs.readFileSync(path.join(dir, '01-a.md'), 'utf8').split('\n').slice(ticket.result.start, ticket.result.end);
   assert.ok(lines.includes('- Kết quả test: xanh'), 'dòng result.start..result.end phải chứa mục kết quả');
-  const frontier = runCli('tf-lo.mjs', ['frontier', dir, '--json', '--song-song', '1']);
+  const frontier = runCli('tf-lo.mjs', ['frontier', dir, '--json']);
   assert.equal(frontier.status, 0, frontier.stderr);
   const state = JSON.parse(frontier.stdout);
   for (const key of ['done', 'summary', 'markBlocked', 'runnable', 'running', 'waiting']) assert.ok(key in state, `frontier --json thiếu ${key}`);

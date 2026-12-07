@@ -41,15 +41,16 @@ test('hình thoi 01 → (02, 03) → 04: 02 và 03 chạy cùng lúc, 04 chờ c
       '04': { blocked: '02, 03' },
     });
   assert.deepEqual(nums(frontier(diamond('ready-for-agent', 'ready-for-agent', 'ready-for-agent'))), [1]);
-  assert.deepEqual(nums(frontier(diamond('dat', 'ready-for-agent', 'ready-for-agent'))), [2, 3]);
+  assert.deepEqual(nums(frontier(diamond('dat', 'ready-for-agent', 'ready-for-agent'), { parallel: 3 })), [2, 3]);
   assert.deepEqual(nums(frontier(diamond('dat', 'dat', 'ready-for-agent'))), [3]);
   assert.deepEqual(nums(frontier(diamond('dat', 'dat', 'dat'))), [4]);
 });
 
-test('lô nhiều ticket không bị chặn: tất cả chạy được, sắp theo số, cắt theo giới hạn song song', () => {
+test('lô nhiều ticket không bị chặn: tất cả chạy được, sắp theo số, cắt theo giới hạn (mặc định một ticket)', () => {
   const tickets = batch({ '05': {}, '02': {}, '04': {}, '01': {}, '03': {} });
   assert.deepEqual(nums(frontier(tickets, { parallel: 10 })), [1, 2, 3, 4, 5]);
-  assert.deepEqual(nums(frontier(tickets)), [1, 2, 3], 'mặc định song song 3');
+  assert.deepEqual(nums(frontier(tickets, { parallel: 3 })), [1, 2, 3]);
+  assert.deepEqual(nums(frontier(tickets)), [1], 'mặc định giao từng ticket một');
 });
 
 test('ticket cần người, đạt, hỏng, bị chặn không bao giờ vào frontier; chặn bởi ticket cần người thì chờ', () => {
@@ -116,7 +117,7 @@ test('ticket hỏng: phụ thuộc trực tiếp và gián tiếp bị chặn k�
     ],
   );
   assert.match(blocked[1].reason, /ticket hỏng 01/);
-  assert.deepEqual(nums(frontier(tickets)), [6, 7]);
+  assert.deepEqual(nums(frontier(tickets, { parallel: 3 })), [6, 7]);
   const state = batchState(tickets);
   assert.deepEqual(state.waiting, [], 'ticket bị chặn bởi ticket hỏng không nằm ở danh sách chờ');
   assert.equal(state.done, false);

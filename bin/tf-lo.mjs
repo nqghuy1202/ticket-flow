@@ -191,22 +191,6 @@ function parsePositiveInt(option, raw) {
 }
 
 /**
- * Số song song: `--song-song` thắng; không có thì `parallel` trong cấu hình của repo
- * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
- * @returns {{ parallel: number, source: string }}
- */
-function resolveParallel(dir, values) {
-  if (values['song-song'] !== undefined) {
-    return { parallel: parsePositiveInt('song-song', values['song-song']), source: '--song-song' };
-  }
-  const config = readRepoConfig(dir, values, 'parallel');
-  // `parallel` không còn là trường của gói (ticket 09 gỡ cách dùng này); giữ chạy được với cấu hình cũ.
-  const legacy = config !== null && Number.isInteger(config.parallel) && config.parallel >= 1 ? config.parallel : null;
-  if (legacy === null) return { parallel: 3, source: 'mặc định' };
-  return { parallel: legacy, source: `cấu hình ${CONFIG_FILE}` };
-}
-
-/**
  * Giới hạn số tiêu chí của ticket sẵn sàng cho agent: `--tieu-chi-toi-da` thắng; không có thì `maxCriteria`
  * trong cấu hình của repo (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
  * @returns {{ maxCriteria: number, source: string }}
@@ -234,7 +218,10 @@ const phaseMarks = (name) => `ghi mốc chặng bằng lệnh-con mo-chang và d
  * Truyền một tham số này thì lệnh thoát 2, nêu tên tham số và lời chỉ đó, không ghi gì (xem `main`).
  * Các tham số này không có trong cách dùng.
  */
+const PARALLEL_REMOVED = 'lô chạy trong một thư mục, giao từng ticket một nên không còn số song song';
 const REMOVED_OPTIONS = {
+  frontier: { 'song-song': PARALLEL_REMOVED },
+  'giao-viec': { 'chay-song-song': PARALLEL_REMOVED },
   ghi: {
     'tg-thuc-hien': phaseMarks('thuc-hien'),
     'tg-test': 'chặng test luôn là 0 trong mục kết quả, không còn tham số hay lệnh ghi mốc cho chặng test',
@@ -390,6 +377,11 @@ function readLedger(dir) {
   return { file, facts: parsed.facts };
 }
 
+/** Văn bản các sự kiện đã xác nhận của sổ (sổ chưa có thì rỗng); sổ hỏng thì ném UsageError. */
+function confirmedFacts(dir) {
+  return selectFacts(readLedger(dir).facts, { state: 'da-xac-nhan' }).map((f) => f.text);
+}
+
 /** Ghi sổ qua tệp tạm rồi đổi tên. */
 function writeLedger(file, facts) {
   const tmp = `${file}.tf-tmp`;
@@ -531,17 +523,6 @@ const UI_RULES_PATH = path.join(import.meta.dirname, '..', 'docs', 'quy-tac-giao
 
 const isAbsolutePath = (p) => path.isAbsolute(p) && !/(^|[\\/])\.\.([\\/]|$)/.test(p);
 
-/** Đọc "<nhãn>=<worktree>" của một ticket đang chạy song song, vd "06=/duong/dan/worktree". */
-function parseParallelSpec(raw) {
-  const eq = raw.indexOf('=');
-  const label = eq < 0 ? '' : raw.slice(0, eq).trim();
-  const worktree = eq < 0 ? '' : raw.slice(eq + 1).trim();
-  if (label === '' || worktree === '' || !isAbsolutePath(worktree)) {
-    throw new UsageError(`--chay-song-song phải có dạng "<nhãn>=<đường dẫn tuyệt đối của worktree>", vd "06=/duong/dan/worktree": ${raw}`);
-  }
-  return { label, worktree };
-}
-
 /**
  * Cấu hình đầy đủ cho lời giao việc: `--repo`, hoặc repo chứa tệp ticket. Có tệp cấu hình thì phải hợp lệ trọn vẹn
  * (sai ở trường nào cũng ném UsageError); không có thì dùng mặc định và nói rõ trong nguồn.
@@ -659,14 +640,14 @@ const COMMANDS = {
     target: 'file',
     usage:
       'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
-      '[--chay-song-song "<nhãn>=<worktree>"]... [--ly-do-truot "…"] [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
+      '[--ly-do-truot "…"] [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc, không gọi git, không xem đồng hồ, không gọi mạng. In sẵn lời giao việc ở ba dạng: "thuc-hien" (cho agent thực hiện), ' +
       '"review" (cho agent review), "sua-lai" (cho lượt sửa lại). Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
       'của tệp ticket, worktree, nhánh lô, nhánh ticket, các trường cấu hình liên quan (lệnh test, hook commit, quy tắc tài liệu ghép, chế độ sửa tài liệu ghép, ' +
       'cờ Astryx và giao diện web; cấu hình lấy từ --repo hoặc repo chứa tệp ticket, không có thì mặc định) và chỉ dẫn cố định của dạng đó. ' +
-      '--worktree phải là đường dẫn tuyệt đối. --chay-song-song là một ticket đang chạy song song, "<nhãn>=<đường dẫn tuyệt đối của worktree>", lặp được ' +
-      '(dạng thực hiện và sửa lại). --ly-do-truot là lý do trượt, BẮT BUỘC và chỉ dùng ở dạng "sua-lai": hiện nguyên văn trong khối riêng; thiếu hoặc trống thì thoát 2. ' +
+      '--worktree là đường dẫn tuyệt đối của thư mục lô nơi agent làm việc. Dạng thực hiện và sửa lại có thêm mục sự kiện đã xác nhận lấy từ sổ sự kiện của repo (bỏ mục khi không có) ' +
+      'và lệnh typecheck của cấu hình khi có khai. --chay-song-song đã bỏ (thoát 2). --ly-do-truot là lý do trượt, BẮT BUỘC và chỉ dùng ở dạng "sua-lai": hiện nguyên văn trong khối riêng; thiếu hoặc trống thì thoát 2. ' +
       'Dạng review chỉ nhận worktree và hai nhánh: không có tham số nào để đưa báo cáo của agent thực hiện vào. ' +
       'Phần trích bản đồ theo vùng chạm của ticket tự có khi bản đồ do gói lập (--ban-do, hoặc "ban-do-cap-nhat.md" cạnh thư mục lô, hoặc repo.systemMap) và ticket khai vùng; ' +
       '--trich-them đưa phần trích bản đồ riêng của repo vào, hiện trong khối đánh dấu "Phần người điều phối thêm". ' +
@@ -676,12 +657,12 @@ const COMMANDS = {
       worktree: { type: 'string' },
       'nhanh-lo': { type: 'string' },
       'nhanh-ticket': { type: 'string' },
-      'chay-song-song': { type: 'string', multiple: true },
       'ly-do-truot': { type: 'string' },
       'trich-them': { type: 'string' },
       'ban-do': { type: 'string' },
       repo: { type: 'string' },
     },
+    removed: REMOVED_OPTIONS['giao-viec'],
     run({ target: file, values }) {
       const form = values.dang;
       if (form === undefined) throw new UsageError(`Thiếu --dang (một trong: ${ASSIGNMENT_FORMS.join(', ')}).`);
@@ -691,7 +672,7 @@ const COMMANDS = {
       }
       if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
       if (form === 'review') {
-        for (const option of ['chay-song-song', 'trich-them', 'ban-do']) {
+        for (const option of ['trich-them', 'ban-do']) {
           if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng review.`);
         }
       }
@@ -699,7 +680,6 @@ const COMMANDS = {
         throw new UsageError('Dạng sua-lai cần --ly-do-truot (lý do trượt, không được trống).');
       }
       if (form !== 'sua-lai' && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai.');
-      const parallel = (values['chay-song-song'] ?? []).map(parseParallelSpec);
 
       const ticketPath = path.resolve(file);
       const ticketDir = path.dirname(ticketPath);
@@ -720,7 +700,7 @@ const COMMANDS = {
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],
           ticketBranch: values['nhanh-ticket'],
-          parallel,
+          facts: form === 'review' ? [] : confirmedFacts(ticketDir),
           failureReason: values['ly-do-truot'],
           config,
           configSource: source,
@@ -736,20 +716,19 @@ const COMMANDS = {
     },
   },
   frontier: {
-    usage: 'frontier <thư-mục-lô> [--song-song N] [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    usage: 'frontier <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, giới hạn song song, vùng chạm: không nhận ticket đụng ' +
-      'ticket đang chạy hay ticket đã nhận trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
-      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. N lấy từ --song-song, không có thì từ ' +
-      `${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), không có thì 3. ` +
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, vùng chạm: giao từng ticket một, nên tối đa một ticket khi chưa có ticket nào đang chạy và không ticket nào khi đã có; không nhận ticket đụng ' +
+      'ticket đang chạy), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
+      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. --song-song đã bỏ (thoát 2). ' +
       'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
       `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
       'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +
       '(khoá "done" vẫn chỉ nói về việc của agent). Báo cáo hỏng thì tính là chưa xong và có khoá "reportError". ' +
       'Lô có lỗi (kể cả ticket sẵn sàng vượt giới hạn tiêu chí, xem lệnh-con kiem) thì thoát 1.',
-    options: { 'song-song': { type: 'string' }, ...LIMIT_OPTIONS },
+    options: { ...LIMIT_OPTIONS },
+    removed: REMOVED_OPTIONS.frontier,
     run({ target: dir, values }) {
-      const { parallel, source } = resolveParallel(dir, values);
       const { maxCriteria } = resolveMaxCriteria(dir, values);
       const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
       if (!batch.ok) {
@@ -761,14 +740,12 @@ const COMMANDS = {
       }
       // Báo cáo thử hỏng không làm hỏng frontier: coi như vòng thử chưa xong và nói rõ.
       const { report, error: reportError } = readReportFile(dir);
-      const state = batchState(batch.tickets, { parallel, selfTestDone: selfTestDone(report) });
+      const state = batchState(batch.tickets, { selfTestDone: selfTestDone(report) });
       return {
         exitCode: 0,
         json: {
           ok: true,
           dir,
-          parallel,
-          parallelSource: source,
           slots: state.slots,
           frontier: state.frontier.map(brief),
           runnable: state.runnable.map(brief),
@@ -784,7 +761,7 @@ const COMMANDS = {
           ...(reportError ? { reportError } : {}),
           summary: state.summary,
         },
-        text: [formatBatchState(state, { parallelSource: source }), ...(reportError ? [`Báo cáo thử không đọc được, coi như vòng thử chưa xong: ${reportError}`] : [])].join('\n'),
+        text: [formatBatchState(state), ...(reportError ? [`Báo cáo thử không đọc được, coi như vòng thử chưa xong: ${reportError}`] : [])].join('\n'),
       };
     },
   },
