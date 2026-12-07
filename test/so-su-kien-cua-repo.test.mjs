@@ -195,3 +195,27 @@ test('lệnh xem lọc theo trạng thái, theo lô và vai trò, có đầu ra 
   assertRejected(env, view(env.dir, '--vai-tro', 'go'), /--lo/);
   assertRejected(env, view(env.dir, '--lo', 'lo-a', '--vai-tro', 'la'), /Vai trò lạ/);
 });
+
+test('số ticket được chuẩn hoá: lo-a/1, lo-a/01 và lo-a/001 là cùng một ticket (thêm, gỡ, đọc tệp sửa tay)', (t) => {
+  const env = makeWork(t);
+  ok(add(env.dir, 'lo-a/1', 'x y'));
+  const again = add(env.dir, 'lo-a/01', 'x y');
+  ok(again);
+  assert.match(again.stdout, /đã gặp/);
+  ok(add(env.dir, 'lo-a/001', 'x y'));
+  let list = facts(env.dir);
+  assert.equal(list[0].state, 'cho-xac-nhan');
+  assert.deepEqual(list[0].tickets, ['lo-a/01']);
+  ok(add(env.dir, 'lo-a/2', 'x y'));
+  list = facts(env.dir);
+  assert.equal(list[0].state, 'da-xac-nhan');
+  assert.deepEqual(list[0].tickets, ['lo-a/01', 'lo-a/02']);
+  // tệp sửa tay ghi `lo-a/1; lo-a/01` là trùng ticket, sổ hỏng
+  fs.writeFileSync(env.ledger, fs.readFileSync(env.ledger, 'utf8').replace('lo-a/01; lo-a/02', 'lo-a/1; lo-a/01'));
+  assertRejected(env, view(env.dir), /dòng 5:/);
+  // gỡ ghi ticket đã chuẩn hoá
+  const env2 = makeWork(t);
+  ok(add(env2.dir, 'lo-a/1', 'z'));
+  ok(remove(env2.dir, 'lo-b/3', 'z', 'sai'));
+  assert.equal(facts(env2.dir)[0].removedBy, 'lo-b/03');
+});
