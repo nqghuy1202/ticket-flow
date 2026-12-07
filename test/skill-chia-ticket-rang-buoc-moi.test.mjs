@@ -24,12 +24,12 @@ test('skill chia ticket có khối ràng buộc về cỡ ticket và giao diện
   assert.ok(!original.includes('maxCriteria') && !original.includes('webUi'), 'phần gốc của skill không được sửa');
 });
 
-test('ràng buộc giới hạn tiêu chí: tối đa maxCriteria, mặc định 5, lớn hơn thì tách', () => {
+test('ràng buộc giới hạn tiêu chí: tối đa maxCriteria, mặc định 3, lớn hơn thì tách', () => {
   const [limit] = bullets;
   assert.match(limit, /Giới hạn số tiêu chí/);
   assert.match(limit, /`ready-for-agent`/);
   assert.match(limit, /tối đa `maxCriteria` tiêu chí/);
-  assert.match(limit, /mặc định 5/);
+  assert.match(limit, /mặc định 3/);
   assert.match(limit, /Lớn hơn thì tách/);
 });
 

@@ -130,7 +130,7 @@ test('hai agent: trang hướng dẫn nêu đúng việc soát thêm của agent
 test('bảng trường cấu hình có năm trường mới, mỗi trường đúng một hàng, mặc định khớp cấu hình', () => {
   assert.deepEqual(configTableProblems(guide), []);
   // Giá trị mặc định thật như tài liệu giả định.
-  assert.equal(DEFAULTS.maxCriteria, 5);
+  assert.equal(DEFAULTS.maxCriteria, 3);
   assert.equal(DEFAULTS.repo.webUi, false);
   assert.equal(DEFAULTS.repo.astryx, false);
   assert.equal(DEFAULTS.repo.docCouplingRule, '');
@@ -138,7 +138,7 @@ test('bảng trường cấu hình có năm trường mới, mỗi trường đ�
   // Hàm kiểm đỏ khi lệch mặc định, thiếu hàng hay lặp hàng.
   const drift = { ...DEFAULTS, maxCriteria: 7, repo: { ...DEFAULTS.repo, webUi: true } };
   const problems = configTableProblems(guide, drift);
-  assert.ok(problems.some((p) => /^maxCriteria: mặc định trong bảng "5"/.test(p)), problems.join('\n'));
+  assert.ok(problems.some((p) => /^maxCriteria: mặc định trong bảng "3"/.test(p)), problems.join('\n'));
   assert.ok(problems.some((p) => /^repo\.webUi: mặc định trong bảng "`false`, `false`"/.test(p)), problems.join('\n'));
   assert.ok(configTableProblems('| `a` | x | 1 |', DEFAULTS, ['repo.hookChecks']).some((p) => /có 0 hàng/.test(p)));
   const twice = '| `maxCriteria` | x | 5 |\n| `maxCriteria` | y | 5 |';
