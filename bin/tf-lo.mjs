@@ -6,7 +6,7 @@
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
-// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
+// `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
 // `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
@@ -25,6 +25,9 @@ import {
   TIMELINE_PHASE_NAMES,
   addFailure,
   addHang,
+  addStuck,
+  STUCK_FORM_NAMES,
+  MAX_SIGNATURE_LENGTH,
   closePhase,
   closeWait,
   endPause,
@@ -948,6 +951,34 @@ const COMMANDS = {
       };
     },
   },
+  'phat-hien-ket': {
+    usage: `phat-hien-ket <thư-mục-lô> --ticket N --dau "<đoạn đầu ra lỗi hay nội dung báo cáo>" [--dang <${STUCK_FORM_NAMES.join('|')}>] [--json]`,
+    description:
+      `Ghi một lần gặp dấu lỗi lặp của một ticket vào tệp số đo ${TIMELINE_FILE} rồi trả lời MỘT trong ba: tiep-tuc, nhac (kèm câu nhắc mẫu cố định, gửi nguyên văn cho agent) ` +
+      'hay danh-dau (đánh dấu cho người xem). Công cụ không bao giờ trả lời dừng agent. Dấu được chuẩn hoá (bỏ số, đường dẫn tuyệt đối và đường dẫn tạm, ' +
+      `dấu thời gian, khoảng trắng thừa; chỉ giữ ${MAX_SIGNATURE_LENGTH} ký tự đầu) nên cùng lỗi in khác số dòng hay đường dẫn tạm đếm chung một dấu. ` +
+      '--dang loi (mặc định, đầu ra lỗi hook hay test): lần 1-2 tiếp tục, lần 3 nhắc, dấu còn gặp lại sau khi đã nhắc thì đánh dấu cho người (mọi lần sau đó cũng vậy). ' +
+      '--dang bao-cao (agent gửi lại cùng một báo cáo): lần 1 tiếp tục, lần 2 nhắc dừng gửi, gặp lại sau đó thì đánh dấu cho người. ' +
+      'Đếm lưu trong tệp số đo nên chạy lại sau khi bị ngắt đếm tiếp. Số lần nhắc và đánh dấu hiện trong giay-chang và trong mục kết quả do lệnh ghi viết (khi lớn hơn 0). ' +
+      'Dấu rỗng sau chuẩn hoá, dạng lạ, ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi. Dấu bắt đầu bằng "-" thì viết --dau=<…> (dính liền dấu =).',
+    options: { ticket: { type: 'string' }, dau: { type: 'string' }, dang: { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      if (values.dau === undefined) throw new UsageError('Cần --dau "<đoạn đầu ra lỗi hay nội dung báo cáo>".');
+      let outcome;
+      const { file } = applyTimeline(dir, (existing) => (outcome = addStuck(existing, { ticket, form: values.dang, signature: values.dau }, batchTicketNumbers(dir))));
+      const { answer, count, signature, form, message } = outcome;
+      const stuck = outcome.timeline.tickets[ticket].stuck;
+      const lines = [`Trả lời: ${answer} (dấu gặp lần thứ ${count}; đã nhắc ${stuck.nudges} lần, đã đánh dấu ${stuck.flags} lần; ${file}).`];
+      if (message) lines.push(`Câu nhắc gửi nguyên văn cho agent: ${message}`);
+      if (answer === 'danh-dau') lines.push('Đánh dấu cho người xem: dấu này còn gặp lại sau khi đã nhắc. Không dừng agent.');
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, form, answer, count, signature, message, nudges: stuck.nudges, flags: stuck.flags },
+        text: lines.join('\n'),
+      };
+    },
+  },
   'su-kien-them': {
     usage: `su-kien-them <thư-mục-lô> --ticket <lô>/<NN> --su-kien "<một dòng, tối đa ${MAX_FACT_LENGTH} ký tự>" [--json]`,
     description:
@@ -1468,6 +1499,7 @@ const COMMANDS = {
       let pausedSeconds;
       let hangs;
       let interruptions;
+      let stuck;
       const before = fs.readFileSync(file, 'utf8');
       let fromTimeline = null;
       const measured = timelineResultMetrics(
@@ -1479,7 +1511,7 @@ const COMMANDS = {
         fromTimeline = measured;
         Object.assign(durations, measured.durations);
         failures = measured.failures;
-        ({ waitSeconds, pausedSeconds, hangs, interruptions } = measured);
+        ({ waitSeconds, pausedSeconds, hangs, interruptions, stuck } = measured);
       }
       // Mục tiêu chỉ cần khi có thời gian các chặng để so (dòng "vượt mục tiêu"); --muc-tieu sai vẫn báo lỗi.
       const target = Object.keys(durations).length || values['muc-tieu'] !== undefined ? resolveTargetSeconds(file, values) : null;
@@ -1491,6 +1523,7 @@ const COMMANDS = {
         pausedSeconds,
         hangs,
         interruptions: interruptions ?? undefined,
+        stuck: stuck ?? undefined,
         verifiedBy: values['kiem-bang'],
         targetSeconds: target?.targetSeconds,
         fixAttempts,
@@ -1538,6 +1571,7 @@ const COMMANDS = {
           ...(checked.result.waitSeconds !== undefined ? { waitSeconds: checked.result.waitSeconds } : {}),
           ...(checked.result.pausedSeconds !== undefined ? { pausedSeconds: checked.result.pausedSeconds } : {}),
           ...(checked.result.hangs ? { hangs: checked.result.hangs } : {}),
+          ...(checked.result.stuck ? { stuck: checked.result.stuck } : {}),
           ...(checked.result.verifiedBy ? { verifiedBy: checked.result.verifiedBy } : {}),
           ...(over ? { overTarget: over } : {}),
           changed: after !== before,
