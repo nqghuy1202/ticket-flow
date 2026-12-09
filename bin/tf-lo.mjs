@@ -60,6 +60,9 @@ import {
   aggregateTurns,
   formatTurnsSummary,
   buildAssignment,
+  agentTickets,
+  batchReviewMode,
+  buildBatchReviewAssignment,
   fixTicketLimit,
   formatFixLimit,
   formatReport,
@@ -130,6 +133,12 @@ function loadBatchFiles(dir) {
     .map((e) => e.name)
     .sort()
     .map((name) => ({ name, content: fs.readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+/** Ticket cho agent của lô (bỏ ticket cần người), sắp theo số: { number, file, text }. */
+function readAgentTickets(dir) {
+  const parsed = loadBatchFiles(dir).map(({ name, content }) => ({ ...parseTicket(name, content).ticket, file: name, text: content }));
+  return agentTickets(parsed).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.file.localeCompare(b.file));
 }
 
 const isInside = (root, target) => target === root || target.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
@@ -720,6 +729,72 @@ const COMMANDS = {
         throw err;
       }
       return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, text }, text };
+    },
+  },
+  'giao-viec-lo': {
+    usage:
+      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc, không gọi git. In lời giao review CẢ LÔ: nguyên văn mọi ticket cho agent của lô (bỏ mục "## Kết quả"; ticket cần người không có trong lời giao), ' +
+      'chỉ dẫn xem thay đổi bằng diff ba chấm giữa nhánh đích và nhánh lô, yêu cầu ghi số ticket ở mỗi dòng tiêu chí và mỗi dòng lỗi phải sửa, ' +
+      'và lời dặn không chạy test trong thư mục lô (lượt kiểm đầy đủ đang chạy ở đó). --worktree là đường dẫn tuyệt đối của thư mục lô (worktree của nhánh lô). ' +
+      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao.',
+    options: {
+      worktree: { type: 'string' },
+      'nhanh-lo': { type: 'string' },
+      'nhanh-dich': { type: 'string' },
+      'ly-do-truot': { type: 'string' },
+      'trich-them': { type: 'string' },
+      repo: { type: 'string' },
+    },
+    run({ target: dir, values }) {
+      for (const option of ['ly-do-truot', 'trich-them']) {
+        if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho review cả lô.`);
+      }
+      for (const [option, label] of [['worktree', 'worktree'], ['nhanh-lo', 'nhánh lô'], ['nhanh-dich', 'nhánh đích']]) {
+        if (values[option] === undefined || values[option].trim() === '') throw new UsageError(`Thiếu --${option} (${label}).`);
+      }
+      if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
+      const tickets = readAgentTickets(dir);
+      if (tickets.length === 0) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'lô không có ticket cho agent' }, text: 'Lô không có ticket cho agent: không có gì để review, không in lời giao.' };
+      }
+      const { config, source } = loadAssignmentConfig(dir, values);
+      const specPath = path.resolve(dir, '..', 'spec.md');
+      const text = buildBatchReviewAssignment({
+        tickets,
+        batchDir: path.resolve(dir),
+        specPath: fs.existsSync(specPath) ? specPath : null,
+        worktree: values.worktree,
+        lotBranch: values['nhanh-lo'],
+        targetBranch: values['nhanh-dich'],
+        config,
+        configSource: source,
+      });
+      return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), text }, text };
+    },
+  },
+  'cach-review': {
+    usage: 'cach-review <thư-mục-lô> [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. Trả lời lô dùng cách review nào: số ticket cho agent (không tính ticket cần người) không quá ngưỡng `batchReviewThreshold` của cấu hình ' +
+      '(--repo, hoặc repo chứa thư mục lô; không có cấu hình thì mặc định) là "ca-lo" (review cả lô), lớn hơn là "tung-ticket" (review từng ticket). ' +
+      'JSON: "mode", "agentTickets" (số), "humanTickets" (số), "threshold". Lô không có ticket cho agent thì báo lỗi và thoát 1.',
+    options: { repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const agents = readAgentTickets(dir);
+      if (agents.length === 0) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'lô không có ticket cho agent' }, text: 'Lô không có ticket cho agent: không có gì để review.' };
+      }
+      const total = loadBatchFiles(dir).length;
+      const threshold = readRepoConfig(dir, values, 'batchReviewThreshold')?.batchReviewThreshold ?? DEFAULTS.batchReviewThreshold;
+      const mode = batchReviewMode(agents.length, threshold);
+      const label = mode === 'ca-lo' ? 'cả lô' : 'từng ticket';
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, mode, agentTickets: agents.length, humanTickets: total - agents.length, threshold },
+        text: `Cách review: ${label} (${agents.length} ticket cho agent, ngưỡng ${threshold}).`,
+      };
     },
   },
   frontier: {
