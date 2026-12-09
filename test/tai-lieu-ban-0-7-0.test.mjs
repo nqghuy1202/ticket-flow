@@ -50,8 +50,8 @@ const REQUIRED = [
   ['Chạy song song, mỗi ticket một worktree', [/`parallel`/, /nhan-ticket/, /nop-ticket/, /worktree riêng/]],
   ['Hai cách review', [/`ca-lo`/, /`tung-ticket`/, /`batchReviewThreshold`/]],
   ['Một lượt kiểm đầy đủ cuối lô', [/MỘT lượt kiểm đầy đủ/, /hàng đợi/, /`fullCheckTiming`/]],
-  ['Hàng đợi lệnh nặng toàn máy', [/xep-hang/, /`parallel`/, /khoá của tiến trình đã chết/i]],
-  ['Năm trường cấu hình mới', [/`batchTargetSeconds`/, /`batchReviewThreshold`/, /`parallel`/, /`repo\.lightCommitGate`/]],
+  ['Hàng đợi lệnh nặng toàn máy', [/xep-hang/, /`heavySlots`/, /không phải `parallel`/, /queueWaitSeconds/, /khoá của tiến trình đã chết/i]],
+  ['Năm trường cấu hình mới', [/`batchTargetSeconds`/, /`batchReviewThreshold`/, /`parallel`/, /`heavySlots`/, /`repo\.lightCommitGate`/]],
   ['Cổng commit nhẹ ở repo đích', [/`repo\.lightCommitGate`/, /ticket\/\*/, /git rev-parse --abbrev-ref HEAD/]],
   ['Chuyển từ 0.6.0 lên 0.7.0', [/\/ticket-flow:setup/, /lightCommitGate/, /7365/]],
 ];
@@ -70,7 +70,7 @@ test('phần giới thiệu của hướng dẫn và README nhắc bản 0.7 và
 });
 
 test('bảng cấu hình của hướng dẫn có hàng cho bốn khoá mới và nói fullCheckTiming không còn tác dụng', () => {
-  for (const key of ['batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'repo.lightCommitGate']) {
+  for (const key of ['batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'heavySlots', 'repo.lightCommitGate']) {
     assert.match(guide, new RegExp(`^\\| \`${key.replace('.', '\\.')}\` \\|`, 'm'), `bảng thiếu hàng ${key}`);
   }
   assert.match(guide, /^\| `fullCheckTiming` \| Không còn tác dụng/m);

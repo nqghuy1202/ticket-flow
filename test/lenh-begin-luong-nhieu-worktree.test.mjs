@@ -141,7 +141,7 @@ test('luồng của lệnh theo đúng thứ tự: đọc cấu hình và kiểm
     at('Bước 3', 'tf-lo.mjs" nhan-ticket "<lô>"'),
     at('Bước 4', 'tf-lo.mjs" nop-ticket "<lô>"'),
     at('Bước 5', 'tf-lo.mjs" cach-review "<lô>" --json'),
-    at('Bước 5', 'xep-hang -- <lệnh>'),
+    at('Bước 5', 'xep-hang --lo "<lô>" -- <lệnh>'),
     at('Bước 5', 'Mốc lô xanh'),
     at('Bước 8', 'tf-lo.mjs" tong-hop "<lô>" --json'),
   ];
@@ -379,7 +379,7 @@ test('chạy thật: lệnh giao-viec-lo của văn bản in lời giao review c
 // ---------- Tiêu chí 5: đúng một lượt kiểm đầy đủ qua hàng đợi; mốc lô xanh; tổng kết so với đích ----------
 
 test('chạy thật: lệnh hàng đợi của văn bản chạy lệnh được truyền trong thư mục lô, trả mã thoát của lệnh, không qua shell; ghi khoá vào thư mục tạm', (t) => {
-  const [queue] = [...section(TEXT, 'Bước 5').matchAll(/cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang -- <lệnh> \[tham số…\]/g)].map((m) => m[0]);
+  const [queue] = [...section(TEXT, 'Bước 5').matchAll(/cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" -- <lệnh> \[tham số…\]/g)].map((m) => m[0]);
   assert.ok(queue, 'bước 5 thiếu lệnh hàng đợi');
   const env = setup(t, { tickets: 1 });
   const home = path.join(env.base, 'home');
@@ -390,6 +390,10 @@ test('chạy thật: lệnh hàng đợi của văn bản chạy lệnh được
   assert.equal(fs.realpathSync(green.out.trim()), fs.realpathSync(env.lot), 'lệnh chạy trong thư mục lô');
   const red = env.run(withCommand(`node -e "process.exit(3)"`), { env: { HOME: home } });
   assert.equal(red.code, 3, 'lệnh đỏ thì hàng đợi trả đúng mã thoát để người điều phối thấy lượt đỏ');
+  // Lệnh của văn bản truyền thư mục lô ticket, nên mỗi lần chạy nối số giây chờ hàng đợi vào mốc lô và tổng hợp đọc được.
+  const marksFile = fs.readdirSync(env.base, { recursive: true }).find((f) => String(f).endsWith('moc-lo.json'));
+  assert.ok(marksFile, 'lệnh hàng đợi của văn bản phải ghi mốc lô');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(env.base, String(marksFile)), 'utf8')).queueWaits, [0, 0]);
   // Văn bản: lệnh phải qua shell thì bọc bằng sh -c, chỉ một lượt ở cuối lô.
   assert.match(item(section(TEXT, 'Bước 5'), 3), /`sh -c "<lệnh>"`/);
   assert.match(item(section(TEXT, 'Bước 5'), 3), /Chỉ chạy lượt này một lần ở cuối lô; không chạy nó sau mỗi lần gộp/);

@@ -423,10 +423,10 @@ Ghi chú không chặn:
    - Quyết theo kết luận review:
      - `KẾT LUẬN: ĐẠT`: review từng ticket thì nộp ticket (bước 4 mục 1) rồi ghi `dat` (mục 1); review cả lô thì không còn gì phải sửa, sang mục 5.
      - `TRƯỢT`: trượt loại `review` (bước 6) với "Lỗi phải sửa" (review cả lô: mỗi lỗi cho đúng ticket mang số đó). Mục "Đối chiếu sự kiện" ghi chỗ lệch làm sai tiêu chí vì ticket sai (không phải code sai) thì đó là ticket thiếu hay sai: dừng ticket theo mục "Lời giao việc do công cụ sinh", không gửi sửa lại.
-3. Lượt kiểm đầy đủ cuối lô: đúng MỘT lượt, khi mọi ticket đã gộp (mục "Thời điểm lượt kiểm đầy đủ"), trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng của máy. Lượt gồm các lệnh của lượt kiểm đầy đủ (`fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo.hookChecks` không trùng; lệnh trùng chỉ chạy một lần). Mỗi lệnh chạy qua lệnh hàng đợi `xep-hang` (đủ đường dẫn; mọi thứ sau `--` là lệnh nguyên văn, không qua shell), nên cần tách lệnh thành chương trình và tham số, đặt thư mục lô làm thư mục chạy:
+3. Lượt kiểm đầy đủ cuối lô: đúng MỘT lượt, khi mọi ticket đã gộp (mục "Thời điểm lượt kiểm đầy đủ"), trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng của máy. Lượt gồm các lệnh của lượt kiểm đầy đủ (`fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo.hookChecks` không trùng; lệnh trùng chỉ chạy một lần). Mỗi lệnh chạy qua lệnh hàng đợi `xep-hang` (đủ đường dẫn; mọi thứ sau `--` là lệnh nguyên văn, không qua shell), nên cần tách lệnh thành chương trình và tham số, đặt thư mục lô làm thư mục chạy. Vì lệnh chạy trong thư mục lô, `<lô>` sau `--lo` viết bằng đường dẫn TUYỆT ĐỐI (thư mục chứa tệp ticket nằm ở checkout chính); nhờ `--lo`, số giây chờ hàng đợi được ghi vào mốc lô và hiện ở phần tổng hợp:
 
    ```sh
-   cd "<worktree-lô>" && node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" xep-hang -- <lệnh> [tham số…]
+   cd "<worktree-lô>" && node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" xep-hang --lo "<lô>" -- <lệnh> [tham số…]
    ```
 
    Chạy hết rồi nêu lệnh nào đỏ kèm phần lỗi của đầu ra; lệnh phải qua shell (có `&&`, đường ống) thì dùng `sh -c "<lệnh>"` làm lệnh sau `--`. Gọi `bat-dau-kiem` trước khi chạy lượt và `ket-thuc-kiem --ket-qua <xanh|do>` sau khi chạy hết (mục "Số đo của lô, chờ, tạm dừng và phát hiện treo"); công cụ tự lấy giờ và tính độ dài lượt. Chỉ chạy lượt này một lần ở cuối lô; không chạy nó sau mỗi lần gộp, và không chạy riêng lệnh test cho từng ticket.

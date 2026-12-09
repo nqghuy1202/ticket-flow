@@ -34,7 +34,7 @@ Lệnh của gói luôn gọi kèm tiền tố tên gói: `/ticket-flow:<lệnh>
 | 3 | `/ticket-flow:to-spec` | Tổng hợp hội thoại thành spec, không phỏng vấn lại; bạn duyệt. |
 | 4 | `/ticket-flow:to-tickets` | Chia ticket lát cắt dọc, mỗi ticket khai ticket nào chặn nó; bạn duyệt trước khi ghi tệp. |
 | 5 | `/ticket-flow:begin` | Nhận các ticket không đụng vùng vào worktree riêng và giao agent chạy song song theo `parallel`, nộp và gộp vào nhánh lô, review cả lô (lô nhỏ) hoặc từng ticket (lô lớn), một lượt kiểm đầy đủ ở cuối lô qua hàng đợi lệnh nặng, ghi kết quả và số đo thời gian vào tệp ticket, dọn worktree khi xong. |
-| 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, bảng thời gian, phần tổng hợp và số đo cả lô so với mục tiêu 600 giây mỗi ticket, xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
+| 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, bảng thời gian, phần tổng hợp và số đo cả lô so với đích thời gian lô (`batchTargetSeconds`), xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
 
 Ví dụ một dòng cho mỗi lệnh:
 
@@ -76,8 +76,8 @@ Bản 0.7.0 đặt đích cho cả lô: khoảng 600 giây từ lúc gọi lện
 - **Chạy song song, mỗi ticket một worktree:** ticket không đụng vùng chạy cùng lúc theo `parallel`; `tf-lo nhan-ticket` và `tf-lo nop-ticket` gộp các bước rời của người điều phối thành mỗi ticket hai lệnh.
 - **Hai cách review:** lô có số ticket cho agent không quá `batchReviewThreshold` (3) được review cả lô một lượt, cùng lúc với lượt kiểm đầy đủ; lô lớn hơn review từng ticket, chạy nền.
 - **Một lượt kiểm đầy đủ cuối lô:** không còn lượt kiểm nhánh đích trước khi giao ticket và không có lượt kiểm giữa lô.
-- **Hàng đợi lệnh nặng toàn máy:** `tf-lo xep-hang` cho mọi phiên trên máy dùng chung số chỗ `parallel` khi chạy lệnh nặng.
-- **Năm trường cấu hình mới:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), số chỗ hàng đợi (lấy từ `parallel`), `repo.lightCommitGate` (`false`).
+- **Hàng đợi lệnh nặng toàn máy:** `tf-lo xep-hang` cho mọi phiên trên máy dùng chung số chỗ `heavySlots` khi chạy lệnh nặng; thời gian chờ hàng đợi của lô vào phần tổng hợp.
+- **Năm trường cấu hình mới:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), `heavySlots` (1), `repo.lightCommitGate` (`false`).
 - **Cổng commit nhẹ ở repo đích:** hook chạy nhẹ trên nhánh `ticket/*`; lời giao việc dặn agent tự chạy test liên quan và typecheck một lần.
 - **Chuyển từ 0.6.0:** chạy lại `/ticket-flow:setup`, đặt cổng commit nhẹ, rồi chạy một lô thật; xem mục "Chuyển từ 0.6.0 lên 0.7.0" của hướng dẫn.
 

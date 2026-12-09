@@ -58,7 +58,8 @@ Các trường của `.claude/ticket-flow.json`:
 | `fullCheckTiming` | Không còn tác dụng từ bản 0.7: lượt kiểm đầy đủ luôn chạy một lần khi mọi ticket đã gộp. Giá trị cũ (`moi-dot`, `cuoi-lo`) vẫn đọc được, không báo lỗi. | `moi-dot` |
 | `batchTargetSeconds` | Đích thời gian của cả lô, giây (số nguyên dương). Chỉ để soi; lệnh xem kết quả so thời gian lô với số này. | 600 |
 | `batchReviewThreshold` | Ngưỡng review cả lô, tính bằng số ticket cho agent (số nguyên dương): không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket (mục "Hai cách review"). | 3 |
-| `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc và số lệnh nặng chạy cùng lúc của cả máy qua hàng đợi (mục "Hàng đợi lệnh nặng toàn máy"). | 1 |
+| `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc. | 1 |
+| `heavySlots` | Số lệnh nặng chạy cùng lúc của cả máy qua hàng đợi (số nguyên dương; mục "Hàng đợi lệnh nặng toàn máy"). Tách khỏi `parallel`. | 1 |
 | `repo.lightCommitGate` | `true` khi hook commit của repo đích chạy nhẹ trên nhánh ticket (không chạy test và typecheck): lời giao việc dặn agent tự chạy test liên quan và typecheck một lần trước commit (mục "Cổng commit nhẹ ở repo đích"). | `false` |
 | `repo.docUpdateTiming` | Lúc sửa tài liệu ghép: `cung-commit` (cùng commit với code) hoặc `cuoi-lo` (gom về bước cuối lô). | `cung-commit` |
 | `repo.systemMap` | Đường dẫn tương đối tới tệp bản đồ hệ thống của repo, hoặc `null` nếu không có. | `null` |
@@ -517,12 +518,12 @@ Agent review cả lô chỉ đọc và không chạy test trong thư mục lô k
 
 ## Hàng đợi lệnh nặng toàn máy
 
-Trình test chạy song song gần hết số nhân của máy, nên nhiều phiên cùng chạy bộ kiểm làm mọi ticket cùng chậm. Lệnh `tf-lo xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] -- <lệnh> [tham số…]` chạy một lệnh nặng qua hàng đợi chung của cả máy:
+Trình test chạy song song gần hết số nhân của máy, nên nhiều phiên cùng chạy bộ kiểm làm mọi ticket cùng chậm. Lệnh `tf-lo xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] -- <lệnh> [tham số…]` chạy một lệnh nặng qua hàng đợi chung của cả máy:
 
-- Mọi phiên dùng chung một thư mục khoá (mặc định `~/.ticket-flow/hang-doi`, tự tạo). Tại một thời điểm chỉ có `--so-cho` lệnh chạy; không truyền thì lấy `parallel` của cấu hình (mặc định 1). Lệnh khác chờ tới lượt. Khoá của tiến trình đã chết được nhận lại.
-- Lệnh chạy đúng như bạn gõ sau dấu `--` (không qua shell), đầu ra và mã thoát được chuyển nguyên; số giây đã chờ in ra stderr để ghi riêng. Chỗ luôn được trả khi lệnh xong, kể cả khi lỗi hay bị ngắt.
+- Mọi phiên dùng chung một thư mục khoá (mặc định `~/.ticket-flow/hang-doi`, tự tạo). Tại một thời điểm chỉ có `--so-cho` lệnh chạy; không truyền thì lấy `heavySlots` của cấu hình (mặc định 1). Lệnh khác chờ tới lượt. Khoá của tiến trình đã chết được nhận lại.
+- Lệnh chạy đúng như bạn gõ sau dấu `--` (không qua shell), đầu ra và mã thoát được chuyển nguyên; số giây đã chờ in ra stderr; truyền `--lo <thư-mục-lô>` thì số đó được nối vào mốc lô và `tong-hop` cộng ở `queueWaitSeconds` (kèm số lần `queueWaitCount`), không tính vào ticket nào. Chỗ luôn được trả khi lệnh xong, kể cả khi lỗi hay bị ngắt.
 - Lượt kiểm đầy đủ luôn chạy qua hàng đợi; lời giao việc dặn agent chạy typecheck qua hàng đợi, còn test liên quan của agent chạy thẳng.
-- Hàng đợi chỉ có tác dụng với lệnh chạy qua công cụ của gói: hook của repo đích và phiên không dùng gói nằm ngoài. Không có số chỗ riêng: một số `parallel` vừa là số ticket chạy cùng lúc vừa là số lệnh nặng chạy cùng lúc của cả máy.
+- Hàng đợi chỉ có tác dụng với lệnh chạy qua công cụ của gói: hook của repo đích và phiên không dùng gói nằm ngoài. Số chỗ của hàng đợi là trường riêng `heavySlots`, không phải `parallel`: đặt `parallel` là 3 thì ba ticket chạy cùng lúc nhưng mỗi lúc vẫn chỉ một lệnh nặng chạy.
 
 ## Lời lệnh chạy lô: lời chính và bốn tệp tình huống
 
@@ -599,7 +600,7 @@ Bản 0.7.0 thêm vào `.claude/ticket-flow.json` (hàng tương ứng trong b�
 - `batchTargetSeconds` (mặc định 600): đích thời gian của cả lô, giây. Chỉ để soi.
 - `batchReviewThreshold` (mặc định 3): ngưỡng chọn giữa review cả lô và review từng ticket (mục "Hai cách review").
 - `parallel` (mặc định 1): số ticket chạy cùng lúc (mục "Chạy song song, mỗi ticket một worktree"). Trường này được đưa lại sau khi bản 0.6.0 bỏ nó.
-- Số chỗ của hàng đợi lệnh nặng toàn máy (mục "Hàng đợi lệnh nặng toàn máy"): không có khoá riêng, lấy từ chính `parallel`; một số duy nhất cho cả hai việc.
+- `heavySlots` (mặc định 1): số lệnh nặng chạy cùng lúc của cả máy qua hàng đợi (mục "Hàng đợi lệnh nặng toàn máy"); tách khỏi `parallel`.
 - `repo.lightCommitGate` (mặc định `false`): repo có cổng commit nhẹ trên nhánh ticket (mục "Cổng commit nhẹ ở repo đích").
 
 `/ticket-flow:setup` hỏi từng trường, kèm gợi ý đặt `parallel` khoảng một phần ba số nhân của máy. Trường `fullCheckTiming` không còn được hỏi.

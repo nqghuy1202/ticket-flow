@@ -131,3 +131,20 @@ test('frontier: cấu hình có parallel sai thì thoát 2 nêu tên trường',
   assert.equal(r.code, 2);
   assert.match(r.err, /parallel/);
 });
+
+// ---------- Số lệnh nặng chạy cùng lúc là trường riêng, tách khỏi số ticket chạy cùng lúc ----------
+
+test('heavySlots: mặc định 1, giá trị hợp lệ được giữ, không đổi theo parallel', (t) => {
+  const c = JSON.parse(config(['show', '--json'], tempRepo(t, cfgFile({ parallel: 3 }))).out);
+  assert.deepEqual([c.parallel, c.heavySlots], [3, 1]);
+  const d = JSON.parse(config(['show', '--json'], tempRepo(t, cfgFile({ parallel: 3, heavySlots: 2 }))).out);
+  assert.deepEqual([d.parallel, d.heavySlots], [3, 2]);
+});
+
+test('heavySlots sai: thoát 2, lời báo nêu tên trường', (t) => {
+  for (const bad of [0, -1, 1.5, 'hai']) {
+    const r = config(['show'], tempRepo(t, cfgFile({ heavySlots: bad })));
+    assert.equal(r.code, 2, `${JSON.stringify(bad)}: ${r.out}${r.err}`);
+    assert.match(r.err, /- heavySlots:/);
+  }
+});

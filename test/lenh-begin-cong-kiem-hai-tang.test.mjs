@@ -148,7 +148,7 @@ test('lời giao việc cho agent thực hiện không còn dặn chạy lệnh 
 const FULL_CHECK = [
   { label: 'đúng một lượt trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', tests: [/Lượt kiểm đầy đủ cuối lô: đúng MỘT lượt/, /trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng của máy/] },
   { label: 'dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', tests: [/`fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo\.hookChecks` không trùng/] },
-  { label: 'chạy từng lệnh qua xep-hang trong thư mục lô', tests: [/`xep-hang`/, /cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang -- <lệnh> \[tham số…\]/] },
+  { label: 'chạy từng lệnh qua xep-hang trong thư mục lô', tests: [/`xep-hang`/, /cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" -- <lệnh> \[tham số…\]/] },
   { label: 'chỉ một lượt ở cuối lô, không chạy sau mỗi lần gộp', tests: [/Chỉ chạy lượt này một lần ở cuối lô; không chạy nó sau mỗi lần gộp/] },
   { label: 'review cả lô chạy cùng lúc với lượt kiểm', tests: [/giao agent review cả lô CÙNG LÚC với lượt này/] },
   { label: 'lô xong khi lượt cuối xanh', tests: [/Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/] },
@@ -161,7 +161,7 @@ test('lệnh mô tả đúng một lượt kiểm đầy đủ cuối lô qua h�
   assertDetects(s5, FULL_CHECK, [
     ['đúng một lượt trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', 'qua hàng đợi lệnh nặng của máy', 'trực tiếp'],
     ['dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', '`fullCheckCommands` nếu không trống', 'chỉ `testCommand`'],
-    ['chạy từng lệnh qua xep-hang trong thư mục lô', ' xep-hang -- <lệnh>', ' -- <lệnh>'],
+    ['chạy từng lệnh qua xep-hang trong thư mục lô', ' xep-hang --lo "<lô>" -- <lệnh>', ' -- <lệnh>'],
     ['chỉ một lượt ở cuối lô, không chạy sau mỗi lần gộp', 'Chỉ chạy lượt này một lần ở cuối lô', 'Chạy lượt này sau mỗi lần gộp'],
     ['review cả lô chạy cùng lúc với lượt kiểm', 'CÙNG LÚC với lượt này', 'sau lượt này'],
     ['lô xong khi lượt cuối xanh', 'Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh', 'Lô xong khi hết ticket'],

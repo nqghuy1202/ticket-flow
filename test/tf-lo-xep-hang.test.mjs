@@ -185,3 +185,93 @@ test('tham số có ký tự đặc biệt của shell tới lệnh nguyên văn
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), tricky);
 });
+
+/** Repo tạm có cấu hình `config`; trả về gốc repo (lệnh chạy với cwd ở đó để công cụ đọc cấu hình). */
+function repoWith(t, config) {
+  const root = tmp(t);
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.mkdirSync(path.join(root, '.claude'));
+  fs.writeFileSync(path.join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  fs.writeFileSync(path.join(root, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main', ...config }));
+  return root;
+}
+
+function runIn(cwd, argv) {
+  return new Promise((resolve) => {
+    const child = spawn(NODE, [CLI, ...argv], { cwd });
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr += d));
+    child.on('close', (code) => resolve({ code, stderr }));
+  });
+}
+
+test('số chỗ lấy từ heavySlots của cấu hình, không lấy từ parallel: parallel 3 mà heavySlots 1 thì hai lệnh vẫn chạy nối nhau', async (t) => {
+  const root = repoWith(t, { parallel: 3, heavySlots: 1 });
+  const lock = path.join(root, 'khoa');
+  const a = path.join(root, 'a.txt');
+  const b = path.join(root, 'b.txt');
+  const call = (file) => runIn(root, ['xep-hang', '--thu-muc-khoa', lock, '--', ...stamp(file, 600)]);
+  const [ra, rb] = await Promise.all([call(a), call(b)]);
+  assert.equal(ra.code, 0, ra.stderr);
+  assert.equal(rb.code, 0, rb.stderr);
+  const [x, y] = [readStamp(a), readStamp(b)].sort((p, q) => p[0] - q[0]);
+  assert.ok(y[0] >= x[1], `khoảng chạy chồng nhau dù heavySlots là 1: ${x} và ${y}`);
+});
+
+test('heavySlots 2: hai lệnh gọi cùng lúc chạy cùng lúc dù parallel là 1', async (t) => {
+  const root = repoWith(t, { parallel: 1, heavySlots: 2 });
+  const lock = path.join(root, 'khoa');
+  const a = path.join(root, 'a.txt');
+  const b = path.join(root, 'b.txt');
+  const call = (file) => runIn(root, ['xep-hang', '--thu-muc-khoa', lock, '--', ...stamp(file, 1500)]);
+  const [ra, rb] = await Promise.all([call(a), call(b)]);
+  assert.equal(ra.code, 0, ra.stderr);
+  assert.equal(rb.code, 0, rb.stderr);
+  const [x, y] = [readStamp(a), readStamp(b)].sort((p, q) => p[0] - q[0]);
+  assert.ok(y[0] < x[1], `hai khoảng chạy không chồng nhau dù heavySlots là 2: ${x} và ${y}`);
+});
+
+/** Lô tạm có một ticket đã xong, để `tong-hop` chạy được. */
+function lotDir(t) {
+  const root = repoWith(t, {});
+  const dir = path.join(root, 'lo');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(
+    path.join(dir, '01-a.md'),
+    '# 01: Việc\n\n**What to build:** x\n\n**Blocked by:** None\n\n**Status:** dat\n\n- [x] một tiêu chí\n\n## Kết quả\n\n- Trạng thái: dat\n',
+  );
+  return { root, dir };
+}
+
+test('--lo: mỗi lần chạy nối số giây chờ vào mốc lô; tong-hop cộng thành queueWaitSeconds và đếm queueWaitCount', async (t) => {
+  const { root, dir } = lotDir(t);
+  const lock = path.join(root, 'khoa');
+  const before = JSON.parse(runSync(['tong-hop', dir, '--json']).stdout).batch;
+  assert.deepEqual([before.queueWaitCount, before.queueWaitSeconds], [0, null], 'chưa ghi lần nào thì là không có, không phải 0 giây');
+  const first = runSync(['xep-hang', '--thu-muc-khoa', lock, '--so-cho', '1', '--lo', dir, '--', NODE, '-e', '0']);
+  assert.equal(first.status, 0, first.stderr);
+  // Chỗ bận 2 giây: lệnh thứ hai phải chờ, số giây chờ in ra cũng là số được ghi.
+  const holder = runAsync(args(lock, 1, [NODE, '-e', 'setTimeout(()=>{},2000)']));
+  await new Promise((r) => setTimeout(r, 400));
+  const second = runSync(['xep-hang', '--thu-muc-khoa', lock, '--so-cho', '1', '--lo', dir, '--', NODE, '-e', '0']);
+  await holder;
+  assert.equal(second.status, 0, second.stderr);
+  const waited = Number(/Đã chờ trong hàng đợi: (\d+) giây/.exec(second.stderr)[1]);
+  assert.ok(waited > 0, second.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'moc-lo.json'), 'utf8')).queueWaits, [0, waited]);
+  const after = JSON.parse(runSync(['tong-hop', dir, '--json']).stdout).batch;
+  assert.deepEqual([after.queueWaitCount, after.queueWaitSeconds], [2, waited]);
+  assert.match(runSync(['tong-hop', dir]).stdout, new RegExp(`Chờ hàng đợi lệnh nặng: 2 lần, tổng ${waited} giây`));
+});
+
+test('--lo không phải thư mục: từ chối, thoát 2, không chạy lệnh; không có --lo thì không ghi mốc lô nào', (t) => {
+  const { root, dir } = lotDir(t);
+  const lock = path.join(root, 'khoa');
+  const out = path.join(root, 'ran.txt');
+  const bad = runSync(['xep-hang', '--thu-muc-khoa', lock, '--lo', path.join(root, 'khong-co'), '--', NODE, '-e', `require('node:fs').writeFileSync(${JSON.stringify(out)},'x')`]);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--lo không phải thư mục/);
+  assert.equal(fs.existsSync(out), false);
+  assert.equal(runSync(args(lock, 1, [NODE, '-e', '0'])).status, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'moc-lo.json')), false);
+});

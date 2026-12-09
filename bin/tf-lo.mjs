@@ -873,7 +873,8 @@ const COMMANDS = {
       `Phần cả lô có thêm tổng gián đoạn và số lần lô bị ngắt (đọc từ các khoảng gián đoạn trong tệp số đo ${TIMELINE_FILE}; lô không có tệp đó hiện "không có", không phải 0; tệp hỏng thì nêu lỗi ở khoá "timelineError" và bỏ qua gián đoạn). ` +
       `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
       'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
-      '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
+      '(không cộng vào ticket nào), số lần và tổng giây chờ hàng đợi lệnh nặng toàn máy (khoá "queueWaitCount", "queueWaitSeconds"; ghi bởi xep-hang --lo), ' +
+      'số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
       'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
       'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
       '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
@@ -1928,15 +1929,16 @@ const COMMANDS = {
   },
   'xep-hang': {
     queue: true,
-    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
+    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
     description:
       'Ghi thư mục khoá toàn máy. Chạy một lệnh nặng qua hàng đợi chung của cả máy: mọi session dùng chung một thư mục khoá ' +
-      '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì parallel trong cấu hình, mặc định 1); ' +
+      '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì heavySlots trong cấu hình, mặc định 1; trường này tách khỏi parallel là số ticket chạy cùng lúc); ' +
       'lệnh khác chờ tới lượt. Chạy đúng lệnh sau "--", không qua shell, tham số nguyên văn; chuyển nguyên đầu ra và mã thoát (bị ngắt bằng tín hiệu thì 128 + số tín hiệu); ' +
-      'in ra stderr số giây đã chờ; luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
+      `in ra stderr số giây đã chờ; có --lo thì nối số giây đó vào danh sách chờ hàng đợi trong ${MARKS_FILE} của thư mục lô (tong-hop cộng ở khoá "batch.queueWaitSeconds"; không ghi được thì chỉ báo lỗi, lệnh vẫn chạy); ` +
+      'luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
       'Không truyền lệnh hay --so-cho sai thì thoát 2; thư mục khoá không dùng được thì báo lỗi nêu đường dẫn, thoát 1, không chạy lệnh; ' +
       'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh.',
-    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, repo: { type: 'string' } },
+    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' } },
   },
 };
 
@@ -1959,6 +1961,7 @@ async function runQueue(rest) {
   let values;
   let slots;
   let timeoutSeconds;
+  let lotDir = null;
   try {
     const parsed = parseArgs({ args: rest.slice(0, sep), options: { ...COMMON_OPTIONS, ...COMMANDS['xep-hang'].options }, allowPositionals: true, strict: true });
     if (parsed.positionals.length > 0) throw new UsageError(`Tham số thừa trước "--": ${parsed.positionals.join(' ')}`);
@@ -1967,13 +1970,22 @@ async function runQueue(rest) {
       process.stdout.write(`${usage()}\n`);
       return;
     }
-    slots = values['so-cho'] !== undefined ? parsePositiveInt('so-cho', values['so-cho']) : (readRepoConfig(process.cwd(), values, 'parallel')?.parallel ?? DEFAULTS.parallel);
+    slots = values['so-cho'] !== undefined ? parsePositiveInt('so-cho', values['so-cho']) : (readRepoConfig(process.cwd(), values, 'heavySlots')?.heavySlots ?? DEFAULTS.heavySlots);
     timeoutSeconds = values['cho-toi-da'] !== undefined ? parseSeconds('cho-toi-da', values['cho-toi-da']) : null;
+    if (values.lo !== undefined) {
+      lotDir = path.resolve(values.lo);
+      if (!(fs.existsSync(lotDir) && fs.statSync(lotDir).isDirectory())) throw new UsageError(`--lo không phải thư mục: ${values.lo}`);
+    }
   } catch (err) {
     return fail(err.message);
   }
+  const onWaited = lotDir === null ? null : (seconds) => {
+    const updated = updateMarks(readMarksForWrite(lotDir), { addQueueWaits: [seconds] });
+    if (!updated.ok) throw new Error(updated.errors.join('; '));
+    writeMarksFile(lotDir, updated.marks);
+  };
   const dir = values['thu-muc-khoa'] !== undefined ? path.resolve(values['thu-muc-khoa']) : defaultLockDir();
-  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds });
+  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited });
 }
 
 function main(argv) {

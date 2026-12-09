@@ -24,7 +24,7 @@ const setupStep4 = stepOf(setup, 4);
 const reviewStep7 = stepOf(review, 7);
 const batchPart = reviewStep7.slice(reviewStep7.indexOf('**Số đo cả lô**'), reviewStep7.indexOf('**Số đo lượt của lô**'));
 
-const FIELDS = ['batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'repo.lightCommitGate'];
+const FIELDS = ['batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'heavySlots', 'repo.lightCommitGate'];
 
 function tempRepo(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-lenh-lo-'));
@@ -51,14 +51,15 @@ test('lệnh thiết lập hỏi các trường của lô và mặc định nêu
   assert.equal(DEFAULTS.repo.lightCommitGate, false);
 });
 
-test('lệnh thiết lập hỏi số chỗ song song kèm gợi ý theo số nhân và nói số lệnh nặng cùng lúc lấy từ trường parallel', () => {
+test('lệnh thiết lập hỏi số chỗ song song kèm gợi ý theo số nhân và hỏi số lệnh nặng cùng lúc bằng trường riêng heavySlots', () => {
   assert.match(setupStep3, /availableParallelism\(\)/);
   assert.match(setupStep3, /số nhân/);
-  assert.match(setupStep3, /Số lệnh nặng chạy cùng lúc: [^\n]*lấy số chỗ từ chính trường `parallel`/);
+  assert.match(setupStep3, new RegExp(`Số lệnh nặng chạy cùng lúc \\(\`heavySlots\`, mặc định ${DEFAULTS.heavySlots},[^\\n]*Trường này tách khỏi \`parallel\``));
+  assert.doesNotMatch(setup, /lấy số chỗ từ chính trường `parallel`/);
 });
 
 test('mọi lệnh --set mẫu của năm trường trong lời lệnh thiết lập ghi được thật qua công cụ cấu hình', (t) => {
-  const mau = [...setup.matchAll(/--set (['"]?)((?:batchTargetSeconds|batchReviewThreshold|parallel|repo\.lightCommitGate)=[^\s'",`]+)\1/g)].map((m) => m[2]);
+  const mau = [...setup.matchAll(/--set (['"]?)((?:batchTargetSeconds|batchReviewThreshold|parallel|heavySlots|repo\.lightCommitGate)=[^\s'",`]+)\1/g)].map((m) => m[2]);
   const names = new Set(mau.map((a) => a.split('=')[0]));
   for (const f of FIELDS) assert.ok(names.has(f), `thiếu lệnh mẫu --set ${f}=...`);
   for (const assignment of new Set(mau)) {
@@ -68,6 +69,7 @@ test('mọi lệnh --set mẫu của năm trường trong lời lệnh thiết l
     const [key, raw] = assignment.split('=');
     const shown = JSON.parse(run(root, ['show', '--json']).stdout);
     const value = key === 'repo.lightCommitGate' ? shown.repo.lightCommitGate : shown[key];
+    if (key === 'heavySlots') assert.equal(shown.parallel, DEFAULTS.parallel, 'đổi heavySlots không đổi parallel');
     assert.equal(value, raw === 'true' ? true : Number.isNaN(Number(raw)) ? raw : Number(raw), assignment);
   }
 });
