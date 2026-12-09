@@ -61,7 +61,7 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   assert.match(s, /chỉ chạy test liên quan.*commit đúng một lần mỗi lượt/);
   // Khớp lệnh begin và tệp agent thật.
   const begin = readBegin();
-  assert.match(begin, /Cổng của từng ticket chỉ còn hai điều do lệnh nộp ticket kiểm: có commit mới và không còn thay đổi chưa commit; review là bước 5 mục 2/);
+  assert.match(begin, /Cổng của từng ticket là ba điều do lệnh nộp ticket kiểm: có commit mới, không còn thay đổi chưa commit, và kết quả kiểm khi nộp .*xanh; review là bước 5 mục 2/);
   assert.match(begin, /Lượt chạy qua hàng đợi lệnh nặng của máy/);
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
 });

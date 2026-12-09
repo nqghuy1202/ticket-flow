@@ -396,7 +396,7 @@ const FIX_TICKET = [
   { label: 'số kế tiếp: số lớn nhất trong lô cộng 1', tests: [/Số kế tiếp: số lớn nhất trong lô cộng 1/, /kiem "<lô>" --json/] },
   { label: 'hai dòng khai: sinh từ vòng thử và mã lỗi gốc', tests: [/Hai dòng khai của ticket sửa, bắt buộc: `\*\*Sinh từ vòng thử:\*\* có` và `\*\*Mã lỗi gốc:\*\* <mã lỗi>`/, /giới hạn ticket sửa đếm theo mã này/] },
   { label: 'chạy ngay, không chờ người duyệt', tests: [/Chạy ngay, không chờ người duyệt: trạng thái `ready-for-agent`/, /giao nó/] },
-  { label: 'qua đủ cổng như ticket thường', tests: [/Qua đủ cổng như ticket thường: nhận ticket vào worktree riêng, agent thực hiện, nộp ticket, review/, /lượt kiểm đầy đủ cuối lô/] },
+  { label: 'qua đủ cổng như ticket thường', tests: [/Qua đủ cổng như ticket thường: nhận ticket vào worktree riêng, agent thực hiện, nộp ticket, review/, /lượt kiểm đầy đủ sau gộp/] },
   { label: 'thử lại kịch bản hỏng và kịch bản của ticket liên quan', tests: [/Thử lại: khi ticket sửa đã gộp và lượt kiểm đầy đủ xanh/, /thử lại kịch bản hỏng cùng kịch bản của ticket liên quan/] },
   { label: 'ticket liên quan là ticket sở hữu kịch bản hỏng và ticket trùng vùng chạm với ticket sửa', tests: [/ticket sở hữu kịch bản hỏng, và ticket khai trùng một vùng chạm với ticket sửa/] },
   { label: 'sự kiện về code nằm trong tệp ticket; lời giao việc vẫn do công cụ sinh', tests: [/Mọi sự kiện về code của ticket sửa nằm TRONG tệp ticket/, /lời giao việc cho agent vẫn do `giao-viec` sinh, người điều phối vẫn không thêm câu nào vào đó/] },

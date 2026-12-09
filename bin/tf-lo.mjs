@@ -1436,7 +1436,7 @@ const COMMANDS = {
     },
   },
   'bat-dau-phien': {
-    usage: 'bat-dau-phien <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    usage: 'bat-dau-phien <thư-mục-lô> [--gio <epoch giây>] [--repo <thư-mục-repo>] [--json]',
     description:
       'Gọi ở đầu mỗi lần chạy lệnh chạy lô. Giờ như lệnh-con bat-dau-lo (không có --gio thì lấy giờ hệ thống, có thì dùng giờ đó và không xem đồng hồ). ' +
       `Lần đầu chạy lô: ghi mốc bắt đầu lô vào ${MARKS_FILE} nếu chưa có (đã có thì giữ, không ghi lại). ` +

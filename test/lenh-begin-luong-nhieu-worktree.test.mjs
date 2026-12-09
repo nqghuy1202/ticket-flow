@@ -163,7 +163,7 @@ test('luồng của lệnh theo đúng thứ tự: đọc cấu hình và kiểm
   // Bước 5: hỏi cách review, đúng MỘT lượt kiểm đầy đủ, mốc lô xanh; bước 8 so thời gian lô với đích.
   const s5 = section(TEXT, 'Bước 5');
   assert.match(item(s5, 2), /`ca-lo`[\s\S]*`tung-ticket`/);
-  assert.match(item(s5, 3), /đúng MỘT lượt, khi mọi ticket đã gộp/);
+  assert.match(item(s5, 3), /Lượt kiểm đầy đủ: theo thời điểm của cấu hình/);
   assert.match(item(s5, 5), /gọi `lo-xanh`/);
   assert.match(item(section(TEXT, 'Bước 8'), 3), /SO VỚI ĐÍCH của lô/);
 });
@@ -184,10 +184,10 @@ test('mọi chỗ trỏ "bước N mục M" trong lời chính và tệp tách t
 });
 
 test('lời chính không còn luồng cũ (một thư mục tuần tự, chuyển nhánh ticket trong thư mục lô, đích 5 đến 7 phút); tệp chạy lại chỉ nhắc lô cũ trong mục riêng', () => {
-  const stale = [/5 đến 7 phút/, /một thư mục, lần lượt/, /luồng một thư mục/, /Chuyển sang nhánh ticket trong thư mục lô/, /checkout -b "ticket/, /stash push/, /`moi-dot`/, /Đọc khoá `fullCheckTiming`/];
+  const stale = [/5 đến 7 phút/, /một thư mục, lần lượt/, /luồng một thư mục/, /Chuyển sang nhánh ticket trong thư mục lô/, /checkout -b "ticket/, /stash push/, /Đọc khoá `fullCheckTiming`/];
   for (const re of stale) assert.doesNotMatch(TEXT, re, `lời chính còn ý cũ: ${re}`);
   for (const [name, doc] of Object.entries(SPLIT)) {
-    for (const re of [/5 đến 7 phút/, /`moi-dot`/, /Đọc khoá `fullCheckTiming`/]) assert.doesNotMatch(doc, re, `${name} còn ý cũ: ${re}`);
+    for (const re of [/5 đến 7 phút/, /Đọc khoá `fullCheckTiming`/]) assert.doesNotMatch(doc, re, `${name} còn ý cũ: ${re}`);
   }
   assert.match(TEXT, /`batchTargetSeconds` \(đích thời gian lô\)/);
   assert.match(TEXT, /`parallel` \(số chỗ chạy cùng lúc\)/);
@@ -266,7 +266,7 @@ function documentedExits() {
 
 test('chạy thật: lệnh nộp ticket của văn bản gộp ticket đạt và trả đúng mã thoát văn bản nói cho thiếu commit, còn thay đổi, xung đột và hook; nhánh lô không đổi khi không gộp', (t) => {
   const exits = documentedExits();
-  assert.deepEqual(exits, { 'da-gop': 0, 'thieu-commit': 4, 'con-thay-doi': 5, 'xung-dot': 6, hook: 7 });
+  assert.deepEqual(exits, { 'da-gop': 0, 'kiem-khi-nop-do': 8, 'thieu-commit': 4, 'con-thay-doi': 5, 'xung-dot': 6, hook: 7 });
   const [submit] = toolCommands('nop-ticket', 2).filter((c) => !c.endsWith('--chi-kiem'));
   const env = setup(t, { tickets: 2 });
   for (const nn of ['01', '02']) assert.equal(env.run(env.fill(toolCommands('nhan-ticket')[0], nn)).code, 0);
@@ -368,7 +368,7 @@ test('chạy thật: lệnh giao-viec-lo của văn bản in lời giao review c
   assert.match(ca, /giao lại cho agent của ticket đó trong `<worktree>` của nó \(bước 6\); không giao ticket khác/);
   assert.match(ca, /chỉ review lại PHẦN SỬA/);
   assert.match(ca, /không review lại cả lô/);
-  assert.match(ca, /CÙNG LÚC với lượt kiểm đầy đủ cuối lô/);
+  assert.match(ca, /CÙNG LÚC với lượt kiểm khi mọi ticket đã gộp/);
   // Từng ticket: review nền trong worktree của ticket, nộp kiểm trước, gộp sau khi đạt.
   const per = section(TEXT, 'Bước 5').split('\n').find((l) => l.startsWith('   - `tung-ticket`'));
   assert.match(per, /`nop-ticket --chi-kiem`/);
@@ -394,9 +394,9 @@ test('chạy thật: lệnh hàng đợi của văn bản chạy lệnh được
   const marksFile = fs.readdirSync(env.base, { recursive: true }).find((f) => String(f).endsWith('moc-lo.json'));
   assert.ok(marksFile, 'lệnh hàng đợi của văn bản phải ghi mốc lô');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(env.base, String(marksFile)), 'utf8')).queueWaits, [0, 0]);
-  // Văn bản: lệnh phải qua shell thì bọc bằng sh -c, chỉ một lượt ở cuối lô.
+  // Văn bản: lệnh phải qua shell thì bọc bằng sh -c; lượt chạy nền theo việc kiểm kế tiếp, không chặn ticket khác.
   assert.match(item(section(TEXT, 'Bước 5'), 3), /`sh -c "<lệnh>"`/);
-  assert.match(item(section(TEXT, 'Bước 5'), 3), /Chỉ chạy lượt này một lần ở cuối lô; không chạy nó sau mỗi lần gộp/);
+  assert.match(item(section(TEXT, 'Bước 5'), 3), /chạy NỀN để người điều phối tiếp tục nhận, nộp và gộp ticket khác/);
 });
 
 test('chạy thật: mốc lô xanh chốt tổng thời gian lô; tổng hợp so với đích 600 giây của cấu hình và với đích đổi bằng --dich', (t) => {
@@ -437,12 +437,12 @@ test('bốn tệp tách được cập nhật cho nhiều worktree và vẫn đ�
   // Phát hiện treo và tạm dừng: không nhận ticket mới khi tạm dừng, agent đang chạy không bị gói tự dừng.
   assert.match(SPLIT.treoTamDung, /không nhận ticket mới \(không chạy lệnh nhận ticket\)/);
   assert.match(SPLIT.treoTamDung, /agent đang chạy không bị gói tự dừng/);
-  // Tài liệu ghép cuối lô: làm sau khi mọi ticket đã gộp, trước lượt kiểm duy nhất, trong thư mục lô.
-  assert.match(SPLIT.taiLieuGhep, /làm bước này rồi mới chạy lượt kiểm đầy đủ duy nhất của lô/);
+  // Tài liệu ghép cuối lô: làm sau khi mọi ticket đã gộp, trước lượt kiểm cuối lô (phủ cả commit tài liệu), trong thư mục lô.
+  assert.match(SPLIT.taiLieuGhep, /làm bước này rồi mới chạy lượt kiểm đầy đủ cuối lô/);
   assert.match(SPLIT.taiLieuGhep, /trong worktree lô, trên nhánh lô, thành MỘT commit/);
-  // Vòng tự thử: ticket sửa qua nhận ticket vào worktree riêng như ticket thường, lượt kiểm duy nhất ở cuối lô.
+  // Vòng tự thử: ticket sửa qua nhận ticket vào worktree riêng như ticket thường; chỉ vào vòng khi lượt kiểm gần nhất phủ mọi ticket đã gộp.
   assert.match(SPLIT.vongTuThu, /Qua đủ cổng như ticket thường: nhận ticket vào worktree riêng/);
-  assert.match(SPLIT.vongTuThu, /Lô chỉ có một lượt kiểm đầy đủ, ở cuối lô/);
+  assert.match(SPLIT.vongTuThu, /Lượt gần nhất phải phủ mọi ticket đã gộp/);
   // Giới hạn cứng giữ nguyên bảy ý.
   const limits = section(TEXT, 'Giới hạn cứng').split('\n').filter((l) => l.startsWith('- '));
   assert.equal(limits.length, 7);

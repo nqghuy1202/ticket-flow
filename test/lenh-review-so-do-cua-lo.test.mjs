@@ -37,7 +37,7 @@ test('báo cáo yêu cầu hiện tổng thời gian lô, phần làm, phần ch
   assert.match(item, /\*\*phần chờ\*\* \(`waitSeconds`\)/);
   assert.match(item, /\*\*phần tạm dừng\*\* \(`pausedSeconds`\)/);
   assert.match(item, /chờ và tạm dừng ghi riêng, không nằm trong phần làm/);
-  assert.match(item, /\*\*thời gian các lượt kiểm đầy đủ\*\*[^\n]*không phải thời gian của ticket nào/);
+  assert.match(item, /\*\*các lượt kiểm sau gộp\*\*[^\n]*không phải thời gian của ticket nào/);
   assert.match(item, /\*\*danh sách ticket vượt mục tiêu\*\* \(`overTarget`/);
   assert.match(item, /chặng dài nhất/);
   assert.match(item, /không ticket nào bị dừng hay bị coi là trượt vì vượt/);
