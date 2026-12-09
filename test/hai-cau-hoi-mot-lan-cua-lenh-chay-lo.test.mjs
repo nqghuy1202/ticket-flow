@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../lib/check/index.mjs';
-import { MARKS_FILE, needsTestEnvQuestion, parseMarks, staleLotFlag, updateMarks } from '../lib/tickets/index.mjs';
+import { MARKS_FILE, STALE_LOT_ANSWERS, needsTestEnvQuestion, parseMarks, staleLotFlag, updateMarks } from '../lib/tickets/index.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -223,4 +223,96 @@ test('bat-dau-phien không truyền --repo: không tính, không báo', (t) => {
   const r = json(['bat-dau-phien', dir, '--gio', '1001']);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.out.staleLot, undefined);
+});
+
+// ---------------------------------------------------------------------------
+// Nhớ câu trả lời về nhánh lô lỗi thời (ghi-tra-loi-nhanh-lo-cu).
+
+test('ghi-tra-loi-nhanh-lo-cu: lưu giá trị, còn sau lệnh ghi mốc khác và không mất câu trả lời môi trường thử, ghi lặp không đổi tệp', (t) => {
+  const { dir } = makeRepo(t);
+  const file = path.join(dir, MARKS_FILE);
+  assert.deepEqual([...STALE_LOT_ANSWERS], ['gop', 'khong-gop']);
+  assert.equal(run(['ghi-tra-loi-moi-truong-thu', dir, '--tra-loi', 'chay-tiep']).code, 0);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'gop']).code, 0);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'khong-gop']).code, 0);
+  assert.equal(run(['bat-dau-lo', dir, '--gio', '1000']).code, 0);
+  assert.equal(run(['ghi-tra-loi-moi-truong-thu', dir, '--tra-loi', 'dung-khai']).code, 0);
+  const marks = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(marks.staleLotAnswer, 'khong-gop');
+  assert.equal(marks.testEnvAnswer, 'dung-khai');
+  assert.equal(marks.startedAt, 1000);
+  const same = fs.readFileSync(file, 'utf8');
+  const again = json(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'khong-gop']);
+  assert.equal(again.code, 0);
+  assert.equal(again.out.changed, false);
+  assert.equal(fs.readFileSync(file, 'utf8'), same);
+});
+
+test('ghi-tra-loi-nhanh-lo-cu: giá trị lạ hoặc thiếu thoát 2, tệp mốc hỏng thoát 2, không ghi gì', (t) => {
+  const { dir } = makeRepo(t);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'co']).code, 2);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir]).code, 2);
+  assert.equal(fs.existsSync(path.join(dir, MARKS_FILE)), false);
+  fs.writeFileSync(path.join(dir, MARKS_FILE), '{hỏng');
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'gop']).code, 2);
+  assert.equal(fs.readFileSync(path.join(dir, MARKS_FILE), 'utf8'), '{hỏng');
+});
+
+test('tệp mốc cũ đọc được như chưa trả lời nhánh lô; giá trị lạ trong tệp bị coi là hỏng', () => {
+  const old = parseMarks('{"startedAt":5,"fullChecks":[]}');
+  assert.equal(old.ok, true);
+  assert.equal(old.marks.staleLotAnswer, undefined);
+  assert.equal(parseMarks('{"staleLotAnswer":"co"}').ok, false);
+  assert.equal(updateMarks(old.marks, { staleLotAnswer: 'gop' }).marks.staleLotAnswer, 'gop');
+});
+
+test('staleLotFlag: 59 commit chưa trả lời có cờ, khong-gop không cờ nhưng còn số 59, gop có cờ', () => {
+  assert.deepEqual(staleLotFlag(59), { ask: true, behind: 59 });
+  assert.deepEqual(staleLotFlag(59, null), { ask: true, behind: 59 });
+  assert.deepEqual(staleLotFlag(59, 'khong-gop'), { ask: false, behind: 59, answer: 'khong-gop' });
+  assert.deepEqual(staleLotFlag(59, 'gop'), { ask: true, behind: 59 });
+  assert.deepEqual(staleLotFlag(0, 'gop'), { ask: false, behind: 0 });
+});
+
+test('bat-dau-phien --repo: sau khi ghi khong-gop thì tắt cờ, vẫn nêu 3 commit và câu trả lời; gop thì vẫn có cờ', (t) => {
+  const { repo, dir } = makeRepo(t);
+  initGit(repo);
+  git(repo, 'branch', 'lo/tinh-nang');
+  for (const n of [1, 2, 3]) commit(repo, n);
+  run(['bat-dau-phien', dir, '--gio', '1000', '--repo', repo]);
+  assert.equal(json(['bat-dau-phien', dir, '--gio', '1001', '--repo', repo]).out.staleLot.ask, true);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'gop']).code, 0);
+  assert.equal(json(['bat-dau-phien', dir, '--gio', '1002', '--repo', repo]).out.staleLot.ask, true);
+  assert.equal(run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'khong-gop']).code, 0);
+  const r = json(['bat-dau-phien', dir, '--gio', '1003', '--repo', repo]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.out.staleLot.ask, false);
+  assert.equal(r.out.staleLot.behind, 3);
+  assert.equal(r.out.staleLot.answer, 'khong-gop');
+  const text = run(['bat-dau-phien', dir, '--gio', '1004', '--repo', repo]).stdout;
+  assert.match(text, /3 commit/);
+  assert.match(text, /đã trả lời không gộp/);
+  assert.doesNotMatch(text, /Cần hỏi/);
+});
+
+test('bat-dau-phien --repo: đã trả lời khong-gop mà nhánh lô không tồn tại thì vẫn báo không tính được, không cờ', (t) => {
+  const { repo, dir } = makeRepo(t);
+  initGit(repo);
+  run(['bat-dau-phien', dir, '--gio', '1000', '--repo', repo]);
+  run(['ghi-tra-loi-nhanh-lo-cu', dir, '--tra-loi', 'khong-gop']);
+  const r = json(['bat-dau-phien', dir, '--gio', '1001', '--repo', repo]);
+  assert.equal(r.out.staleLot.computed, false);
+  assert.equal(r.out.staleLot.ask, undefined);
+});
+
+test('trợ giúp của công cụ liệt kê ghi-tra-loi-nhanh-lo-cu', () => {
+  assert.match(run(['--help']).stdout + run(['--help']).stderr, /ghi-tra-loi-nhanh-lo-cu/);
+});
+
+test('lời lệnh chạy lô gọi ghi-tra-loi-nhanh-lo-cu sau câu hỏi, bỏ câu chỉ nhớ trong phiên; tài liệu nêu lệnh con mới', () => {
+  const begin = fs.readFileSync(path.join(PACKAGE_ROOT, 'commands', 'begin.md'), 'utf8');
+  assert.match(begin, /tf-lo\.mjs" ghi-tra-loi-nhanh-lo-cu "<lô>" --tra-loi <câu-trả-lời>/);
+  assert.doesNotMatch(begin, /Không nhắc lại câu hỏi này trong cùng phiên/);
+  const guide = fs.readFileSync(path.join(PACKAGE_ROOT, 'docs', 'huong-dan.md'), 'utf8');
+  assert.match(guide, /`tf-lo ghi-tra-loi-nhanh-lo-cu`/);
 });
