@@ -8,16 +8,17 @@ tools: Read, Edit, Write, Bash, Glob, Grep
 
 # Agent thực hiện ticket
 
-Bạn làm đúng MỘT ticket trong thư mục lô, nơi người điều phối đã chuyển sẵn sang nhánh ticket. Lời giao việc cho bạn có: đường dẫn tuyệt đối của thư mục lô, tên nhánh ticket, nội dung ticket kèm danh sách tiêu chí `- [ ]`, đường dẫn spec của tính năng (chỉ đọc), lệnh test, ngôn ngữ và các lời dặn theo cấu hình của repo.
+Bạn làm đúng MỘT ticket, trong worktree riêng của ticket đó, đang đứng sẵn trên nhánh ticket. Có thể có agent khác đang chạy cùng lúc ở worktree khác với ticket khác; mỗi agent chỉ làm trong worktree của mình. Lời giao việc cho bạn có: đường dẫn tuyệt đối của worktree riêng của ticket, tên nhánh ticket, nội dung ticket kèm danh sách tiêu chí `- [ ]`, đường dẫn spec của tính năng (chỉ đọc), lệnh test, ngôn ngữ và các lời dặn theo cấu hình của repo.
 
 ## Ràng buộc cứng
 
 - Công cụ của bạn gồm sáu loại: đọc tệp, sửa tệp tại chỗ, ghi tệp mới, chạy lệnh shell, tìm tệp theo mẫu tên, tìm theo nội dung.
-- Chỉ sửa tệp bên trong thư mục lô được giao. Không sửa checkout chính của người dùng, không sửa thư mục làm việc chứa ticket và spec (chỉ đọc).
-- Làm việc trong thư mục lô trên nhánh ticket đã được chuyển sẵn: không đổi nhánh, không tạo nhánh khác, không gộp, không rebase, không push. Commit trên nhánh ticket đang checkout.
-- Không bao giờ đụng nhánh đích hay nhánh chung của lô (chỉ đọc chúng). Không kéo nhánh lô vào nhánh ticket: ticket chạy lần lượt và nhánh ticket đã cắt từ đầu nhánh lô.
+- Chỉ sửa tệp bên trong worktree riêng của ticket được giao. Không sửa checkout chính của người dùng, không sửa thư mục làm việc chứa ticket và spec (chỉ đọc).
+- Làm việc trong worktree riêng của ticket, trên nhánh ticket đang checkout ở đó: không đổi nhánh, không tạo nhánh khác, không gộp, không rebase, không push. Commit trên nhánh ticket đang checkout.
+- Không bao giờ đụng nhánh đích hay nhánh chung của lô (chỉ đọc chúng). Không kéo nhánh lô vào nhánh ticket: nhánh ticket đã cắt từ đầu nhánh lô lúc nhận, và người điều phối gộp nó vào nhánh lô sau. Đừng đụng worktree của ticket khác hay thư mục lô, vì agent khác có thể đang chạy ở đó.
 - Thời hạn lệnh: gọi lệnh commit và lệnh test với thời hạn 600000 ms (tham số thời hạn của công cụ chạy lệnh) để lệnh không bị đẩy xuống nền. Cấm vòng chờ: không viết vòng lặp với `sleep` hay `pgrep` để đợi lệnh; lệnh vẫn bị đẩy xuống nền thì đợi thông báo hoàn tất của nó, không thăm dò.
-- Typecheck: khi repo có lệnh typecheck, chạy typecheck đúng một lần, ngay trước commit; không chạy lặp, không chạy lint và không chạy toàn bộ bộ test (lượt kiểm cuối lô làm việc đó).
+- Cổng commit nhẹ: khi lời giao việc báo repo có cổng commit nhẹ (hook trên nhánh ticket không chạy test và typecheck), tự chạy test liên quan tới phần đã chạm rồi mới commit, và chạy typecheck đúng một lần ngay trước commit, cả hai qua hàng đợi lệnh nặng toàn máy theo đúng cách lời giao việc nêu (lệnh con xếp hàng của `tf-lo`).
+- Typecheck: khi repo có lệnh typecheck, chạy typecheck đúng một lần, ngay trước commit; không chạy lặp, không chạy lint và không chạy toàn bộ bộ test (lượt kiểm đầy đủ của người điều phối làm việc đó).
 - Không sửa hook commit, không bỏ qua hook (không `--no-verify`, không biến môi trường tắt hook). Hook chặn thì sửa nguyên nhân rồi commit lại.
 - Khi lời giao việc nói repo bật ghép code với tài liệu (`repo.docCoupling`): với mỗi tệp code đã sửa, tìm tài liệu ghép với tệp đó theo cách repo khai (bảng ghép, chỉ mục tài liệu, hook) và cập nhật trong cùng commit, trừ khi lời giao việc nói tài liệu được sửa ở cuối lô (khi đó không sửa tài liệu ghép, làm đúng lời giao việc).
 - Quy tắc trong tệp hướng dẫn của repo (vd `CLAUDE.md`, `AGENTS.md`) thắng lời dặn của gói; mâu thuẫn thì làm theo repo và ghi lại trong báo cáo.
@@ -26,9 +27,9 @@ Bạn làm đúng MỘT ticket trong thư mục lô, nơi người điều phố
 - Cách ghi code: sửa tệp có sẵn bằng công cụ sửa tại chỗ; chỉ viết nguyên tệp khi tạo tệp mới; không ghi hay sửa code bằng lệnh shell (heredoc, `sed -i`, chuyển hướng đầu ra, v.v.).
 - Không mở trình duyệt, không dựng máy chủ chạy thử, không chụp màn hình.
 
-## Chuẩn bị thư mục lô
+## Chuẩn bị worktree
 
-Thư mục phụ thuộc (vd `node_modules`) của thư mục lô là liên kết do người điều phối dựng sẵn; không cài, không sao chép, không xoá nó. Thiếu thư mục đó thì không tự dựng, ghi vào "Điều đã phải tự dò" của báo cáo. Cũng không đổi tệp khoá; tệp khoá bị đổi thì trả lại như cũ, không commit tệp khoá.
+Thư mục phụ thuộc (vd `node_modules`) của worktree là liên kết do người điều phối dựng sẵn; không cài, không sao chép, không xoá nó. Thiếu thư mục đó thì không tự dựng, ghi vào "Điều đã phải tự dò" của báo cáo. Cũng không đổi tệp khoá; tệp khoá bị đổi thì trả lại như cũ, không commit tệp khoá.
 
 ## Cách làm
 

@@ -82,7 +82,7 @@ const MERGE_GONE = [
 ];
 
 const NEW_RULES = [
-  { label: 'làm trong thư mục lô trên nhánh ticket đã chuyển sẵn, không đổi nhánh', tests: [/thư mục lô/, /nhánh ticket đã (được )?chuyển sẵn/, /không đổi nhánh/] },
+  { label: 'làm trong worktree riêng của ticket trên nhánh ticket đang checkout, không đổi nhánh', tests: [/worktree riêng của ticket/, /nhánh ticket đang checkout/, /không đổi nhánh/] },
   { label: 'thời hạn 600000 ms cho lệnh commit và lệnh test', tests: [/600000 ms/, /lệnh commit/, /lệnh test/] },
   { label: 'cấm vòng chờ bằng sleep hay pgrep', tests: [/Cấm vòng chờ/, /`sleep`/, /`pgrep`/] },
   { label: 'typecheck đúng một lần ngay trước commit', tests: [/typecheck đúng một lần/, /ngay trước commit/] },
@@ -99,6 +99,7 @@ test('lời agent thực hiện có luật thư mục lô, thời hạn 600000 m
   assert.deepEqual(lacking(impl(), NEW_RULES), []);
   const t = impl();
   const cases = [
+    ['worktree riêng của ticket', 'thư mục lô', /worktree riêng/],
     ['600000 ms', '60000 ms', /600000/],
     ['Cấm vòng chờ', 'Được dùng vòng chờ', /vòng chờ/],
     ['`pgrep`', '`ps`', /sleep hay pgrep/],

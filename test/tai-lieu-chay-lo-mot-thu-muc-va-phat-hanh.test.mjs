@@ -294,7 +294,8 @@ test('bản đồ hệ thống của gói ghi quy ước agent "làm trong thư 
   assert.match(agent.conventions, /agent thực hiện chỉ làm trong thư mục lô được giao/);
   assert.doesNotMatch(agent.conventions, /worktree được giao/);
   // Khớp tệp agent thật: agent thực hiện làm trong thư mục lô, agent review chỉ đọc.
-  assert.match(read('agents/implementer.md'), /Chỉ sửa tệp bên trong thư mục lô được giao/);
+  // Lời agent thực hiện đã đổi sang worktree riêng của ticket (ticket 08); bản đồ sửa ở cuối lô nên còn câu cũ.
+  assert.match(read('agents/implementer.md'), /Chỉ sửa tệp bên trong worktree riêng của ticket được giao/);
   assert.match(read('agents/reviewer.md'), /^- Chỉ đọc\./m);
   assert.match(agent.conventions, /agent review chỉ đọc/);
   // Các vùng nêu trong bản đồ có thật trên đĩa (đường dẫn đầu của mỗi vùng).

@@ -157,7 +157,7 @@ test('agent thực hiện có ràng buộc cứng: chỉ sửa trong worktree, k
   const tools = parseTools(data.tools);
   if (tools) for (const t of ['Edit', 'Write']) assert.ok(tools.includes(t), `agent thực hiện cần ${t}`);
   for (const [what, re] of [
-    ['chỉ sửa trong thư mục lô được giao', /Chỉ sửa tệp bên trong thư mục lô được giao/],
+    ['chỉ sửa trong worktree riêng của ticket', /Chỉ sửa tệp bên trong worktree riêng của ticket được giao/],
     ['không push, không đổi nhánh', /không đổi nhánh.*không push/],
     ['không sửa, không bỏ qua hook', /Không sửa hook commit, không bỏ qua hook \(không `--no-verify`/],
     ['ghép tài liệu theo cấu hình', /`repo\.docCoupling`.*với mỗi tệp code đã sửa, tìm tài liệu ghép/],
