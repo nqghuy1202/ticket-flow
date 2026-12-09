@@ -4,10 +4,10 @@
 //   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
-// thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
+// thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người).
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
-// `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
+// `nhan-ticket` (worktree và nhánh của ticket, tệp ticket, tệp số đo), `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
+import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -95,6 +96,7 @@ import {
   tickCriteria,
   validateResult,
   writeResult,
+  normalizeTimelinePhase,
 } from '../lib/tickets/index.mjs';
 import {
   FACT_STATES,
@@ -1364,6 +1366,84 @@ const COMMANDS = {
       const lines = outcome.results.map((r) => `${r.status === DEP_STATUS.error ? 'LỖI' : r.status === DEP_STATUS.created ? 'Đã tạo' : 'Đã sẵn sàng'}: ${r.message}`);
       lines.push(outcome.ok ? (outcome.results.some((r) => r.status === DEP_STATUS.created) ? 'Đã dựng phần phụ thuộc cho thư mục lô.' : 'Thư mục lô đã sẵn sàng, không đổi gì.') : 'Có lỗi: không sửa chỗ lỗi.');
       return { exitCode: outcome.ok ? 0 : 1, json: { ok: outcome.ok, dir, results: outcome.results }, text: lines.join('\n') };
+    },
+  },
+  'nhan-ticket': {
+    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--gio <epoch giây>] [--json]',
+    description:
+      'Ghi tệp ticket, tệp số đo và tạo worktree, nhánh git. Nhận một ticket thay chuỗi lệnh rời của người điều phối, làm lần lượt: kiểm tên tính năng (thư mục cha của <thư-mục-lô>) và số ticket ' +
+      'theo mẫu ký tự cho phép (ngoài mẫu thì thoát 2, không chạy lệnh git nào); kiểm ticket có trong lô và ở trạng thái sẵn sàng hay đang chạy; kiểm nhánh lô lo/<tính-năng> có thật; ' +
+      'kiểm sự kiện của ticket với code ở thư mục lô (lệch thì ghi cần người kèm dòng lệch, không tạo gì, không mở chặng, không in lời giao việc, thoát 3); ' +
+      'tạo worktree riêng ở <thư-mục-cha-của-thư-mục-lô>/<NN> trên nhánh ticket/<tính-năng>/<NN> cắt từ đầu nhánh lô (đã có thì nhận lại; có nhánh mà chưa có worktree thì tạo worktree trên nhánh sẵn có), ' +
+      'đường dẫn phải nằm trong <thư-mục-cha-repo>/<tên-repo>-worktrees (không thì thoát 2); dựng phụ thuộc cho worktree đó (như dung-thu-muc-lo; lỗi thì in lỗi, giữ worktree, thoát 1); ' +
+      'ghi trạng thái đang chạy; mở chặng thực hiện (không mở lại khi đang mở); in lời giao việc dạng thực hiện trỏ vào worktree của ticket (như giao-viec). ' +
+      'Chạy lại cho ticket đã nhận không tạo gì thêm và thoát 0. Mọi lệnh git truyền tham số dạng danh sách, không qua shell. ' +
+      'Giờ như lệnh-con mo-chang. JSON: "ok", "action" (tao-moi, gan-nhanh-co hay da-co), "worktree", "branch", "text" (lời giao việc).',
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const stop = (exitCode, message, extra = {}) => ({ exitCode, json: { ok: false, error: message, ...extra }, text: message });
+      for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
+      const feature = path.basename(path.dirname(path.resolve(dir)));
+      const nameProblem = checkTicketNames(feature, values.ticket);
+      if (nameProblem) throw new UsageError(nameProblem);
+      const number = Number(values.ticket);
+      for (const [option, label] of [['checkout-chinh', 'checkout chính'], ['thu-muc-lo', 'thư mục lô']]) {
+        if (!fs.existsSync(values[option]) || !fs.statSync(values[option]).isDirectory()) throw new UsageError(`--${option} không phải thư mục (${label}): ${values[option]}`);
+      }
+      const main = path.resolve(values['checkout-chinh']);
+      const lotDir = path.resolve(values['thu-muc-lo']);
+      const at = resolveAt(values);
+      const location = ticketLocation({ mainRoot: main, lotDir, feature, number: formatTicketNumber(number) });
+      if (location.error) throw new UsageError(location.error);
+
+      const entry = loadBatchFiles(dir)
+        .map(({ name, content }) => ({ name, content, ticket: parseTicket(name, content).ticket }))
+        .find((e) => e.ticket.number === number);
+      if (!entry) return stop(1, `ticket không có trong lô: ${formatTicketNumber(number)}`);
+      if (entry.ticket.status !== 'ready-for-agent' && entry.ticket.status !== 'dang-chay') {
+        return stop(1, `ticket ${formatTicketNumber(number)} ở trạng thái ${entry.ticket.status ?? entry.ticket.statusRaw}, chỉ nhận được ticket sẵn sàng (ready-for-agent) hay đang chạy (dang-chay). Không tạo gì.`);
+      }
+      const lotBranch = branchExists(lotDir, location.lotBranch);
+      if (!lotBranch.ok) return stop(1, lotBranch.error);
+      if (!lotBranch.exists) return stop(1, `nhánh lô không tồn tại: ${location.lotBranch}. Không tạo gì.`);
+
+      const ticketFile = path.join(path.resolve(dir), entry.name);
+      // Sự kiện kiểm với code ở đầu nhánh lô (chỗ ticket được cắt ra), trước khi tạo gì.
+      const facts = checkFacts(entry.ticket, (name) => readInRepo(lotDir, name));
+      if (!facts.ok) {
+        const lines = formatFactsCheck(facts);
+        fs.writeFileSync(ticketFile, writeResult(entry.content, { status: 'can-nguoi', reason: `Sự kiện của ticket lệch code: ${lines.split('\n').join('; ')}` }));
+        const text = `Ticket ${formatTicketNumber(number)} lệch code, đã ghi cần người (không tạo worktree, không mở chặng, không giao):\n${lines}`;
+        return { exitCode: 3, json: { ok: false, needsHuman: true, mismatches: facts.mismatches, reason: facts.reason ?? null, text }, text };
+      }
+
+      const ensured = ensureTicketWorktree({ lotDir, location });
+      if (!ensured.ok) return stop(1, ensured.error);
+      const depDirs = readRepoConfig(lotDir, {}, 'depDirs')?.depDirs ?? DEFAULTS.depDirs;
+      const linked = linkDependencies({ mainRoot: main, worktree: location.worktree, depDirs });
+      if (linked.fatal || !linked.ok) {
+        const lines = linked.fatal ? [`Lỗi: ${linked.fatal}`] : linked.results.filter((r) => r.status === DEP_STATUS.error).map((r) => `LỖI: ${r.message}`);
+        return stop(1, `Dựng phụ thuộc cho worktree ${location.worktree} lỗi (giữ worktree):\n${lines.join('\n')}`, { worktree: location.worktree });
+      }
+
+      if (entry.ticket.status !== 'dang-chay') fs.writeFileSync(ticketFile, writeResult(entry.content, { status: 'dang-chay', branch: location.branch }));
+      const timeline = readTimelineFile(dir);
+      const spans = timeline?.tickets?.[number]?.phases?.[normalizeTimelinePhase('thuc-hien')] ?? [];
+      if (spans.length === 0 || spans[spans.length - 1].end !== undefined) {
+        const opened = openPhase(timeline, { ticket: number, phase: 'thuc-hien', at }, batchTicketNumbers(dir));
+        if (!opened.ok) throw new UsageError(opened.errors.join('; '));
+        writeTimelineFile(dir, opened.timeline);
+      }
+
+      const assignment = COMMANDS['giao-viec'].run({
+        target: ticketFile,
+        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main },
+      });
+      return {
+        exitCode: 0,
+        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, text: assignment.text },
+        text: assignment.text,
+      };
     },
   },
   treo: {
