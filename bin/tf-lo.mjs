@@ -574,7 +574,8 @@ const COMMANDS = {
     usage: 'kiem <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
-      'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn mức gợi ý thì chỉ cảnh báo kèm số tiêu chí và mức gợi ý (không đổi mã thoát). ' +
+      'Ticket loại logic ở trạng thái sẵn sàng hoặc cần người mà thiếu hay rỗng mục "Ví dụ đã chốt" là lỗi lô (mã thieu-vi-du; dòng "không có quy tắc có đơn vị" là hợp lệ). ' +
       'Ticket khai "**Loại việc:**" (thêm mới, chuyển đổi, logic, rà toàn bộ, tài liệu) mà thiếu mục bắt buộc của loại đó, hoặc khai loại lạ, cũng là lỗi lô ' +
       '(mỗi trường hợp một mã riêng, xem BATCH_ERROR_CODES); ticket không khai loại việc là ticket cũ, không kiểm thêm; JSON có "kind" của từng ticket. ' +
       'Ticket sửa sinh từ vòng thử khai "**Sinh từ vòng thử:** có" và "**Mã lỗi gốc:** <mã>" (JSON có "fromTestRound", "originError"); ' +
@@ -696,6 +697,7 @@ const COMMANDS = {
           ticketPath,
           ticketText,
           areas: ticket.areas,
+          couplingDocs: ticket.couplingDocs,
           specPath: fs.existsSync(specPath) ? specPath : null,
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],

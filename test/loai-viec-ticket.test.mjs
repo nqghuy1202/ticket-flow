@@ -35,7 +35,8 @@ function ticket(n, { kind = null, extra = '' } = {}) {
   );
 }
 
-const KEEP = '## Hiện trạng phải giữ\n\n- Lệnh kiem thoát 1 khi lô lỗi\n';
+const EX = '## Ví dụ đã chốt\n\n- Lô rỗng: lệnh kiểm thoát 1.\n\n';
+const KEEP ='## Hiện trạng phải giữ\n\n- Lệnh kiem thoát 1 khi lô lỗi\n';
 const CASES = '## Ca hỏng\n\n| Ca | Mong đợi |\n| --- | --- |\n| tệp rỗng | báo lỗi, thoát 1 |\n';
 const LIST = '## Danh sách\n\nSố lượng: 2\n\n- trang a\n- trang b\n';
 
@@ -47,7 +48,7 @@ test('ticket khai đủ năm loại việc và đủ mục bắt buộc thì qua
   const dir = makeBatchDir(t, {
     '01-them-moi.md': ticket('01', { kind: 'thêm mới', extra: FACTS }),
     '02-chuyen-doi.md': ticket('02', { kind: 'chuyển đổi', extra: KEEP + FACTS }),
-    '03-logic.md': ticket('03', { kind: 'logic', extra: CASES + FACTS }),
+    '03-logic.md': ticket('03', { kind: 'logic', extra: CASES + EX + FACTS }),
     '04-ra-toan-bo.md': ticket('04', { kind: 'rà toàn bộ', extra: LIST + FACTS }),
     '05-tai-lieu.md': ticket('05', { kind: 'tài liệu' }),
   });
@@ -73,7 +74,7 @@ test('loại việc nhận cả dạng không dấu, dạng có gạch nối và
 
 test('mục có đề mục con và bảng ca hỏng vẫn được tính là có nội dung', (t) => {
   const dir = makeBatchDir(t, {
-    '01-a.md': ticket('01', { kind: 'logic', extra: '## Ca hỏng\n\n### Đầu vào\n\n- rỗng: báo lỗi\n\n## Sự kiện đã kiểm\n\n### Chung\n\nCommit lúc kiểm: 9a46010abc\n' }),
+    '01-a.md': ticket('01', { kind: 'logic', extra: EX + '## Ca hỏng\n\n### Đầu vào\n\n- rỗng: báo lỗi\n\n## Sự kiện đã kiểm\n\n### Chung\n\nCommit lúc kiểm: 9a46010abc\n' }),
   });
   const r = kiem(dir);
   assert.equal(r.code, 0, JSON.stringify(r.out?.errors));
@@ -83,7 +84,7 @@ test('mục có đề mục con và bảng ca hỏng vẫn được tính là c�
 test('ticket chuyển đổi, logic, rà toàn bộ thiếu mục bắt buộc: thoát 1, mỗi trường hợp một mã lỗi kèm tên tệp', (t) => {
   const dir = makeBatchDir(t, {
     '01-chuyen-doi.md': ticket('01', { kind: 'chuyển đổi', extra: FACTS }),
-    '02-logic.md': ticket('02', { kind: 'logic', extra: FACTS }),
+    '02-logic.md': ticket('02', { kind: 'logic', extra: EX + FACTS }),
     '03-rtb-thieu-danh-sach.md': ticket('03', { kind: 'rà toàn bộ', extra: FACTS }),
     '04-rtb-thieu-so-luong.md': ticket('04', { kind: 'rà toàn bộ', extra: '## Danh sách\n\n- trang a\n- trang b\n\n' + FACTS }),
   });
@@ -101,7 +102,7 @@ test('ticket chuyển đổi, logic, rà toàn bộ thiếu mục bắt buộc: 
 test('mục có đề mục nhưng không có nội dung (rỗng, "Không có", bảng chỉ có tiêu đề) vẫn là thiếu', (t) => {
   const dir = makeBatchDir(t, {
     '01-a.md': ticket('01', { kind: 'chuyển đổi', extra: '## Hiện trạng phải giữ\n\nKhông có\n\n' + FACTS }),
-    '02-b.md': ticket('02', { kind: 'logic', extra: '## Ca hỏng\n\n| Ca | Mong đợi |\n| --- | --- |\n\n' + FACTS }),
+    '02-b.md': ticket('02', { kind: 'logic', extra: EX + '## Ca hỏng\n\n| Ca | Mong đợi |\n| --- | --- |\n\n' + FACTS }),
     '03-c.md': ticket('03', { kind: 'rà toàn bộ', extra: '## Danh sách\n\nSố lượng: 3\n\n' + FACTS }),
   });
   const r = kiem(dir);
@@ -123,7 +124,7 @@ test('ticket có khai loại việc (không phải tài liệu) thiếu mục "S
     '01-them-moi-thieu-muc.md': ticket('01', { kind: 'thêm mới' }),
     '02-them-moi-thieu-commit.md': ticket('02', { kind: 'thêm mới', extra: '## Sự kiện đã kiểm\n\n- Có 3 lệnh-con trong `bin/tf-lo.mjs`.\n' }),
     '03-chuyen-doi-thieu-muc.md': ticket('03', { kind: 'chuyển đổi', extra: KEEP }),
-    '04-logic-commit-khong-phai-ma-bam.md': ticket('04', { kind: 'logic', extra: CASES + '## Sự kiện đã kiểm\n\nCommit lúc kiểm: chưa có\n' }),
+    '04-logic-commit-khong-phai-ma-bam.md': ticket('04', { kind: 'logic', extra: CASES + EX + '## Sự kiện đã kiểm\n\nCommit lúc kiểm: chưa có\n' }),
   });
   const r = kiem(dir);
   assert.equal(r.code, 1);
@@ -173,7 +174,7 @@ test('lỗi loại việc nằm cùng các lỗi lô khác của cùng tệp, kh
   });
   const r = kiem(dir);
   assert.equal(r.code, 1);
-  assert.deepEqual(codesOf(r.out).sort(), ['01-a.md:chan-khong-ton-tai', '01-a.md:thieu-ca-hong', '01-a.md:thieu-su-kien']);
+  assert.deepEqual(codesOf(r.out).sort(), ['01-a.md:chan-khong-ton-tai', '01-a.md:thieu-ca-hong', '01-a.md:thieu-su-kien', '01-a.md:thieu-vi-du']);
 });
 
 test('đầu ra văn bản của kiem nêu loại việc của ticket đã khai', (t) => {
