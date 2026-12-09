@@ -731,6 +731,7 @@ const COMMANDS = {
   },
   'giao-viec': {
     target: 'file',
+    assignment: true,
     usage:
       'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
       '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
@@ -743,6 +744,8 @@ const COMMANDS = {
       'và lệnh typecheck của cấu hình khi có khai. --chay-song-song đã bỏ (thoát 2). --ly-do-truot là lý do trượt, BẮT BUỘC và chỉ dùng ở dạng "sua-lai": hiện nguyên văn trong khối riêng; thiếu hoặc trống thì thoát 2. ' +
       '"sua-ghi-chu" (cho lượt sửa các ghi chú không chặn của review): --ghi-chu (BẮT BUỘC ở dạng này, lặp được, mỗi ghi chú một tham số; ghi chú bắt đầu bằng "-" thì viết --ghi-chu=<ghi chú>) ' +
       'hiện nguyên văn trong khối riêng cùng lời dặn sửa đúng các ghi chú, tạo một commit mới và chạy lại test liên quan; dạng khác truyền --ghi-chu thì thoát 2. ' +
+      'Lý do trượt bắt đầu bằng "-" được nhận ở cả hai cách viết: tách ("--ly-do-truot -x") và liền bằng dấu bằng ("--ly-do-truot=-x"). ' +
+      'Mọi ca thoát khác 0 ở dạng chữ để đầu ra chuẩn rỗng và nói ở đầu ra lỗi rằng không có lời giao việc nào được in. ' +
       'Dạng review chỉ nhận worktree và hai nhánh: không có tham số nào để đưa báo cáo của agent thực hiện vào. ' +
       'Phần trích bản đồ theo vùng chạm của ticket tự có khi bản đồ do gói lập (--ban-do, hoặc "ban-do-cap-nhat.md" cạnh thư mục lô, hoặc repo.systemMap) và ticket khai vùng; ' +
       '--trich-them đưa phần trích bản đồ riêng của repo vào, hiện trong khối đánh dấu "Phần người điều phối thêm". ' +
@@ -820,6 +823,7 @@ const COMMANDS = {
     },
   },
   'giao-viec-lo': {
+    assignment: true,
     usage:
       'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--repo <thư-mục-repo>] [--json]',
     description:
@@ -2180,9 +2184,33 @@ function usage() {
   return lines.join('\n');
 }
 
-function fail(message) {
-  process.stderr.write(`${message}\n\n${usage()}\n`);
+const NO_ASSIGNMENT_PRINTED = 'Không có lời giao việc nào được in (đầu ra chuẩn rỗng).';
+const FAILURE_REASON_HINT = 'Lý do trượt bắt đầu bằng "-" thì viết liền bằng dấu bằng, vd --ly-do-truot="-x hỏng" hoặc --ly-do-truot=-x.';
+
+function fail(message, command = null) {
+  const extra = command?.assignment ? `\n${NO_ASSIGNMENT_PRINTED}${command.options?.['ly-do-truot'] ? `\n${FAILURE_REASON_HINT}` : ''}` : '';
+  process.stderr.write(`${message}${extra}\n\n${usage()}\n`);
   process.exitCode = 2;
+}
+
+/**
+ * Lý do trượt bắt đầu bằng "-" viết tách thì bộ đọc tham số hiểu nhầm là tuỳ chọn: đổi thành dạng liền bằng dấu bằng.
+ * Giá trị sau nó là tên tuỳ chọn có thật của lệnh (vd --json) thì giữ nguyên để báo thiếu giá trị.
+ */
+function joinFailureReason(command, args) {
+  if (!command.options?.['ly-do-truot']) return args;
+  const known = new Set(Object.keys({ ...COMMON_OPTIONS, ...command.options, ...(command.removed ?? {}) }));
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const next = args[i + 1];
+    if (args[i] === '--ly-do-truot' && next !== undefined && next.startsWith('-') && !(next.startsWith('--') && known.has(next.slice(2).split('=')[0]))) {
+      out.push(`--ly-do-truot=${next}`);
+      i += 1;
+    } else {
+      out.push(args[i]);
+    }
+  }
+  return out;
 }
 
 /** Lệnh-con `xep-hang`: không có thư mục lô; chạy lâu và chuyển đầu ra của lệnh được truyền sau `--`. */
@@ -2235,35 +2263,40 @@ function main(argv) {
   const removedOptions = Object.fromEntries(removedNames.map((n) => [n, { type: 'string', multiple: true }]));
   let parsed;
   try {
-    parsed = parseArgs({ args: rest, options: { ...COMMON_OPTIONS, ...command.options, ...removedOptions }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: joinFailureReason(command, rest), options: { ...COMMON_OPTIONS, ...command.options, ...removedOptions }, allowPositionals: true, strict: true });
   } catch (err) {
     // Tham số đã bỏ truyền thiếu giá trị làm bước đọc báo lỗi chung: vẫn báo đúng tên.
     const named = removedNames.find((n) => err.message.includes(`--${n}`));
-    return fail(named ? removedOptionMessage(name, named) : err.message);
+    return fail(named ? removedOptionMessage(name, named) : err.message, command);
   }
   const { values, positionals } = parsed;
   const usedRemoved = removedNames.find((n) => values[n] !== undefined);
-  if (usedRemoved) return fail(removedOptionMessage(name, usedRemoved));
+  if (usedRemoved) return fail(removedOptionMessage(name, usedRemoved), command);
   if (values.help) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
   const isMap = command.target === 'map';
   const wantsFile = command.target === 'file' || isMap;
-  if (positionals.length !== 1) return fail(isMap ? 'Cần đúng một tệp bản đồ.' : wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.');
+  if (positionals.length !== 1) return fail(isMap ? 'Cần đúng một tệp bản đồ.' : wantsFile ? 'Cần đúng một tệp ticket.' : 'Cần đúng một thư mục lô.', command);
   const target = positionals[0];
   if (wantsFile) {
-    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return fail(`Không phải tệp: ${target}`);
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return fail(`Không phải tệp: ${target}`, command);
   } else if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
-    return fail(`Không phải thư mục: ${target}`);
+    return fail(`Không phải thư mục: ${target}`, command);
   }
 
   let result;
   try {
     result = command.run({ target, values });
   } catch (err) {
-    if (err instanceof UsageError) return fail(err.message);
-    return fail(`${isMap ? 'Không đọc được tệp bản đồ' : wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`);
+    if (err instanceof UsageError) return fail(err.message, command);
+    return fail(`${isMap ? 'Không đọc được tệp bản đồ' : wantsFile ? 'Không ghi được tệp' : 'Không đọc được lô'}: ${err.message}`, command);
+  }
+  if (command.assignment && result.exitCode !== 0 && !values.json) {
+    process.stderr.write(`${result.text}\n${NO_ASSIGNMENT_PRINTED}\n`);
+    process.exitCode = result.exitCode;
+    return;
   }
   process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
   process.exitCode = result.exitCode;
