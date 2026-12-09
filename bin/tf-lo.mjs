@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
+import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
 import { currentBranch, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount } from '../lib/deps/ticket-submit.mjs';
@@ -1925,6 +1926,18 @@ const COMMANDS = {
       };
     },
   },
+  'xep-hang': {
+    queue: true,
+    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
+    description:
+      'Ghi thư mục khoá toàn máy. Chạy một lệnh nặng qua hàng đợi chung của cả máy: mọi session dùng chung một thư mục khoá ' +
+      '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì parallel trong cấu hình, mặc định 1); ' +
+      'lệnh khác chờ tới lượt. Chạy đúng lệnh sau "--", không qua shell, tham số nguyên văn; chuyển nguyên đầu ra và mã thoát (bị ngắt bằng tín hiệu thì 128 + số tín hiệu); ' +
+      'in ra stderr số giây đã chờ; luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
+      'Không truyền lệnh hay --so-cho sai thì thoát 2; thư mục khoá không dùng được thì báo lỗi nêu đường dẫn, thoát 1, không chạy lệnh; ' +
+      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh.',
+    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, repo: { type: 'string' } },
+  },
 };
 
 function usage() {
@@ -1939,6 +1952,30 @@ function fail(message) {
   process.exitCode = 2;
 }
 
+/** Lệnh-con `xep-hang`: không có thư mục lô; chạy lâu và chuyển đầu ra của lệnh được truyền sau `--`. */
+async function runQueue(rest) {
+  const sep = rest.indexOf('--');
+  if (sep < 0 || sep === rest.length - 1) return fail('Cần truyền lệnh cần chạy sau dấu phân cách "--".');
+  let values;
+  let slots;
+  let timeoutSeconds;
+  try {
+    const parsed = parseArgs({ args: rest.slice(0, sep), options: { ...COMMON_OPTIONS, ...COMMANDS['xep-hang'].options }, allowPositionals: true, strict: true });
+    if (parsed.positionals.length > 0) throw new UsageError(`Tham số thừa trước "--": ${parsed.positionals.join(' ')}`);
+    values = parsed.values;
+    if (values.help) {
+      process.stdout.write(`${usage()}\n`);
+      return;
+    }
+    slots = values['so-cho'] !== undefined ? parsePositiveInt('so-cho', values['so-cho']) : (readRepoConfig(process.cwd(), values, 'parallel')?.parallel ?? DEFAULTS.parallel);
+    timeoutSeconds = values['cho-toi-da'] !== undefined ? parseSeconds('cho-toi-da', values['cho-toi-da']) : null;
+  } catch (err) {
+    return fail(err.message);
+  }
+  const dir = values['thu-muc-khoa'] !== undefined ? path.resolve(values['thu-muc-khoa']) : defaultLockDir();
+  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds });
+}
+
 function main(argv) {
   const [name, ...rest] = argv;
   if (!name) return fail('Thiếu lệnh-con.');
@@ -1948,6 +1985,7 @@ function main(argv) {
   }
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
   if (!command) return fail(`Lệnh-con không có: ${name}`);
+  if (command.queue) return runQueue(rest);
 
   // Tham số đã bỏ vẫn được nhận ở bước đọc tham số để báo đúng tên và lệnh thay thế (không có trong cách dùng); đọc xong thì thoát 2.
   const removedNames = Object.keys(command.removed ?? {});
