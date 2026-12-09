@@ -1,4 +1,4 @@
-// Skill chia ticket (to-tickets): ngân sách 10 phút, dạng dòng sự kiện, câu mặc định khớp cấu hình.
+// Skill chia ticket (to-tickets): dạng dòng sự kiện, câu mặc định khớp cấu hình (ngân sách 10 phút theo ticket đã bỏ).
 // Phần dò văn bản chỉ dùng cho tiêu chí nói về chính văn bản của skill; tên lệnh-con được chạy thật.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,24 +14,6 @@ const ctx = createContext(PACKAGE_ROOT);
 const text = ctx.read('skills/to-tickets/SKILL.md');
 const section = text.slice(text.search(/^## ticket-flow\s*$/m));
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
-
-/** Khối ngân sách: từ tiêu đề khối tới hết khối đó (dòng trống kép tiếp theo). */
-const budgetStart = section.indexOf('Ngân sách 10 phút');
-const budget = budgetStart === -1 ? '' : section.slice(budgetStart).split('\n\n')[0] + '\n' + section.slice(budgetStart).split('\n\n').slice(1, 2).join('\n');
-const budgetAll = budgetStart === -1 ? '' : section.slice(budgetStart, section.indexOf('Ràng buộc về cỡ ticket và giao diện'));
-
-test('skill có đoạn ngân sách 10 phút với hướng dẫn ước lượng tiêu chí và tệp chạm, không phải trần cứng', () => {
-  assert.ok(budgetStart !== -1, 'thiếu khối "Ngân sách 10 phút"');
-  assert.match(budgetAll, /10 phút/);
-  assert.match(budgetAll, /≤ 3 tiêu chí/);
-  assert.match(budgetAll, /≤ khoảng 6 tệp code/);
-  assert.match(budgetAll, /hướng dẫn, không phải trần cứng/);
-  assert.match(budgetAll, /chuyển đổi/);
-  assert.match(budgetAll, /theo khối/);
-  assert.match(budgetAll, /tách tiếp/);
-  assert.match(budgetAll, /lý do không chia được/);
-  assert.ok(budget.length > 0);
-});
 
 test('skill quy định dòng sự kiện theo tệp và tên ký hiệu, cấm số dòng, và gọi lệnh kiểm sự kiện', () => {
   const m = /Dạng dòng sự kiện[^\n]*/.exec(section);
@@ -62,11 +44,11 @@ test('câu mặc định của giới hạn số tiêu chí khớp mặc định
   assert.equal(Number(m[1]), DEFAULTS.maxCriteria);
 });
 
-test('mục ghi thay đổi có dòng mô tả ngân sách và dạng dòng sự kiện; bộ kiểm skill chép ngoài vẫn xanh', async () => {
+test('mục ghi thay đổi có dòng mô tả dạng dòng sự kiện và việc bỏ ngân sách; bộ kiểm skill chép ngoài vẫn xanh', async () => {
   const changes = section.slice(section.indexOf('Thay đổi so với bản gốc')).split('\n\n')[0];
-  assert.match(changes, /ngân sách 10 phút/);
+  assert.match(changes, /bỏ ngân sách 10 phút theo ticket/);
   assert.match(changes, /dạng dòng của mục "Sự kiện đã kiểm"/);
-  assert.match(changes, /mặc định của giới hạn số tiêu chí/);
+  assert.match(changes, /mặc định của mức gợi ý số tiêu chí/);
   const files = Object.fromEntries(ctx.files.filter((f) => f.startsWith('skills/to-tickets/')).map((f) => [f, ctx.read(f)]));
   assert.deepEqual(await checkFixture(files), []);
 });

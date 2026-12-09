@@ -41,5 +41,6 @@ Khi chạy trong gói ticket-flow:
 - Đọc cấu hình dự án ở `.claude/ticket-flow.json` trong repo đích để biết ngôn ngữ hội thoại, ngôn ngữ tài liệu, ngôn ngữ commit, thư mục làm việc, tệp thuật ngữ và thư mục ADR (nếu có). Thiếu tệp này thì bảo người dùng chạy `/ticket-flow:setup` trước.
 - Hỏi bằng ngôn ngữ hội thoại của cấu hình. Diễn đạt mỗi câu sao cho người dùng trả lời "đồng ý" (hoặc từ tương đương trong ngôn ngữ hội thoại) là nhận đề xuất của bạn.
 - Dùng từ của tệp thuật ngữ và tôn trọng các ADR trong thư mục ADR, nếu dự án có.
+- Ví dụ số cho mỗi quy tắc có đơn vị, mốc hay biên: trước khi coi grill là xong, mỗi quy tắc có đơn vị (giây, ngày, tiền, phần trăm...), mốc (ngưỡng, hạn, giờ cắt) hay biên (nhỏ nhất, lớn nhất, bao gồm hay không bao gồm đầu mút) phải có một ví dụ số cụ thể (đầu vào và kết quả) do người dùng xác nhận. Tự đề xuất ví dụ rồi hỏi người dùng xác nhận hoặc sửa; chưa xác nhận thì nhánh đó chưa xong. Các ví dụ đã xác nhận được ghi lại để ticket logic chép vào mục "Ví dụ đã chốt".
 - Không tự commit, push hay deploy.
 - Quy tắc trong tệp hướng dẫn của repo đích (ví dụ `CLAUDE.md`, `AGENTS.md`) luôn thắng nội dung skill này.
