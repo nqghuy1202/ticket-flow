@@ -7,7 +7,7 @@
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người);
 // 4, 5, 6, 7 = riêng của `nop-ticket`: thiếu commit, còn thay đổi chưa commit, xung đột, hook chặn gộp (mỗi kết quả tự ghi một lần trượt, trừ khi --chi-kiem).
 // `nop-ticket` ghi nhánh lô (gộp) và tệp số đo.
-// Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
+// Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo`, `gop-cuoi`, `lo-xanh`, `bat-dau-review-lo` và `ket-thuc-review-lo` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
 // `nhan-ticket` (worktree và nhánh của ticket, tệp ticket, tệp số đo), `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
@@ -98,6 +98,8 @@ import {
   silentAgents,
   staleAreas,
   readBatch,
+  finishBatchReview,
+  startBatchReview,
   updateMarks,
   tickCriteria,
   validateResult,
@@ -220,6 +222,18 @@ function resolveMaxCriteria(dir, values) {
 
 /** Tuỳ chọn cho lệnh-con đọc lô: nguồn của giới hạn số tiêu chí. */
 const LIMIT_OPTIONS = { 'tieu-chi-toi-da': { type: 'string' }, repo: { type: 'string' } };
+
+/**
+ * Đích thời gian của lô (giây): `--dich` thắng; không có thì `batchTargetSeconds` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ targetSeconds: number, source: string }}
+ */
+function resolveBatchTarget(dir, values) {
+  if (values.dich !== undefined) return { targetSeconds: parsePositiveInt('dich', values.dich), source: '--dich' };
+  const config = readRepoConfig(dir, values, 'batchTargetSeconds');
+  if (config === null) return { targetSeconds: DEFAULTS.batchTargetSeconds, source: 'mặc định' };
+  return { targetSeconds: config.batchTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
 
 /** Ticket ở dạng gọn cho đầu ra JSON. */
 const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: t.status });
@@ -849,7 +863,7 @@ const COMMANDS = {
     },
   },
   'tong-hop': {
-    usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--dich <giây>] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
       'mỗi ticket (giây; chỉ tính năm chặng, không gồm chờ, tạm dừng, gián đoạn), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại, ' +
@@ -863,10 +877,11 @@ const COMMANDS = {
       'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
       '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
-    options: LIMIT_OPTIONS,
+    options: { ...LIMIT_OPTIONS, dich: { type: 'string' } },
     run({ target: dir, values }) {
       const files = loadBatchFiles(dir);
       const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const { targetSeconds } = resolveBatchTarget(dir, values);
       const batch = readBatch(files, { maxCriteria });
       if (!batch.ok) {
         return {
@@ -879,7 +894,7 @@ const COMMANDS = {
       const summary = aggregateMetrics(entries);
       const { marks, error: marksError } = readMarksFile(dir);
       const { timeline, error: timelineError } = readTimelineForSummary(dir);
-      const batchSummary = aggregateBatch(entries, marks, timeline);
+      const batchSummary = aggregateBatch(entries, marks, timeline, targetSeconds);
       const turns = aggregateTurns(entries);
       return {
         exitCode: 0,
@@ -1190,6 +1205,52 @@ const COMMANDS = {
       if (!updated.ok) throw new UsageError(updated.errors.join('; '));
       const file = writeMarksFile(dir, updated.marks);
       return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc gộp ticket cuối ${at} (${file}).` };
+    },
+  },
+  'lo-xanh': {
+    usage: 'lo-xanh <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc lô xanh (lượt kiểm đầy đủ cuối xanh và review đã đạt) vào tệp mốc ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
+      'Gọi lại thì mốc sau thay mốc trước. Giờ sai, mốc sớm hơn mốc bắt đầu lô hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const updated = updateMarks(readMarksForWrite(dir), { greenAt: at });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc lô xanh ${at} (${file}).` };
+    },
+  },
+  'bat-dau-review-lo': {
+    usage: 'bat-dau-review-lo <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc bắt đầu một lượt review cả lô vào tệp mốc ${MARKS_FILE} (ở mức lô, không thuộc ticket nào). Giờ như lệnh-con bat-dau-lo. ` +
+      'Lượt trước chưa kết thúc, giờ sai hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const started = startBatchReview(readMarksForWrite(dir), at);
+      if (!started.ok) throw new UsageError(started.errors.join('; '));
+      const file = writeMarksFile(dir, started.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, at }, text: `Đã ghi mốc bắt đầu lượt review cả lô ${at} (${file}).` };
+    },
+  },
+  'ket-thuc-review-lo': {
+    usage: 'ket-thuc-review-lo <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc kết thúc lượt review cả lô đang mở: công cụ tự tính độ dài lượt và nối vào danh sách lượt review trong ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
+      'Chưa bắt đầu lượt nào, giờ sớm hơn mốc bắt đầu lượt hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const finished = finishBatchReview(readMarksForWrite(dir), at);
+      if (!finished.ok) throw new UsageError(finished.errors.join('; '));
+      const file = writeMarksFile(dir, finished.marks);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, seconds: finished.seconds, marks: finished.marks },
+        text: `Đã ghi lượt review cả lô ${finished.seconds} giây (${file}).`,
+      };
     },
   },
   'bat-dau-kiem': {
