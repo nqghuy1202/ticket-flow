@@ -688,6 +688,10 @@ Ví dụ một ticket loại `logic` đủ mục (công cụ kiểm lô chấp n
 | Một dòng thiếu cột bắt buộc | Dòng đó bị bỏ qua, các dòng khác vẫn xuất |
 | Bộ lọc không có dòng nào | Tệp chỉ có dòng tiêu đề |
 
+## Ví dụ đã chốt
+
+- Không có quy tắc có đơn vị
+
 ## Sự kiện đã kiểm
 
 - Hàm xuất là `exportRows` trong `lib/export.mjs`
@@ -851,6 +855,10 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" gioi-han-sua "<lô>" --ma-loi "<mã-l
 | Ca | Kết quả mong đợi |
 | --- | --- |
 | Duyệt bản ghi vừa tạo, chưa có người duyệt trước | Bản ghi chuyển sang đã duyệt, không có lỗi 500 |
+
+## Ví dụ đã chốt
+
+- Không có quy tắc có đơn vị
 
 ## Sự kiện đã kiểm
 

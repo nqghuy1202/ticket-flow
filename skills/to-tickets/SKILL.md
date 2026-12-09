@@ -90,6 +90,10 @@ Do NOT close or modify any parent issue.
 | --- | --- |
 | <lỗi lạ hoặc phản hồi không mong đợi, rỗng, hết giờ, gửi lặp, đầu vào ghép vào đường dẫn hay câu truy vấn> | <điều phải xảy ra> |
 
+## Ví dụ đã chốt
+
+- <ví dụ số do người dùng xác nhận: đầu vào và kết quả, mỗi dòng một ví dụ; ticket loại logic bắt buộc có mục này, không có quy tắc có đơn vị thì ghi "không có quy tắc có đơn vị">
+
 ## Danh sách
 
 Số lượng: <N>

@@ -150,6 +150,10 @@ Ticket sửa là tệp ticket thường nằm trong `<lô>`, nên đi hết các
   | --- | --- |
   | <ca gây lỗi> | <điều phải xảy ra> |
 
+  ## Ví dụ đã chốt
+
+  - <ví dụ đầu vào và kết quả của quy tắc có đơn vị, hoặc "không có quy tắc có đơn vị">
+
   ## Sự kiện đã kiểm
 
   - <con số, tên hay vị trí đã đối chiếu với code trên nhánh lô>
