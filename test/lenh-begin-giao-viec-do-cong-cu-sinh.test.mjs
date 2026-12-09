@@ -367,28 +367,24 @@ test('định dạng kết luận trong lệnh chạy lô trùng nguyên văn v�
 const REVIEW_TEST_RULE = [
   { label: 'không nhận và không chạy lệnh test đầy đủ', tests: [/không nhận và không chạy lệnh test đầy đủ/] },
   { label: 'chỉ chạy riêng test liên quan khi nghi một tiêu chí', tests: [/Chỉ khi nghi một tiêu chí/, /chạy riêng test liên quan/] },
-  { label: 'thử ca biên bằng git archive sang thư mục tạm', tests: [/git (-C <worktree> )?archive/, /thư mục tạm/] },
-  { label: 'không kéo theo thư mục phụ thuộc', tests: [/không kéo theo thư mục phụ thuộc/] },
-  { label: 'không bao giờ trên worktree thật', tests: [/không bao giờ (thử )?trên worktree thật/i] },
+  { label: 'chạy test liên quan ngay trong thư mục lô được giao', tests: [/chạy riêng test liên quan[^\n]*ngay trong thư mục lô/] },
+  { label: 'không dựng bản xuất tạm và không sao chép thư mục', tests: [/không dựng bản xuất tạm và không sao chép thư mục/] },
 ];
 
-const REVIEW_TEST_RULE_REVIEWER = [
-  REVIEW_TEST_RULE[0],
-  REVIEW_TEST_RULE[1],
-  { label: 'chạy test liên quan ngay trong thư mục lô', tests: [/chạy riêng test liên quan ngay trong thư mục lô/] },
-];
+// Cùng một bộ điểm cho cả hai tệp: tệp agent review và lời lệnh chạy lô nói giống nhau.
+const REVIEW_TEST_RULE_REVIEWER = REVIEW_TEST_RULE;
 
 test('quy tắc agent review chạy test nào trong lệnh chạy lô khớp tệp agent review (cùng các điểm, so trực tiếp hai tệp)', () => {
   const s4 = section(BEGIN, 'Bước 5');
   assert.deepEqual(lacking(s4, REVIEW_TEST_RULE), [], 'lệnh chạy lô');
-  // Tệp agent review đã chuyển sang luồng một thư mục (chạy test ngay trong thư mục lô, không git archive);
-  // lời trong lệnh chạy lô còn nguyên văn cũ cho tới khi lệnh được sửa ở ticket riêng.
+  // Tệp agent review và lời lệnh chạy lô nói cùng một quy tắc: chạy test ngay trong thư mục được giao, không bản xuất tạm.
   assert.deepEqual(lacking(REVIEWER, REVIEW_TEST_RULE_REVIEWER), [], 'tệp agent review');
   assertDetects(s4, REVIEW_TEST_RULE, [
     ['không nhận và không chạy lệnh test đầy đủ', 'không nhận và không chạy lệnh test đầy đủ', 'chạy đủ bộ test'],
-    ['thử ca biên bằng git archive sang thư mục tạm', 'git archive', 'cp -r'],
-    ['không kéo theo thư mục phụ thuộc', 'không kéo theo thư mục phụ thuộc', 'kéo theo cả node_modules'],
+    ['chạy test liên quan ngay trong thư mục lô được giao', 'ngay trong thư mục lô', 'trên bản sao'],
+    ['không dựng bản xuất tạm và không sao chép thư mục', 'không dựng bản xuất tạm và không sao chép thư mục', 'dựng bản xuất tạm bằng git archive'],
   ]);
+  assert.doesNotMatch(s4, /git archive/, 'lời lệnh không còn bảo review dựng bản xuất bằng git archive');
   // Lệnh không còn bảo agent review chạy lại đủ bộ test hay đưa lệnh test đầy đủ cho nó.
   assert.doesNotMatch(s4, /chỉ đưa[^\n]*lệnh test/);
 });

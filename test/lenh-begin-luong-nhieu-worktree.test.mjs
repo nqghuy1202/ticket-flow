@@ -168,6 +168,21 @@ test('luồng của lệnh theo đúng thứ tự: đọc cấu hình và kiểm
   assert.match(item(section(TEXT, 'Bước 8'), 3), /SO VỚI ĐÍCH của lô/);
 });
 
+test('mọi chỗ trỏ "bước N mục M" trong lời chính và tệp tách trỏ tới mục có thật', () => {
+  const sizes = {};
+  for (let n = 1; n <= 8; n += 1) {
+    const s = section(TEXT, `Bước ${n}`);
+    sizes[n] = s.split('\n').filter((l) => /^\d+\. /.test(l)).length;
+  }
+  assert.equal(sizes[5], 7, 'bước 5 có bảy mục');
+  const bad = [];
+  for (const text of [TEXT, ...Object.values(SPLIT)]) {
+    for (const m of text.matchAll(/bước (\d) mục (\d+)/gi)) if (Number(m[2]) > sizes[Number(m[1])]) bad.push(m[0]);
+  }
+  assert.deepEqual(bad, [], 'còn chỗ trỏ tới mục không còn');
+  assert.match(TEXT, /cập nhật tài liệu trên nhánh lô \(bước 5 mục 6\)/);
+});
+
 test('lời chính không còn luồng cũ (một thư mục tuần tự, chuyển nhánh ticket trong thư mục lô, đích 5 đến 7 phút); tệp chạy lại chỉ nhắc lô cũ trong mục riêng', () => {
   const stale = [/5 đến 7 phút/, /một thư mục, lần lượt/, /luồng một thư mục/, /Chuyển sang nhánh ticket trong thư mục lô/, /checkout -b "ticket/, /stash push/, /`moi-dot`/, /Đọc khoá `fullCheckTiming`/];
   for (const re of stale) assert.doesNotMatch(TEXT, re, `lời chính còn ý cũ: ${re}`);
