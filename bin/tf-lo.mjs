@@ -1254,7 +1254,7 @@ const COMMANDS = {
     description:
       `Ghi mốc lô xanh (lượt kiểm đầy đủ cuối xanh và review đã đạt) vào tệp mốc ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
       'Gọi lại thì mốc sau thay mốc trước. Còn ticket đã gộp chưa nằm trong lượt kiểm xanh nào, hay lượt gần nhất có thông tin phủ bị đỏ thì từ chối (nêu các ticket chưa được phủ); ' +
-      'lô không có lượt nào ghi thông tin phủ (ghi theo cách cũ) thì không kiểm phần này. Giờ sai, mốc sớm hơn mốc bắt đầu lô, bị từ chối hay tệp mốc hỏng thì thoát 2, không ghi.',
+      'lô không có mục gộp nào và không lượt nào ghi thông tin phủ thì không kiểm phần này. Giờ sai, mốc sớm hơn mốc bắt đầu lô, bị từ chối hay tệp mốc hỏng thì thoát 2, không ghi.',
     options: { gio: { type: 'string' } },
     run({ target: dir, values }) {
       const at = resolveAt(values);

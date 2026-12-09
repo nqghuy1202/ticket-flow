@@ -121,7 +121,9 @@ test('hàm không sửa đầu vào và cho cùng kết quả khi gọi lại', 
 });
 
 test('greenCoverage: lô cũ không có thông tin phủ không bị chặn; ticket chưa phủ xanh hay lượt gần nhất đỏ thì bị nêu', () => {
-  assert.deepEqual(greenCoverage({ merges: MERGES, checks: [{ seconds: 1, result: 'do' }] }), { legacy: true, uncovered: [], latestRed: false });
+  assert.deepEqual(greenCoverage({ merges: [], checks: [{ seconds: 1, result: 'do' }] }), { legacy: true, uncovered: [], latestRed: false });
+  assert.deepEqual(greenCoverage({ merges: MERGES, checks: [] }).uncovered, [2, 3, 4]);
+  assert.deepEqual(greenCoverage({ merges: MERGES, checks: [{ seconds: 1, result: 'xanh' }] }).uncovered, [2, 3, 4]);
   assert.deepEqual(greenCoverage({ merges: MERGES, checks: [base] }).uncovered, [3, 4]);
   assert.equal(greenCoverage({ merges: MERGES, checks: [run1('xanh', [2, 3, 4], 3, 'c4')] }).uncovered.length, 0);
   assert.equal(greenCoverage({ merges: MERGES, checks: [run1('xanh', [2, 3, 4], 3, 'c4'), groupRed] }).latestRed, true);
@@ -257,7 +259,18 @@ test('lo-xanh từ chối khi lượt gần nhất phủ trạng thái hiện t�
   assert.match(r.stderr, /đỏ/);
 });
 
-test('lô cũ không có thông tin phủ: lo-xanh ghi được như trước', (t) => {
+test('lo-xanh từ chối khi lô đã có mục gộp mà chưa lượt xanh nào phủ (không lượt kiểm, hay chỉ lượt kiểm cũ)', (t) => {
+  for (const extra of [{}, { fullChecks: [{ seconds: 5, result: 'xanh' }] }]) {
+    const dir = makeLot(t, undefined, { ...MERGED, ...extra });
+    const before = fs.readFileSync(path.join(dir, MARKS_FILE), 'utf8');
+    const r = run(['lo-xanh', dir, '--gio', '500']);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /2, 3, 4/);
+    assert.equal(fs.readFileSync(path.join(dir, MARKS_FILE), 'utf8'), before);
+  }
+});
+
+test('lô cũ không có mục gộp và không thông tin phủ: lo-xanh ghi được như trước', (t) => {
   const dir = makeLot(t, undefined, { fullChecks: [{ seconds: 5, result: 'xanh' }] });
   assert.equal(run(['lo-xanh', dir, '--gio', '500']).code, 0);
   const none = makeLot(t);
