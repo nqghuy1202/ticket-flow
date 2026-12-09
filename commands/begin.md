@@ -296,7 +296,11 @@ Chặng "kiểm kế tiếp" chạy nền qua hàng đợi lệnh nặng (bướ
       ```sh
       node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-tra-loi-moi-truong-thu "<lô>" --tra-loi <câu-trả-lời>
       ```
-   2. Nhánh lô đang sau nhánh đích (chỉ khi chạy tiếp một lô): đọc `staleLot` của đầu ra `bat-dau-phien` (bước 1 mục 7). `ask` là `false` (số commit `behind` bằng 0, hay không tính được) thì không nói gì và không hỏi. `ask` là `true` thì báo số commit `behind` và hỏi MỘT lần có gộp nhánh đích vào nhánh lô trước không. Đồng ý thì trong thư mục lô (không checkout nhánh đích, nhánh đích chỉ được đọc): `git -C "<worktree-lô>" merge --no-edit "<đích>"`. Xung đột thì `git -C "<worktree-lô>" merge --abort`, dừng lô và báo người dùng. Gộp xong thì chạy MỘT lượt kiểm đầy đủ trước khi giao ticket (lệnh của lượt kiểm đầy đủ, bước 5 mục 3, có `bat-dau-kiem` và `ket-thuc-kiem` với `--diem-kiem` là đầu nhánh lô); đỏ thì báo người dùng đúng phần lỗi và dừng lô, không giao ticket nào. Không đồng ý thì chạy tiếp như cũ. Không nhắc lại câu hỏi này trong cùng phiên.
+   2. Nhánh lô đang sau nhánh đích (chỉ khi chạy tiếp một lô): đọc `staleLot` của đầu ra `bat-dau-phien` (bước 1 mục 7). `ask` là `false` (số commit `behind` bằng 0, hay không tính được) thì không nói gì và không hỏi. `ask` là `true` thì báo số commit `behind` và hỏi MỘT lần có gộp nhánh đích vào nhánh lô trước không. Đồng ý thì trong thư mục lô (không checkout nhánh đích, nhánh đích chỉ được đọc): `git -C "<worktree-lô>" merge --no-edit "<đích>"`. Xung đột thì `git -C "<worktree-lô>" merge --abort`, dừng lô và báo người dùng. Gộp xong thì chạy MỘT lượt kiểm đầy đủ trước khi giao ticket (lệnh của lượt kiểm đầy đủ, bước 5 mục 3, có `bat-dau-kiem` và `ket-thuc-kiem` với `--diem-kiem` là đầu nhánh lô); đỏ thì báo người dùng đúng phần lỗi và dừng lô, không giao ticket nào. Không đồng ý thì chạy tiếp như cũ. Ngay sau khi hỏi, ghi câu trả lời bằng công cụ (`<câu-trả-lời>` là `gop` hay `khong-gop`); đã ghi `khong-gop` thì các lần chạy sau `ask` là `false` dù nhánh lô còn sau nhánh đích (đầu ra vẫn nêu `behind` và `answer`), nên không hỏi lại:
+
+      ```sh
+      node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-tra-loi-nhanh-lo-cu "<lô>" --tra-loi <câu-trả-lời>
+      ```
 
 ## Bước 3: vòng điều phối
 

@@ -110,6 +110,7 @@ import {
   startBatchReview,
   updateMarks,
   TEST_ENV_ANSWERS,
+  STALE_LOT_ANSWERS,
   needsTestEnvQuestion,
   staleLotFlag,
   tickCriteria,
@@ -376,7 +377,7 @@ function resolveAt(values) {
  * Nhánh lô `lo/<tính-năng>` đang sau nhánh đích (targetBranch của cấu hình ở `--repo`) bao nhiêu commit. Chỉ git cục bộ, tham số dạng danh sách.
  * Không có cấu hình, nhánh nào không tồn tại hay git lỗi thì { computed: false, reason }, không coi là 0.
  */
-function staleLotStatus(dir, values) {
+function staleLotStatus(dir, values, answer = null) {
   const repo = path.resolve(values.repo);
   const lotBranch = `lo/${path.basename(path.dirname(path.resolve(dir)))}`;
   let targetBranch;
@@ -393,13 +394,14 @@ function staleLotStatus(dir, values) {
   }
   const counted = newCommitCount(repo, `refs/heads/${lotBranch}`, `refs/heads/${targetBranch}`);
   if (!counted.ok) return { computed: false, lotBranch, targetBranch, reason: counted.error };
-  return { computed: true, lotBranch, targetBranch, ...staleLotFlag(counted.count) };
+  return { computed: true, lotBranch, targetBranch, ...staleLotFlag(counted.count, answer) };
 }
 
 /** Dòng báo nhánh lô lỗi thời cho người đọc. */
 function formatStaleLot(stale) {
   if (!stale.computed) return `Không tính được số commit nhánh lô ${stale.lotBranch} đang sau nhánh đích: ${stale.reason}.`;
   const line = `Nhánh lô ${stale.lotBranch} đang sau nhánh đích ${stale.targetBranch} ${stale.behind} commit.`;
+  if (stale.answer === 'khong-gop') return `${line} Chủ dự án đã trả lời không gộp, không hỏi lại.`;
   return stale.ask ? `${line} Cần hỏi gộp nhánh đích (${stale.behind} commit).` : line;
 }
 
@@ -1456,7 +1458,7 @@ const COMMANDS = {
       if (started.changedTimeline) files.timeline = writeTimelineFile(dir, started.timeline);
       const { startedBatch, closed, interruption } = started;
       // Nhánh lô lỗi thời: chỉ từ lần chạy thứ hai của lô và khi có --repo; chỉ git cục bộ, lỗi thì báo không tính được.
-      const stale = startedBatch || values.repo === undefined ? null : staleLotStatus(dir, values);
+      const stale = startedBatch || values.repo === undefined ? null : staleLotStatus(dir, values, marks?.staleLotAnswer ?? null);
       const staleText = stale === null ? '' : `\n${formatStaleLot(stale)}`;
       return {
         exitCode: 0,
@@ -1507,6 +1509,26 @@ const COMMANDS = {
       if (!updated.ok) throw new UsageError(updated.errors.join('; '));
       writeMarksFile(dir, updated.marks);
       return { exitCode: 0, json: { ok: true, dir, file, answer, changed: true }, text: `Đã ghi câu trả lời về môi trường thử: ${answer} (${file}).` };
+    },
+  },
+  'ghi-tra-loi-nhanh-lo-cu': {
+    usage: `ghi-tra-loi-nhanh-lo-cu <thư-mục-lô> --tra-loi <${STALE_LOT_ANSWERS.join('|')}> [--json]`,
+    description:
+      `Ghi câu trả lời của chủ dự án về nhánh lô đang sau nhánh đích vào tệp mốc ${MARKS_FILE} (tạo nếu chưa có), đúng một trong hai giá trị: ` +
+      '"gop" (đồng ý gộp nhánh đích) hay "khong-gop" (chạy tiếp như cũ). Ghi lại thì thay câu trả lời cũ; ghi lặp cùng giá trị thì tệp không đổi. ' +
+      'Đã trả lời "khong-gop" thì bat-dau-phien --repo tắt cờ cần hỏi (vẫn nêu số commit). ' +
+      'Giá trị khác hay thiếu thì thoát 2, không ghi gì; tệp mốc hỏng thì thoát 2, không ghi đè.',
+    options: { 'tra-loi': { type: 'string' } },
+    run({ target: dir, values }) {
+      const answer = values['tra-loi'];
+      if (!STALE_LOT_ANSWERS.includes(answer)) throw new UsageError(`--tra-loi phải là ${STALE_LOT_ANSWERS.join(' hoặc ')}: ${answer ?? '(thiếu)'}`);
+      const existing = readMarksForWrite(dir);
+      const file = path.join(dir, MARKS_FILE);
+      if (existing?.staleLotAnswer === answer) return { exitCode: 0, json: { ok: true, dir, file, answer, changed: false }, text: `Câu trả lời về nhánh lô lỗi thời đã là ${answer}, giữ nguyên.` };
+      const updated = updateMarks(existing, { staleLotAnswer: answer });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, answer, changed: true }, text: `Đã ghi câu trả lời về nhánh lô lỗi thời: ${answer} (${file}).` };
     },
   },
   'giay-chang': {
