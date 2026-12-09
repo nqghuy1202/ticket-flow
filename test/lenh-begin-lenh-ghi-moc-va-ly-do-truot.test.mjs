@@ -127,7 +127,7 @@ test('lệnh mốc, lệnh ghi lần trượt và lệnh ghi kết quả của v
   const open = commandOf(MEASURING, / mo-chang "<lô>"/);
   const close = commandOf(MEASURING, / dong-chang "<lô>"/);
   const failed = commandOf(MEASURING, /ghi-truot "<lô>"/);
-  const ghiDat = commandOf(item(section(TEXT, 'Bước 5'), 4), /--trang-thai dat/);
+  const ghiDat = commandOf(item(section(TEXT, 'Bước 5'), 1), /--trang-thai dat/);
 
   // Phiên bắt đầu ở 1000; chặng thực hiện 1000-1300; review 1300-1330 trượt; sửa lại 1340-1400; review lại 1400-1420; gộp 1420-1425.
   step(startSession, 1000);
@@ -287,7 +287,7 @@ test('lệnh bắt đầu phiên của văn bản chạy thật trên lô tạm 
   const sum = JSON.parse(run(fill(readBack, base), dir).stdout);
   assert.equal(sum.phases.review.seconds, 100);
   // Ghi đạt ngay sau phiên bị ngắt: số lần sửa phải bằng số lần trượt đã ghi (1), số đo lấy từ tệp.
-  const ghiDat = commandOf(item(section(TEXT, 'Bước 5'), 4), /--trang-thai dat/);
+  const ghiDat = commandOf(item(section(TEXT, 'Bước 5'), 1), /--trang-thai dat/);
   const line = fill(ghiDat, { '<lô>/<tệp>': file, '<số lần đã sửa>': '1' }).replace(/<[^>]+>/g, 'x');
   const done = run(line, dir);
   assert.equal(done.status, 0, done.out);

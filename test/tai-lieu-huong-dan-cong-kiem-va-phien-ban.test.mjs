@@ -61,8 +61,8 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   assert.match(s, /chỉ chạy test liên quan.*commit đúng một lần mỗi lượt/);
   // Khớp lệnh begin và tệp agent thật.
   const begin = readBegin();
-  assert.match(begin, /Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn thay đổi chưa commit, và review độc lập đạt/);
-  assert.match(begin, /một lô chỉ có một lượt chạy tại một thời điểm/);
+  assert.match(begin, /Cổng của từng ticket chỉ còn hai điều do lệnh nộp ticket kiểm: có commit mới và không còn thay đổi chưa commit; review là bước 5 mục 2/);
+  assert.match(begin, /Lượt chạy qua hàng đợi lệnh nặng của máy/);
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
 });
 
@@ -159,7 +159,7 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.match(s, /phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó/);
   // begin.md cũng nói cùng một điều: chặng test luôn 0 (công cụ ghi), lượt kiểm đầy đủ không chia vào ticket nào.
   const begin = readBegin();
-  assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
+  assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian lượt kiểm đầy đủ cuối lô[^]*KHÔNG chia vào ticket nào/);
   assert.doesNotMatch(begin, /chia đều cho các ticket của đợt|được chia đều như trên/);
 });
 

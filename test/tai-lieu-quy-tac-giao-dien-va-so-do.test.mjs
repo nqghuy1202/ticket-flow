@@ -241,7 +241,7 @@ test('trang vào nhắc lệnh con tong-hop, tuỳ chọn --tieu-chi-toi-da, s�
 
 test('trang hướng dẫn mô tả kiểm nhánh đích, cổng kiểm của ticket không chạy test, lượt kiểm đầy đủ sau đợt gộp, khớp lệnh begin', () => {
   const begin = read('commands/begin.md');
-  for (const s of ['repo.hookChecks', 'DỪNG LÔ', 'KHÔNG chạy lệnh test cho từng ticket ở đây', 'MỘT lượt trên nhánh lô']) {
+  for (const s of ['repo.hookChecks', 'KHÔNG chạy lượt kiểm nhánh đích', 'KHÔNG chạy lệnh test cho từng ticket ở đây', 'đúng MỘT lượt, khi mọi ticket đã gộp']) {
     assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
   }
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');

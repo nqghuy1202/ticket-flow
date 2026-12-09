@@ -38,7 +38,7 @@ function assertDetects(text, points, breaks) {
   for (const [label, from, to] of breaks) assert.ok(lacking(broken(text, from, to), points).includes(label), `phá "${from}" mà không báo thiếu: ${label}`);
 }
 
-const HEAD = '4. Kiểm nhánh đích trước khi giao ticket nào.';
+const HEAD = '4. Đưa nhánh lô lên đầu nhánh đích, KHÔNG chạy lượt kiểm nhánh đích';
 const FF_CMD = 'git -C "<worktree-lô>" merge --ff-only "<đích>"';
 const MERGES_CMD = 'git -C "<worktree-lô>" log --oneline "<đích>..lo/<f>"';
 
@@ -81,9 +81,8 @@ test('lệnh có bước đưa nhánh lô lên đầu nhánh đích: chỉ tiế
   // Thứ tự: dấu hiệu "chưa có gộp" < tiến thẳng < chạy testCommand và hookChecks (bước kiểm nhánh đích).
   const iMerges = item.indexOf(MERGES_CMD);
   const iFf = item.indexOf(FF_CMD);
-  const iTest = item.indexOf('các lệnh của lượt kiểm đầy đủ');
   assert.ok(iMerges !== -1 && iMerges < iFf, 'phải kiểm "chưa có gộp" rồi mới tiến thẳng');
-  assert.ok(iTest !== -1 && iFf < iTest, 'phải đưa nhánh lô lên trước khi chạy lệnh kiểm nhánh đích');
+  assert.match(item, /KHÔNG chạy lượt kiểm nhánh đích/);
   // Worktree lô đã có (Bước 2 mục 2) trước khi tiến thẳng trong đó; mọi việc ở Bước 2, trước vòng điều phối.
   const s2 = section(TEXT, 'Bước 2');
   assert.ok(s2.indexOf('git worktree add') !== -1 && s2.indexOf('git worktree add') < s2.indexOf(FF_CMD));

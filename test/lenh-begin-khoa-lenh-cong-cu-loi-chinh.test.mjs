@@ -36,12 +36,20 @@ const EXPECTED = [
   `${R}tf-lo.mjs" ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json`,
   `${R}tf-lo.mjs" frontier "<lô>" --json`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai bi-chan --ly-do "<reason>"`,
-  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dang-chay --nhanh "ticket/<f>/<NN>"`,
+  // Luồng nhiều worktree: nhận ticket, nộp ticket, cách review, review cả lô, mốc lô xanh (hai lệnh nhận và nộp cần git thật, chạy ở lenh-begin-luong-nhieu-worktree.test.mjs).
+  `${R}tf-lo.mjs" nhan-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"`,
+  `${R}tf-lo.mjs" nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"`,
+  `${R}tf-lo.mjs" nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>" --chi-kiem`,
+  `${R}tf-lo.mjs" cach-review "<lô>" --json`,
+  `${R}tf-lo.mjs" giao-viec-lo "<lô>" --worktree "<worktree-lô>" --nhanh-lo "lo/<f>" --nhanh-dich "<đích>"`,
+  `${R}tf-lo.mjs" lo-xanh "<lô>"`,
+  `${R}tf-lo.mjs" bat-dau-review-lo "<lô>"`,
+  `${R}tf-lo.mjs" ket-thuc-review-lo "<lô>"`,
   `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
   `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
   `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>"`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<ticket thiếu hay sai ở đâu>"`,
-  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<test liên quan agent đã chạy: kết quả>" --kiem-bang "<được kiểm bằng gì>" --review "ĐẠT; ghi chú: <ghi chú không chặn>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het`,
+  `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<test liên quan agent đã chạy: kết quả>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review hoặc lời ghi ở trên>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het`,
   `${R}tf-lo.mjs" giay-chang "<lô>" --ticket <NN> --json`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai hong --sua <số lần đã sửa> --ly-do "<lý do trượt lần cuối>" --test "<kết quả test>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN>"`,
   `${R}tf-lo.mjs" bao-cao-thu "<lô>" --json`,
@@ -122,7 +130,8 @@ function fill(command, env) {
     ['<ticket thiếu hay sai ở đâu>', 'tiêu chí hai lệch code'],
     ['<test liên quan agent đã chạy: kết quả>', 'test a: xanh'],
     ['<được kiểm bằng gì>', 'review độc lập'],
-    ['<ghi chú không chặn>', 'không có'],
+    ['<kết luận review hoặc lời ghi ở trên>', 'ĐẠT; ghi chú: không có'],
+    ['<đích>', 'main'],
     ['<model>', 'sonnet'],
     ['<lý do trượt lần cuối>', 'review trượt'],
     ['<kết quả test>', 'đỏ'],
@@ -147,6 +156,7 @@ function preludes(command) {
   if (/ dong-chang /.test(command)) pre.push(command.replace(' dong-chang ', ' mo-chang '));
   if (/ dong-cho /.test(command)) pre.push(command.replace(' dong-cho ', ' mo-cho '));
   if (/ ket-thuc-kiem /.test(command)) pre.push(`${R}tf-lo.mjs" bat-dau-kiem "<lô>"`);
+  if (/ ket-thuc-review-lo /.test(command)) pre.push(`${R}tf-lo.mjs" bat-dau-review-lo "<lô>"`);
   if (/ su-kien-go /.test(command)) pre.push(`${R}tf-lo.mjs" su-kien-them "<lô>" --ticket "<f>/<NN>" --su-kien "<sự kiện sai nguyên văn>"`);
   if (/--trang-thai hong/.test(command)) pre.push(`${R}tf-lo.mjs" ghi-truot "<lô>" --ticket <NN> --loai <loại> --ly-do "<lý do một dòng, tối đa 200 ký tự>"`);
   return pre;
@@ -174,15 +184,19 @@ test('lời chính còn đủ mọi lệnh gọi công cụ đã có, không b�
   assert.deepEqual(found.filter((c) => !EXPECTED.includes(c)), [], 'lời chính có lệnh công cụ lạ so với danh sách đã khóa');
 });
 
+// Hai lệnh nhận ticket và nộp ticket cần repo git thật (nhánh lô, worktree): chạy thật ở lenh-begin-luong-nhieu-worktree.test.mjs.
+const needsGit = (c) => / (nhan-ticket|nop-ticket) /.test(c);
+const runnable = () => toolCommands(MAIN).filter((c) => !needsGit(c));
+
 test('mọi lệnh gọi công cụ trong lời chính lấy ra và chạy thật trên lô tạm, thoát 0', (t) => {
-  assert.deepEqual(failingCommands(toolCommands(MAIN), t), []);
+  assert.deepEqual(failingCommands(runnable(), t), []);
 });
 
 test('lệnh bị gõ sai tên hay tuỳ chọn thì chạy đỏ (mã thoát 2), nên phép thử lệnh có răng', (t) => {
-  const wrongName = toolCommands(MAIN).map((c) => c.replace('" frontier "', '" frontierr "'));
+  const wrongName = runnable().map((c) => c.replace('" frontier "', '" frontierr "'));
   assert.ok(failingCommands(wrongName, t).some((f) => f.cmd.includes('frontierr') && f.status === 2));
-  const wrongFlag = toolCommands(MAIN).map((c) => c.replace('--trang-thai', '--trang-thaii'));
+  const wrongFlag = runnable().map((c) => c.replace('--trang-thai', '--trang-thaii'));
   assert.ok(failingCommands(wrongFlag, t).some((f) => f.cmd.includes('--trang-thaii') && f.status === 2));
-  const wrongLoai = toolCommands(MAIN).map((c) => c.replace('--ticket <NN> --loai', '--ticket <NN> --loaii'));
+  const wrongLoai = runnable().map((c) => c.replace('--ticket <NN> --loai', '--ticket <NN> --loaii'));
   assert.ok(failingCommands(wrongLoai, t).some((f) => f.cmd.includes('--loaii') && f.status !== 0));
 });

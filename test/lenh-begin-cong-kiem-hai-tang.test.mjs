@@ -110,27 +110,27 @@ function gitSandbox(t) {
 
 const TICKET_GATE = [
   { label: 'gọi agent review độc lập', tests: [/`ticket-flow:reviewer`/, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/] },
-  { label: 'cổng chỉ còn ba điều: commit mới, không thay đổi chưa commit, review đạt', tests: [/Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn thay đổi chưa commit, và review độc lập đạt/] },
+  { label: 'cổng chỉ còn hai điều do lệnh nộp ticket kiểm: commit mới, không thay đổi chưa commit', tests: [/Cổng của từng ticket chỉ còn hai điều do lệnh nộp ticket kiểm: có commit mới và không còn thay đổi chưa commit/] },
   { label: 'người điều phối không chạy lệnh test cho từng ticket', tests: [/Người điều phối KHÔNG chạy lệnh test cho từng ticket/] },
-  { label: 'việc chạy test của cả đợt là lượt kiểm đầy đủ sau gộp', tests: [/lượt kiểm đầy đủ sau khi gộp \(bước 5 mục 5\)/] },
-  { label: 'review không chạy đủ bộ test vì lượt kiểm chạy sau gộp', tests: [/Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô/] },
+  { label: 'việc chạy test của cả lô là lượt kiểm đầy đủ cuối lô', tests: [/lượt kiểm đầy đủ cuối lô \(bước 5 mục 3\)/] },
+  { label: 'review không chạy đủ bộ test vì lượt kiểm chạy sau khi gộp', tests: [/Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô/] },
 ];
 
-test('cổng kiểm của ticket chỉ còn commit mới, sạch thay đổi và review đạt; người điều phối không chạy lệnh test cho từng ticket', () => {
-  const s4 = section(TEXT, 'Bước 4');
+test('cổng kiểm của ticket chỉ còn commit mới và sạch thay đổi (lệnh nộp ticket) rồi review; người điều phối không chạy lệnh test cho từng ticket', () => {
+  const s4 = `${section(TEXT, 'Bước 4')}\n${section(TEXT, 'Bước 5')}`;
   assertDetects(s4, TICKET_GATE, [
-    ['cổng chỉ còn ba điều: commit mới, không thay đổi chưa commit, review đạt', 'và review độc lập đạt', 'và test xanh'],
+    ['cổng chỉ còn hai điều do lệnh nộp ticket kiểm: commit mới, không thay đổi chưa commit', 'có commit mới và không còn thay đổi chưa commit', 'có test xanh'],
     ['người điều phối không chạy lệnh test cho từng ticket', 'KHÔNG chạy lệnh test cho từng ticket', 'chạy lệnh test cho từng ticket'],
-    ['việc chạy test của cả đợt là lượt kiểm đầy đủ sau gộp', 'lượt kiểm đầy đủ sau khi gộp', 'bước kiểm'],
+    ['việc chạy test của cả lô là lượt kiểm đầy đủ cuối lô', 'lượt kiểm đầy đủ cuối lô (bước 5 mục 3)', 'bước kiểm'],
   ]);
-  // Không còn bước tự chạy lệnh test trong worktree ticket, không còn chạy test cùng lúc với review, không còn bỏ kết luận review vì test đỏ.
-  for (const re of [/TỰ chạy lệnh test/, /CÙNG LÚC/, /BỎ kết luận của review/, /<testCommand>/, /Test đỏ:/, /Test xanh/]) assert.doesNotMatch(s4, re, `Bước 4 còn ý cũ: ${re}`);
+  // Không còn bước tự chạy lệnh test trong worktree ticket, không còn bỏ kết luận review vì test đỏ.
+  for (const re of [/TỰ chạy lệnh test/, /BỎ kết luận của review/, /<testCommand>/, /Test đỏ:/, /Test xanh/]) assert.doesNotMatch(s4, re, `Bước 4 và 5 còn ý cũ: ${re}`);
   assert.doesNotMatch(TEXT, /cd "<worktree>" && /, 'không lệnh nào chạy test trong worktree ticket');
-  // Các điều kiện của cổng đều có trong văn bản theo đúng thứ tự: commit và thay đổi chưa commit, rồi review, rồi quyết.
-  assert.ok(s4.indexOf('status --porcelain') < s4.indexOf('`ticket-flow:reviewer`'));
+  // Các điều kiện của cổng đều có trong văn bản theo đúng thứ tự: nộp ticket (commit và cây sạch), rồi review, rồi quyết.
+  assert.ok(s4.indexOf('nop-ticket "<lô>"') < s4.indexOf('`ticket-flow:reviewer`'));
   assert.ok(s4.indexOf('`ticket-flow:reviewer`') < s4.indexOf('Quyết theo kết luận review'));
   // Hai nhánh quyết định còn đủ.
-  assert.match(s4, /`KẾT LUẬN: ĐẠT`: sang bước 5/);
+  assert.match(s4, /`KẾT LUẬN: ĐẠT`: review từng ticket thì nộp ticket/);
   assert.match(s4, /`TRƯỢT`: trượt loại `review` \(bước 6\)/);
 });
 
@@ -146,36 +146,36 @@ test('lời giao việc cho agent thực hiện không còn dặn chạy lệnh 
 // ---------- Tiêu chí 2: lượt kiểm đầy đủ sau đợt gộp ----------
 
 const FULL_CHECK = [
-  { label: 'chạy một lượt trên nhánh lô trong thư mục lô', tests: [/Lượt kiểm đầy đủ sau đợt gộp/, /MỘT lượt trên nhánh lô, trong thư mục lô/] },
+  { label: 'đúng một lượt trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', tests: [/Lượt kiểm đầy đủ cuối lô: đúng MỘT lượt/, /trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng của máy/] },
   { label: 'dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', tests: [/`fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo\.hookChecks` không trùng/] },
-  { label: 'chạy lệnh trong thư mục lô', tests: [/`cd "<worktree-lô>" && <lệnh>`/] },
-  { label: 'mỗi lô một lượt tại một thời điểm', tests: [/một lô chỉ có một lượt chạy tại một thời điểm/] },
-  { label: 'tuần tự: lượt kiểm xong mới nhận ticket kế', tests: [/lượt kiểm chạy xong rồi mới nhận ticket kế/] },
+  { label: 'chạy từng lệnh qua xep-hang trong thư mục lô', tests: [/`xep-hang`/, /cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang -- <lệnh> \[tham số…\]/] },
+  { label: 'chỉ một lượt ở cuối lô, không chạy sau mỗi lần gộp', tests: [/Chỉ chạy lượt này một lần ở cuối lô; không chạy nó sau mỗi lần gộp/] },
+  { label: 'review cả lô chạy cùng lúc với lượt kiểm', tests: [/giao agent review cả lô CÙNG LÚC với lượt này/] },
   { label: 'lô xong khi lượt cuối xanh', tests: [/Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/] },
-  { label: 'không có lệnh nào để kiểm thì ghi rõ không có lượt', tests: [/Lệnh của lượt kiểm đầy đủ trống: không có lệnh nào để kiểm nên không có lượt; ghi rõ "không có lượt kiểm đầy đủ"/] },
-  { label: 'xanh thì xoá nhánh các ticket của đợt', tests: [/Xanh: nhánh lô xanh, xoá nhánh các ticket của đợt/] },
+  { label: 'không có lệnh nào để kiểm thì ghi rõ không có lượt', tests: [/Lệnh của lượt kiểm đầy đủ trống: không có lượt; ghi rõ "không có lượt kiểm đầy đủ"/] },
+  { label: 'dọn nhánh và worktree ticket khi lượt kiểm phủ ticket xanh', tests: [/Dọn nhánh và worktree của ticket khi lượt kiểm đầy đủ phủ ticket xanh/] },
 ];
 
-test('lệnh mô tả lượt kiểm đầy đủ sau đợt gộp: chạy gì, mỗi lô một lượt tại một thời điểm, ticket gộp giữa chừng vào đợt kế tiếp, điều kiện lô xong', () => {
+test('lệnh mô tả đúng một lượt kiểm đầy đủ cuối lô qua hàng đợi lệnh nặng: chạy gì, chạy cùng review cả lô, điều kiện lô xong', () => {
   const s5 = section(TEXT, 'Bước 5');
   assertDetects(s5, FULL_CHECK, [
-    ['chạy một lượt trên nhánh lô trong thư mục lô', 'MỘT lượt trên nhánh lô, trong thư mục lô', 'một lượt trong worktree ticket'],
+    ['đúng một lượt trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', 'qua hàng đợi lệnh nặng của máy', 'trực tiếp'],
     ['dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', '`fullCheckCommands` nếu không trống', 'chỉ `testCommand`'],
-    ['mỗi lô một lượt tại một thời điểm', 'chạy tại một thời điểm', 'chạy bất cứ lúc nào'],
-    ['tuần tự: lượt kiểm xong mới nhận ticket kế', 'chạy xong rồi mới nhận ticket kế', 'chạy cùng lúc với ticket kế'],
+    ['chạy từng lệnh qua xep-hang trong thư mục lô', ' xep-hang -- <lệnh>', ' -- <lệnh>'],
+    ['chỉ một lượt ở cuối lô, không chạy sau mỗi lần gộp', 'Chỉ chạy lượt này một lần ở cuối lô', 'Chạy lượt này sau mỗi lần gộp'],
+    ['review cả lô chạy cùng lúc với lượt kiểm', 'CÙNG LÚC với lượt này', 'sau lượt này'],
     ['lô xong khi lượt cuối xanh', 'Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh', 'Lô xong khi hết ticket'],
     ['không có lệnh nào để kiểm thì ghi rõ không có lượt', 'không có lượt kiểm đầy đủ', 'xanh'],
+    ['dọn nhánh và worktree ticket khi lượt kiểm phủ ticket xanh', 'khi lượt kiểm đầy đủ phủ ticket xanh', 'ngay sau khi gộp'],
   ]);
-  // Đợt được định nghĩa: ticket vừa gộp (kèm ticket đã gộp mà chưa nằm trong lượt nào).
-  assert.match(item(s5, 1), /Đợt là ticket vừa gộp \(cộng các ticket đã gộp mà chưa nằm trong lượt kiểm đầy đủ nào/);
-  // Không còn bỏ lượt test sau gộp theo điều kiện cũ, không còn quay nhánh lô bằng reset.
-  for (const re of [/KHÔNG chạy lại test/, /bỏ lượt sau gộp/, /reset --hard/, /<đầu-trước-gộp>/]) assert.doesNotMatch(s5, re, `Bước 5 còn ý cũ: ${re}`);
+  // Không còn lượt kiểm sau đợt gộp, không còn khái niệm đợt, không còn quay nhánh lô bằng reset.
+  for (const re of [/KHÔNG chạy lại test/, /bỏ lượt sau gộp/, /reset --hard/, /<đầu-trước-gộp>/, /Lượt kiểm đầy đủ sau đợt gộp/, /Đợt là ticket vừa gộp/, /chạy xong rồi mới nhận ticket kế/]) assert.doesNotMatch(s5, re, `Bước 5 còn ý cũ: ${re}`);
 });
 
 test('điều kiện lô xong ở vòng điều phối và ở tổng kết: lượt kiểm đầy đủ cuối cùng xanh, hoặc ghi rõ không có lượt', () => {
   const s3 = section(TEXT, 'Bước 3');
   const done = item(s3, 3);
-  for (const re of [/không còn ticket nào chờ gộp/, /không có lượt kiểm đầy đủ đang chạy/, /lượt kiểm đầy đủ cuối cùng xanh/, /nhánh lô đang đỏ thì lô chưa xong/]) assert.match(done, re, `bước 3 mục 3 thiếu ${re}`);
+  for (const re of [/không còn ticket nào chờ nộp/, /lượt kiểm đầy đủ cuối cùng xanh/, /nhánh lô đang đỏ thì lô chưa xong/]) assert.match(done, re, `bước 3 mục 3 thiếu ${re}`);
   assert.ok(done.indexOf('lượt kiểm đầy đủ cuối cùng xanh') < done.indexOf('sang bước 8'));
   const s1 = section(TEXT, 'Bước 1');
   assert.match(s1, /Lệnh của lượt kiểm đầy đủ trống \(mục "Thời điểm lượt kiểm đầy đủ"\): nói rõ lô không có lệnh nào để kiểm/);
@@ -188,32 +188,35 @@ test('điều kiện lô xong ở vòng điều phối và ở tổng kết: lư
 
 const BLAME = [
   { label: 'nhánh lô đỏ cho tới khi một lượt sau xanh', tests: [/Lượt kiểm đầy đủ đỏ: nhánh lô đỏ cho tới khi một lượt sau đó xanh/] },
-  { label: 'không chuyển sang nhánh ticket mới khi nhánh lô đỏ', tests: [/không chuyển sang nhánh ticket mới/] },
+  { label: 'không nhận ticket mới khi nhánh lô đỏ', tests: [/không nhận ticket mới/] },
   { label: 'không gộp thêm khi nhánh lô đỏ', tests: [/không gộp thêm ticket nào \(trừ bản sửa của ticket gây lỗi/] },
-  { label: 'ticket gây lỗi được sửa bằng cách chuyển lại vào nhánh của nó', tests: [/nhận bằng cách chuyển lại vào nhánh ticket đó/] },
-  { label: 'bước 1: đối chiếu test đỏ với thay đổi từng ticket trong đợt', tests: [/1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket trong đợt/] },
-  { label: 'bước 2: kiểm lại ở từng điểm gộp theo thứ tự tới điểm đầu tiên đỏ', tests: [/2\. Không chỉ ra được .*kiểm lại ở từng điểm gộp của đợt theo thứ tự gộp/, /dừng ở điểm ĐẦU TIÊN đỏ/] },
+  { label: 'ticket gây lỗi được sửa bằng cách giao lại cho agent của nó trong worktree của nó', tests: [/giao lại cho agent của nó trong worktree của nó/] },
+  { label: 'bước 1: đối chiếu test đỏ với thay đổi từng ticket', tests: [/1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket/] },
+  { label: 'bước 2: kiểm lại ở từng điểm gộp theo thứ tự tới điểm đầu tiên đỏ', tests: [/2\. Không chỉ ra được .*kiểm lại ở từng điểm gộp theo thứ tự gộp/, /dừng ở điểm ĐẦU TIÊN đỏ/] },
+  { label: 'bước 3: không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn', tests: [/3\. Lượt cuối đỏ mà KHÔNG ticket nào khớp/, /chạy bộ kiểm ở ĐẦU NHÁNH ĐÍCH trước để tách lỗi có sẵn/] },
   { label: 'quay về nhánh lô sau khi kiểm từng điểm', tests: [/luôn quay về nhánh lô bằng `git -C "<worktree-lô>" checkout "lo\/<f>"`/] },
   { label: 'ticket gây lỗi vào luồng sửa lại với loại kiem-dot-gop', tests: [/vào luồng sửa lại \(bước 6\) với loại trượt `kiem-dot-gop`/, /số lần sửa tăng như mọi lần trượt/] },
 ];
 
 test('lệnh mô tả cách truy ticket gây lỗi sau lượt đỏ (đối chiếu rồi kiểm từng điểm gộp), loại trượt kiểm đợt gộp, nhánh lô đỏ không chuyển sang nhánh ticket mới và không gộp thêm', () => {
   const s5 = section(TEXT, 'Bước 5');
-  assertDetects(item(s5, 6), BLAME, [
-    ['không chuyển sang nhánh ticket mới khi nhánh lô đỏ', 'không chuyển sang nhánh ticket mới', 'chuyển sang nhánh ticket mới'],
+  assertDetects(item(s5, 4), BLAME, [
+    ['không nhận ticket mới khi nhánh lô đỏ', 'không nhận ticket mới', 'nhận ticket mới'],
     ['không gộp thêm khi nhánh lô đỏ', 'không gộp thêm ticket nào', 'gộp thêm ticket'],
-    ['ticket gây lỗi được sửa bằng cách chuyển lại vào nhánh của nó', 'nhận bằng cách chuyển lại vào nhánh ticket đó', 'nhận bằng cách cắt worktree mới'],
-    ['bước 1: đối chiếu test đỏ với thay đổi từng ticket trong đợt', 'Đối chiếu: lấy tệp và test đỏ', 'Đoán'],
+    ['ticket gây lỗi được sửa bằng cách giao lại cho agent của nó trong worktree của nó', 'giao lại cho agent của nó trong worktree của nó', 'cắt worktree mới'],
+    ['bước 1: đối chiếu test đỏ với thay đổi từng ticket', 'Đối chiếu: lấy tệp và test đỏ', 'Đoán'],
     ['bước 2: kiểm lại ở từng điểm gộp theo thứ tự tới điểm đầu tiên đỏ', 'dừng ở điểm ĐẦU TIÊN đỏ', 'dừng ở điểm cuối cùng'],
+    ['bước 3: không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn', 'chạy bộ kiểm ở ĐẦU NHÁNH ĐÍCH trước để tách lỗi có sẵn', 'dừng lô'],
     ['quay về nhánh lô sau khi kiểm từng điểm', 'luôn quay về nhánh lô', 'ở lại điểm đó'],
     ['ticket gây lỗi vào luồng sửa lại với loại kiem-dot-gop', '`kiem-dot-gop`', '`test`'],
   ]);
-  // Vòng điều phối cũng chặn: nhánh lô đỏ thì không chuyển sang nhánh ticket mới và không giao ticket mới.
+  // Vòng điều phối cũng chặn: nhánh lô đỏ thì không nhận ticket mới.
   const s3 = section(TEXT, 'Bước 3');
-  assert.match(item(s3, 5), /nhánh lô đang đỏ[^\n]*KHÔNG chuyển sang nhánh ticket mới và không giao ticket mới/);
-  // Bước 2 của việc truy lỗi đứng sau bước 1.
-  const blame = item(s5, 6);
+  assert.match(item(s3, 5), /nhánh lô đang đỏ[^\n]*KHÔNG nhận ticket mới/);
+  // Bước 2 của việc truy lỗi đứng sau bước 1, bước 3 đứng sau bước 2.
+  const blame = item(s5, 4);
   assert.ok(blame.indexOf('1. Đối chiếu') < blame.indexOf('2. Không chỉ ra được'));
+  assert.ok(blame.indexOf('2. Không chỉ ra được') < blame.indexOf('3. Lượt cuối đỏ mà KHÔNG ticket nào khớp'));
 });
 
 test('loại trượt kiem-dot-gop có trong công cụ, được nêu ở mục đo, ở bước trượt và ở bước truy lỗi; ticket gây lỗi ghi lại dang-chay', () => {
@@ -222,8 +225,8 @@ test('loại trượt kiem-dot-gop có trong công cụ, được nêu ở mục
   assert.ok(section(TEXT, 'Bước 6').includes('`kiem-dot-gop`'));
   // Lời dặn cập nhật nhánh ticket theo nhánh lô khi xung đột hoặc kiểm đợt gộp đỏ nay do công cụ sinh (đầu ra dạng sua-lai, canh ở
   // lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs); văn bản chỉ nêu lý do truyền cho loại kiem-dot-gop.
-  assert.match(section(TEXT, 'Bước 6'), /Kiểm đợt gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
-  const blame = item(section(TEXT, 'Bước 5'), 6);
+  assert.match(section(TEXT, 'Bước 6'), /Lượt kiểm đầy đủ cuối lô đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
+  const blame = item(section(TEXT, 'Bước 5'), 4);
   assert.match(blame, /ghi lại `--trang-thai dang-chay --nhanh "ticket\/<f>\/<NN>"`/);
   // Ticket hỏng vì kiểm đợt gộp được gỡ khỏi nhánh lô bằng đảo commit gộp, hook vẫn chạy.
   const s6 = section(TEXT, 'Bước 6');
@@ -233,10 +236,12 @@ test('loại trượt kiem-dot-gop có trong công cụ, được nêu ở mục
 });
 
 test('các lệnh git của việc truy lỗi chạy thật: đối chiếu thay đổi từng điểm gộp, kiểm từng điểm rồi quay về nhánh lô, đảo commit gộp của ticket hỏng', (t) => {
-  const blame = item(section(TEXT, 'Bước 5'), 6);
+  const blame = item(section(TEXT, 'Bước 5'), 4);
   const diffCmd = inlineCommand(blame, /diff --name-only "<trước-điểm-gộp>" "<điểm-gộp>"/);
   const detachCmd = inlineCommand(blame, /checkout --detach "<điểm-gộp>"/);
   const backCmd = inlineCommand(blame, /checkout "lo\/<f>"/);
+  const readTargetCmd = inlineCommand(blame, /rev-parse "<đích>"/);
+  const detachTargetCmd = inlineCommand(blame, /checkout --detach "<đầu-đích>"/);
   const revertCmd = inlineCommand(section(TEXT, 'Bước 6'), /revert --no-edit "<trước-điểm-gộp>\.\.<điểm-gộp>"/);
 
   const g = gitSandbox(t);
@@ -259,6 +264,17 @@ test('các lệnh git của việc truy lỗi chạy thật: đối chiếu thay
   assert.equal(lotHead(), p2);
   assert.equal(fs.existsSync(path.join(g.lot, 'three.txt')), false, 'tại điểm gộp của 02 chưa có code của 03');
   assert.equal(fs.existsSync(path.join(g.lot, 'two.txt')), true);
+  g.ok(g.fill(backCmd));
+  assert.equal(lotBranch(), 'lo/feat');
+  assert.equal(lotHead(), p3);
+
+  // Bước 3: bộ kiểm ở đầu nhánh đích: đọc mã commit nhánh đích, tách HEAD của thư mục lô ra đó (nhánh đích không bị đổi), rồi quay về nhánh lô.
+  const targetHead = g.ok(g.fill(readTargetCmd));
+  assert.equal(targetHead, g.ok('git rev-parse main'));
+  g.ok(g.fill(detachTargetCmd, { '<đầu-đích>': targetHead }));
+  assert.equal(lotHead(), targetHead);
+  assert.equal(fs.existsSync(path.join(g.lot, 'one.txt')), false, 'ở đầu nhánh đích chưa có code của lô');
+  assert.equal(g.ok('git rev-parse main'), targetHead, 'nhánh đích không bị đổi');
   g.ok(g.fill(backCmd));
   assert.equal(lotBranch(), 'lo/feat');
   assert.equal(lotHead(), p3);
@@ -318,15 +334,15 @@ test('kết quả đạt và hỏng ghi ticket được kiểm bằng gì (--kie
   }
   // Lệnh ghi dở dang không cần --kiem-bang.
   for (const c of calls.filter((x) => x.status === 'dang-chay' || x.status === 'bi-chan')) assert.ok(!c.flags.includes('--kiem-bang'), `${c.status} không cần --kiem-bang`);
-  const mergeStep = item(section(TEXT, 'Bước 5'), 4);
+  const mergeStep = item(section(TEXT, 'Bước 5'), 1);
   for (const re of [
     /`--kiem-bang` nói ticket được kiểm bằng gì/,
-    /review độc lập ĐẠT/,
+    /review độc lập hoặc review cả lô/,
     /test liên quan agent đã chạy/,
     /`repo\.commitHook` bật và `repo\.hookChecks` có lệnh test/,
-    /commit của agent thành công qua hook, và đó là bằng chứng kiểm của ticket/,
-    /lượt kiểm đầy đủ chạy sau đợt gộp/,
-  ]) assert.match(mergeStep, re, `bước 5 mục 4 thiếu ${re}`);
+    /commit của agent thành công qua hook/,
+    /lượt kiểm đầy đủ sẽ chạy cuối lô, sau khi mọi ticket đã gộp/,
+  ]) assert.match(mergeStep, re, `bước 5 mục 1 thiếu ${re}`);
   assert.match(section(TEXT, 'Đo thời gian và loại lý do trượt'), /`--kiem-bang`: MỘT dòng nói ticket được kiểm bằng gì/);
   // Hàm kiểm đỏ khi lệnh ghi bỏ --kiem-bang.
   assert.ok(!ghiCalls(TEXT.replaceAll(' --kiem-bang "<được kiểm bằng gì>"', '')).find((x) => x.status === 'dat').flags.includes('--kiem-bang'));

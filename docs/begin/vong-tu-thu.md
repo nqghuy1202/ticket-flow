@@ -6,7 +6,7 @@ Mục này nằm giữa bước 7 và bước 8: khi lô hết việc của agen
 
 ## Điều kiện bắt đầu
 
-- Bắt đầu khi bước 3 mục 3 cho phép: có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào chạy, không còn ticket chờ gộp, và lượt kiểm đầy đủ gần nhất xanh (hoặc lô không có lệnh nào để kiểm). Điều kiện này giống nhau ở cả hai chế độ `fullCheckTiming`; ở `cuoi-lo` lượt gần nhất là lượt cuối lô, chưa chạy lượt đó thì chưa vào vòng. Nhánh lô đang đỏ thì chưa vào vòng này.
+- Bắt đầu khi bước 3 mục 3 cho phép: có cờ `done` (sau khi đã ghi hết `bi-chan`), không còn agent nào chạy, không còn ticket chờ gộp, và lượt kiểm đầy đủ gần nhất xanh (hoặc lô không có lệnh nào để kiểm). Lô chỉ có một lượt kiểm đầy đủ, ở cuối lô, nên lượt gần nhất là lượt cuối lô, chưa chạy lượt đó (và review cả lô hay review từng ticket chưa đạt) thì chưa vào vòng. Nhánh lô đang đỏ thì chưa vào vòng này.
 - Mọi việc thử chạy trên nhánh lô, trong worktree lô (đang đứng ở `lo/<f>`, cây sạch); không thử trên checkout chính, không thử trên nhánh đích.
 - Lượt thử đánh số `<lượt>`: lượt đầu là 1; mỗi lần thử lại sau khi ticket sửa gộp thì cộng 1. Chạy lại sau khi bị ngắt giữa vòng: lấy `attempt` lớn nhất trong `scenarios` của `bao-cao-thu --json` cộng 1 (chưa có dòng nào thì 1) và thử lại cả kịch bản đã đạt ở lượt cũ, vì nhánh lô có thể đã đổi. Báo cáo thử đã ghi vòng thử xong (`roundDone` đúng) ở phiên trước và phiên này chưa gộp ticket nào: không thử lại, sang bước 8.
 - Lượt 1 chạy MỌI kịch bản của lô. Lượt sau chỉ chạy kịch bản đang hỏng, mọi kịch bản của ticket sửa vừa gộp và kịch bản của các ticket liên quan: ticket sở hữu kịch bản hỏng, và ticket khai trùng một vùng chạm với ticket sửa.
@@ -174,7 +174,7 @@ Ticket sửa là tệp ticket thường nằm trong `<lô>`, nên đi hết các
 
   `Vùng chạm` lấy từ dòng cùng tên của ticket gây lỗi; `Commit lúc kiểm` là `git -C "<worktree-lô>" rev-parse --short HEAD`; `Sự kiện đã kiểm` do người điều phối tự đọc code trên nhánh lô, không chép từ trí nhớ. Các bước gây lỗi lấy từ chính kịch bản đã hỏng, để vòng thử sau kiểm đúng lỗi đó đã hết. Ticket sửa không ghi đường dẫn tệp ngoài mục `Sự kiện đã kiểm`. Tệp ticket sửa không commit.
 - Chạy ngay, không chờ người duyệt: trạng thái `ready-for-agent`, `Blocked by` là `None`, nên lần hỏi frontier kế tiếp (bước 3) giao nó. Chạy `kiem "<lô>"` (bước 1 mục 5): lô có lỗi thì sửa ticket cho tới khi thoát 0, không giao ticket lỗi.
-- Qua đủ cổng như ticket thường: agent thực hiện, review độc lập, gộp vào nhánh lô, lượt kiểm đầy đủ (bước 3 đến 6), kể cả sửa lại khi trượt. Người điều phối không tự sửa code của nó.
+- Qua đủ cổng như ticket thường: nhận ticket vào worktree riêng, agent thực hiện, nộp ticket, review (cách review do `cach-review` trả lời, bước 5 mục 2), lượt kiểm đầy đủ cuối lô (bước 3 đến 6), kể cả sửa lại khi trượt. Người điều phối không tự sửa code của nó.
 - Thử lại: khi ticket sửa đã gộp và lượt kiểm đầy đủ xanh (bước 3 mục 3 lại cho phép), quay lại mục này với `<lượt>` cộng 1 và thử lại kịch bản hỏng cùng kịch bản của ticket liên quan (mục "Điều kiện bắt đầu"). Ticket sửa hỏng thì lỗi vẫn mở, vòng vẫn đếm nó vào giới hạn.
 - Bổ sung spec: ticket sửa cần hành vi đúng mà spec của lô chưa nói tới (đã cân nhắc, không phải quyết định nghiệp vụ) thì thêm vào CUỐI `<workDir>/<f>/spec.md` một mục, không sửa chữ nào của phần spec đã duyệt:
 
