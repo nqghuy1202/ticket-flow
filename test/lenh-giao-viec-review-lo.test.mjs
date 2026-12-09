@@ -74,6 +74,8 @@ test('review cả lô: in nguyên văn ba ticket cho agent, bỏ mục kết qu�
   assert.match(r.out, /SỐ TICKET ở đầu mỗi dòng tiêu chí/);
   assert.match(r.out, /SỐ TICKET ở mỗi dòng trong khối "Lỗi phải sửa"/);
   assert.match(r.out, /KHÔNG chạy test trong thư mục lô/);
+  assert.match(r.out, /Mỗi ghi chú trong hai khối "Ghi chú sửa ngay" và "Ghi chú để sau" bắt đầu bằng `\[ticket NN\]`/);
+  assert.match(r.out, /ghi "không rõ ticket" thay cho số/);
   assert.ok(!r.out.includes('Spec của tính năng: lô không có spec'), 'lô có spec không được ghi là không có');
 });
 

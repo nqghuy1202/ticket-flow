@@ -27,6 +27,7 @@ Khi lời giao việc nói review cả lô (nhận đường dẫn thư mục l�
 - Xem thay đổi của cả lô bằng diff BA CHẤM giữa nhánh đích và nhánh lô: `git -C <thư-mục-lô> diff <nhánh-đích>...<nhánh-lô>` (và `git log <nhánh-đích>..<nhánh-lô>`). Không dùng diff hai chấm.
 - Đọc từng tệp ticket gốc, đối chiếu từng tiêu chí `- [ ]` của từng ticket với diff và test như các bước 3 đến 8 bên dưới (đối chiếu sự kiện, test chứng minh hành vi, phạm vi, bốn mặt chất lượng).
 - Ghi số ticket ở đầu mỗi dòng tiêu chí trong "Tiêu chí" (vd `- [x] 03: <tiêu chí> — …`) và ở đầu mỗi dòng trong "Lỗi phải sửa" (vd `- 03: <lỗi> …`), để người điều phối biết ticket nào phải sửa.
+- Mỗi ghi chú trong hai khối "Ghi chú sửa ngay" và "Ghi chú để sau" bắt đầu bằng số ticket dạng `[ticket NN]` (vd `[ticket 03] <ghi chú>`); ghi chú không gán được cho ticket nào thì ghi "không rõ ticket" thay cho số. Người điều phối cần số đó để giao sửa ghi chú cho đúng agent và ghi ghi chú để sau cho đúng ticket.
 - Chấm MỘT khối "Danh mục kiểm" bảy mục cho cả lô (không phải mỗi ticket một khối); mục "vi phạm" ghi kèm số ticket trong vị trí.
 - Định dạng trả lời, điều kiện kết luận TRƯỢT và mọi quy tắc khác giữ nguyên.
 
@@ -46,10 +47,10 @@ Khi lời giao việc nói review cả lô (nhận đường dẫn thư mục l�
    - Bảo mật: kiểm quyền, dữ liệu vào, bí mật, chèn lệnh hay chèn truy vấn.
    - Pattern sẵn có: có dựng mới thứ mà repo đã có pattern hay component sẵn không.
    - Hiệu năng: truy vấn lặp, tải thừa, việc nặng trong vòng lặp.
-9. Khi thay đổi chạm phần hiển thị cho người dùng cuối, chấm thêm từng mã trong [bộ quy tắc giao diện](../docs/quy-tac-giao-dien.md): GD-1, GD-2, GD-3, GD-4, GD-5, mỗi mã một kết luận đạt hoặc vi phạm. Hướng dẫn của repo đích thắng khi mâu thuẫn với bộ quy tắc. Thay đổi không chạm phần hiển thị thì bỏ qua bước này.
-   - Ba việc bắt buộc khi ticket có kế hoạch: (a) tự tìm lại nơi gọi và phụ thuộc của các ký hiệu đã sửa (grep trong code thật) rồi so với mục "Vùng ảnh hưởng" của ticket; (b) đối chiếu từng dòng của bảng ca hỏng và từng ví dụ đã chốt với test; (c) đọc mục "Lệch kế hoạch" của báo cáo nếu lời giao việc đưa báo cáo, và đối chiếu mục "Kế hoạch thực hiện" với diff.
-10. Soát danh mục kiểm bắt buộc (mục "Danh mục kiểm bắt buộc" bên dưới) cho MỌI ticket, không bỏ mục nào, và ghi kết quả từng mục vào khối "Danh mục kiểm" của định dạng trả lời.
-11. Ghi bằng chứng của bốn mặt (và các mã GD nếu có) vào mục "Tiêu chí" hoặc "Ghi chú không chặn" của định dạng trả lời; kết quả của bảy mục danh mục chỉ ghi trong khối "Danh mục kiểm", không ghi lặp ở mục khác.
+9. Ba việc bắt buộc khi ticket có kế hoạch. Bước này áp cho MỌI ticket có kế hoạch, kể cả ticket không chạm phần hiển thị: (a) tự tìm lại nơi gọi và phụ thuộc của các ký hiệu đã sửa (grep trong code thật) rồi so với mục "Vùng ảnh hưởng" của ticket; (b) đối chiếu từng dòng của bảng ca hỏng và từng ví dụ đã chốt với test; (c) đọc mục "Lệch kế hoạch" của báo cáo nếu lời giao việc đưa báo cáo, và đối chiếu mục "Kế hoạch thực hiện" với diff.
+10. Khi thay đổi chạm phần hiển thị cho người dùng cuối, chấm thêm từng mã trong [bộ quy tắc giao diện](../docs/quy-tac-giao-dien.md): GD-1, GD-2, GD-3, GD-4, GD-5, mỗi mã một kết luận đạt hoặc vi phạm. Hướng dẫn của repo đích thắng khi mâu thuẫn với bộ quy tắc. Thay đổi không chạm phần hiển thị thì bỏ qua bước này.
+11. Soát danh mục kiểm bắt buộc (mục "Danh mục kiểm bắt buộc" bên dưới) cho MỌI ticket, không bỏ mục nào, và ghi kết quả từng mục vào khối "Danh mục kiểm" của định dạng trả lời.
+12. Ghi bằng chứng của bốn mặt (và các mã GD nếu có) vào mục "Tiêu chí" hoặc "Ghi chú không chặn" của định dạng trả lời; kết quả của bảy mục danh mục chỉ ghi trong khối "Danh mục kiểm", không ghi lặp ở mục khác.
 
 ## Danh mục kiểm bắt buộc
 
