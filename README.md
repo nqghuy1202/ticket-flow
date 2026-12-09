@@ -1,5 +1,7 @@
 # ticket-flow
 
+**Ngôn ngữ / Languages:** Tiếng Việt (bên dưới) · [English](#english)
+
 Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec (việc chỉ chạm một vùng đi đường nhanh, chỉ một ticket), chia ticket theo chức năng, giao các ticket không đụng vùng cho agent chạy song song, mỗi ticket một worktree riêng, có cổng kiểm hai tầng (từng ticket qua commit và review độc lập; cả lô qua một lượt kiểm đầy đủ ở cuối lô), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
 **Phiên bản hiện tại:** 0.7.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
@@ -159,3 +161,94 @@ Ngoài các quy tắc chung, mỗi phần có test riêng trong `test/` (lệnh,
 ## Nguồn và giấy phép
 
 Skill `grilling`, `to-spec`, `to-tickets` và hai tệp mô tả tracker, nhãn đi kèm được chép từ [`mattpocock/skills`](https://github.com/mattpocock/skills) (commit `5beb35b`, giấy phép MIT), có sửa để đọc cấu hình của gói. Mỗi skill giữ tệp giấy phép ([grilling](skills/grilling/LICENSE), [to-spec](skills/to-spec/LICENSE), [to-tickets](skills/to-tickets/LICENSE)) và mục `ticket-flow` ở cuối tệp ghi nguồn cùng danh sách thay đổi. Chi tiết ở mục "Nguồn và giấy phép" của [hướng dẫn](docs/huong-dan.md).
+
+---
+
+<a id="english"></a>
+
+# ticket-flow (English)
+
+A Claude Code plugin that packages the **grill → spec → ticket → agent → review** workflow. It runs entirely inside a Claude Code session and is shared across all your projects. You describe the work in one line; the plugin interrogates the idea until it is clear (grill), writes a spec (work that touches a single area takes the fast path: one ticket, no spec), splits the work into tickets by feature, hands tickets that do not share an area to agents running in parallel, one worktree per ticket, behind a two-tier gate (each ticket: a clean new commit and an independent review; the whole batch: one full check at the end), merges everything into one shared batch branch, and reports the result honestly. The plugin never pushes and never touches the target branch: shipping code is your decision.
+
+**Current version:** 0.7.0 (declared in `.claude-plugin/plugin.json`; every release bumps that number and the version line of this file together, and the package check fails when they differ).
+
+The detailed guide is written in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md). It covers setup, the ticket format, work kinds, the behaviour-proving test rule, tool-generated assignments, what `/ticket-flow:begin` does, the end-of-batch self-test round, batch metrics, the two review modes, the machine-wide heavy command queue, parallel runs, upgrading, safety, and the checklist before a first batch.
+
+## Install
+
+The plugin lives in a GitHub repository that already contains a plugin marketplace manifest, so it installs through the Claude Code plugin mechanism:
+
+```text
+/plugin marketplace add <owner>/<repo>
+/plugin install ticket-flow@ticket-flow
+```
+
+- `<owner>/<repo>` is the GitHub repository that holds the plugin.
+- Private repository: Claude Code fetches the marketplace with git, using the git credentials already on the machine, and runs git **without interactive prompts** (no password prompt, no passphrase prompt). The credentials must therefore work without typing anything:
+  - HTTPS: run `gh auth login`, then `gh auth setup-git`, so git uses the GitHub CLI credentials.
+  - SSH: the SSH key is added to GitHub, needs no passphrase (or is loaded in `ssh-agent`), and `github.com` is in `known_hosts`.
+- Updating the plugin in one place for every project:
+  - Publisher: every release must **bump `version`** in `.claude-plugin/plugin.json`. Claude Code only delivers a new build when `version` changes; pushing new commits with the same `version` leaves users on the old build.
+  - User: `/plugin marketplace update ticket-flow`, then `/reload-plugins` or open a new session.
+
+Plugin commands are always called with the plugin prefix: `/ticket-flow:<command>`.
+
+## The six-step workflow
+
+| # | Command | What it does |
+|---|---|---|
+| 1 | `/ticket-flow:setup` | Once per project: detects the repository, asks for the test command, target branch and languages; writes `.claude/ticket-flow.json` after you approve. |
+| 2 | `/ticket-flow:start` | Summarises the request in three lines, checks the prerequisites, and grills in rounds (using the `/ticket-flow:grilling` skill). |
+| 3 | `/ticket-flow:to-spec` | Turns the conversation into a spec without interviewing again; you approve it. |
+| 4 | `/ticket-flow:to-tickets` | Splits the work into vertical-slice tickets, each declaring which tickets block it; you approve before files are written. |
+| 5 | `/ticket-flow:begin` | Receives tickets that do not share an area into their own worktrees and runs agents in parallel up to `parallel`, submits and merges them into the batch branch, reviews the whole batch (small batch) or each ticket (large batch), runs one full check at the end through the heavy command queue, records results and timing in the ticket files, and cleans up the worktrees. |
+| 6 | `/ticket-flow:review` | Read-only: reports each ticket, the timing table, the batch summary and the batch time against the batch target (`batchTargetSeconds`), inspects the real changes on the batch branch, and states what could not be verified. |
+
+Each turn of the thinking stage ends with one `Bước tiếp theo: …` ("Next step") line naming the exact command to type next. `to-spec`, `to-tickets` and `grilling` are skills of the plugin and can be called directly like commands.
+
+## A two-feature batch in 10 minutes (0.7.0)
+
+Version 0.7.0 sets a target for the whole batch: about 600 seconds from calling the batch command until the batch branch has passed review and a green full check. The target is only a yardstick; no agent is ever stopped for exceeding it.
+
+- **Fast path and full path:** work that touches one area becomes a single ticket right after the grill, approved once, with no spec; larger work still gets a spec. The grill settles every rule that has a unit, a threshold or a boundary with a numeric example you confirm.
+- **Tickets split by feature:** one ticket per feature, cutting through all layers; a feature is split only when its parts declare disjoint areas.
+- **Parallel runs, one worktree per ticket:** tickets that do not share an area run at the same time, up to `parallel`; `tf-lo nhan-ticket` (receive) and `tf-lo nop-ticket` (submit) fold the coordinator's separate steps into two commands per ticket.
+- **Two review modes:** a batch with at most `batchReviewThreshold` (3) agent tickets gets one whole-batch review, run alongside the full check; a larger batch is reviewed ticket by ticket in the background.
+- **One full check at the end of the batch:** there is no target-branch check before tickets are handed out and no check in the middle of the batch.
+- **Machine-wide heavy command queue:** `tf-lo xep-hang` makes every session on the machine share `heavySlots` slots for heavy commands; the time a batch spends waiting in the queue appears in the batch summary.
+- **Five new configuration fields:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), `heavySlots` (1), `repo.lightCommitGate` (`false`). `parallel` is the number of tickets run at once; `heavySlots` is the number of heavy commands run at once, and the two are independent.
+- **Light commit gate in the target repository:** the commit hook runs a light gate on `ticket/*` branches; the assignment tells the agent to run the related tests and the typecheck once.
+- **Coming from 0.6.0:** run `/ticket-flow:setup` again, set up the light commit gate, then run a real batch.
+
+## Accuracy and self-testing
+
+- **Work kinds and ticket sections:** a ticket declares its work kind (new feature, migration, logic, full sweep, documentation) and carries the sections that kind requires, plus verified facts (checked against the code when the ticket was written, with the commit) and test scenarios; the batch checker rejects tickets with missing sections.
+- **Tests must prove behaviour:** a behaviour criterion needs a test that calls real code; the implementing agent must see the test fail before fixing; the reviewing agent fails a behaviour criterion backed only by a test that greps the source, and answers in one fixed format.
+- **Tool-generated assignments:** the `giao-viec` subcommand of `bin/tf-lo.mjs` builds the assignment from the ticket file and the configuration; the coordinator passes it on verbatim and adds no facts about the code.
+- **End-of-batch self-test round:** when the agents are done, the coordinator runs the test scenarios on the batch branch, records a test report, writes fix tickets for defects the batch caused (at most `maxFixTickets` per error code), and `/ticket-flow:review` reports the outcome.
+- **Fact ledger and stuck detection:** what an agent had to find out by itself goes into a ledger, and a fact confirmed by two tickets enters later assignments; an error seen a third time triggers a nudge, then a flag for a human. An agent is never stopped automatically.
+- **Metrics:** every finished ticket records the time of each stage, the kind and reason of every failed attempt, tool calls, tokens, commits and hook time; the `tong-hop` subcommand and `/ticket-flow:review` aggregate them per batch.
+- **What the plugin does not do:** build a test environment, or change the commit hooks of your project.
+
+## Models per stage
+
+Defaults (the `stages` key in `.claude/ticket-flow.json`):
+
+- Ticket implementing agent (`stages.implementer`): model `claude-sonnet-5-5`, effort `medium`, declared in the agent file `agents/implementer.md`.
+- Ticket reviewing agent (`stages.reviewer`): model `claude-sonnet-5-5`, effort `high`, declared in the agent file `agents/reviewer.md`.
+
+The thinking stage and the coordinator run on the model of the current session. To change a model or an effort level, edit `stages` in `.claude/ticket-flow.json` (or run `/ticket-flow:setup` again). Valid effort levels: `low`, `medium`, `high`, `xhigh`, `max`.
+
+## Running the package checks
+
+Node 22 or later is required. No libraries to install, no network needed. From the repository root:
+
+```sh
+node --test
+```
+
+(`npm test` runs exactly this command.) The checks cover the whole package through shared rules, one file per rule in [`lib/check/rules/`](lib/check/rules/), plus per-feature tests in `test/`.
+
+## Sources and licence
+
+The `grilling`, `to-spec` and `to-tickets` skills and their two bundled tracker and label files are copied from [`mattpocock/skills`](https://github.com/mattpocock/skills) (commit `5beb35b`, MIT licence) and modified to read the plugin configuration. Each skill keeps its licence file ([grilling](skills/grilling/LICENSE), [to-spec](skills/to-spec/LICENSE), [to-tickets](skills/to-tickets/LICENSE)).
