@@ -52,10 +52,10 @@ test('khoá: trường số chỗ song song nay có tác dụng: số nguyên d�
 
 // --- Hành vi mới ---
 
-test('cấu hình mới không ghi gì: 600, 3, thư mục phụ thuộc gốc, typecheck trống, lượt kiểm đầy đủ trống', () => {
+test('cấu hình mới không ghi gì: 180, 3, thư mục phụ thuộc gốc, typecheck trống, lượt kiểm đầy đủ trống', () => {
   const r = resolveConfig(base);
   assert.ok(r.ok, JSON.stringify(r.errors));
-  assert.equal(r.config.ticketTargetSeconds, 600);
+  assert.equal(r.config.ticketTargetSeconds, 180);
   assert.equal(r.config.maxCriteria, 3);
   assert.deepEqual(r.config.depDirs, ['node_modules']);
   assert.equal(r.config.typecheckCommand, '');

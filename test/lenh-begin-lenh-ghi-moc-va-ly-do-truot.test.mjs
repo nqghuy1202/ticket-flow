@@ -167,7 +167,7 @@ test('lệnh mốc, lệnh ghi lần trượt và lệnh ghi kết quả của v
   assert.equal(m.timing?.fix, 60);
   assert.equal(m.timing?.total, 415);
   assert.deepEqual(readFailureReasons(written), [{ kind: 'review', reason: 'thiếu test ca rỗng' }]);
-  assert.ok(!readExtraMetrics(written).overTarget, '415 giây chưa vượt mục tiêu mặc định 420');
+  assert.equal(readExtraMetrics(written).overTarget?.target, 180, '415 giây vượt mục tiêu mặc định 180');
   assert.ok(/^- Các lần trượt: .*thiếu test ca rỗng/m.test(written), 'mục kết quả nêu lý do trượt');
   // Mốc bắt đầu lô do lệnh bắt đầu phiên ghi, mốc gộp cuối do lệnh mốc gộp ghi.
   const marks = JSON.parse(fs.readFileSync(path.join(issues, 'moc-lo.json'), 'utf8'));

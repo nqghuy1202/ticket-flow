@@ -59,6 +59,8 @@ import {
   addRun,
   aggregateMetrics,
   aggregateTurns,
+  aggregateRework,
+  formatReworkSummary,
   formatTurnsSummary,
   buildAssignment,
   agentTickets,
@@ -219,6 +221,16 @@ function resolveMaxCriteria(dir, values) {
   const config = readRepoConfig(dir, values, 'maxCriteria');
   if (config === null) return { maxCriteria: DEFAULTS.maxCriteria, source: 'mặc định' };
   return { maxCriteria: config.maxCriteria, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/**
+ * Mục tiêu thời gian ticket và cổng commit nhẹ của repo cho phần số đo làm lại của `tong-hop` (cùng cách tìm repo như đích của lô).
+ * @returns {{ ticketTargetSeconds: number, lightCommitGate: boolean }}
+ */
+function resolveReworkConfig(dir, values) {
+  const config = readRepoConfig(dir, values, 'ticketTargetSeconds');
+  if (config === null) return { ticketTargetSeconds: DEFAULTS.ticketTargetSeconds, lightCommitGate: DEFAULTS.repo.lightCommitGate };
+  return { ticketTargetSeconds: config.ticketTargetSeconds, lightCommitGate: config.repo?.lightCommitGate === true };
 }
 
 /** Tuỳ chọn cho lệnh-con đọc lô: nguồn của giới hạn số tiêu chí. */
@@ -878,6 +890,9 @@ const COMMANDS = {
       'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
       'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
       '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
+      'Thêm khoá "rework" (cùng cấp "summary") và phần cuối của bản chữ: số ticket sửa trên tổng ticket cho agent và theo từng nguồn (dòng "Nguồn sửa" của ticket), ' +
+      'giây làm lại (chặng sửa lại của ticket thường cộng tổng thời gian của ticket sửa) kèm tỉ lệ trên phần làm, trung vị giây hook mỗi commit so với mục tiêu thời gian ticket ' +
+      '(ticketTargetSeconds của repo, mặc định 180; kèm gợi ý bật repo.lightCommitGate khi dài hơn mục tiêu mà repo chưa khai) và phần review cả lô chia đều cho ticket; số nào chưa có thì "chưa có" (null). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: { ...LIMIT_OPTIONS, dich: { type: 'string' } },
     run({ target: dir, values }) {
@@ -898,6 +913,12 @@ const COMMANDS = {
       const { timeline, error: timelineError } = readTimelineForSummary(dir);
       const batchSummary = aggregateBatch(entries, marks, timeline, targetSeconds);
       const turns = aggregateTurns(entries);
+      const reworkConfig = resolveReworkConfig(dir, values);
+      const rework = aggregateRework(entries, {
+        targetSeconds: reworkConfig.ticketTargetSeconds,
+        lightCommitGate: reworkConfig.lightCommitGate,
+        reviews: marks?.reviews ?? [],
+      });
       return {
         exitCode: 0,
         json: {
@@ -914,6 +935,7 @@ const COMMANDS = {
           summary,
           batch: batchSummary,
           turns,
+          rework,
           marks,
           ...(marksError ? { marksError } : {}),
           ...(timelineError ? { timelineError } : {}),
@@ -922,6 +944,7 @@ const COMMANDS = {
           formatMetricsSummary(summary),
           formatBatchSummary(batchSummary),
           formatTurnsSummary(turns),
+          formatReworkSummary(rework),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
           ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
