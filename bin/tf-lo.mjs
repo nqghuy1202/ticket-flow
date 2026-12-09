@@ -5,7 +5,7 @@
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
 // thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người);
-// 4, 5, 6, 7 = riêng của `nop-ticket`: thiếu commit, còn thay đổi chưa commit, xung đột, hook chặn gộp (mỗi kết quả tự ghi một lần trượt, trừ khi --chi-kiem).
+// 4, 5, 6, 7, 8 = riêng của `nop-ticket`: thiếu commit, còn thay đổi chưa commit, xung đột, hook chặn gộp, kiểm khi nộp đỏ (mỗi kết quả tự ghi một lần trượt, trừ khi --chi-kiem).
 // `nop-ticket` ghi nhánh lô (gộp) và tệp số đo.
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo`, `gop-cuoi`, `lo-xanh`, `bat-dau-review-lo` và `ket-thuc-review-lo` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
@@ -19,7 +19,8 @@ import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
-import { currentBranch, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount } from '../lib/deps/ticket-submit.mjs';
+import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
+import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -1620,7 +1621,10 @@ const COMMANDS = {
       'Nộp lặp ticket đã gộp (nhánh ticket nằm trong nhánh lô và đã có mốc gộp) báo đã gộp từ trước, không gộp lại, không ghi gì, thoát 0. Không có chặng đang mở thì vẫn kiểm và gộp. ' +
       'Thư mục lô không sạch hay không đứng ở nhánh lô, tên tính năng hay số ticket ngoài mẫu, ticket không có trong lô hay chưa có worktree thì thoát 2, không gộp, không ghi lần trượt. ' +
       '--chi-kiem: chỉ kiểm commit và cây sạch (cho lô review từng ticket), trả thieu-commit hay con-thay-doi như trên (cùng mã thoát) hoặc du-dieu-kien (thoát 0), không gộp, không đổi nhánh lô, không ghi gì vào tệp số đo. ' +
-      'Giờ như lệnh-con mo-chang. JSON: "ok", "result", "ticket", "commit" (điểm gộp), "fastForward", "files" (xung đột), "output" (hook).',
+      'Sau khi thấy commit mới: worktree chỉ bẩn vì tệp khớp generatedFilePatterns của cấu hình (ở --checkout-chinh) thì trả chúng về như cũ rồi kiểm tiếp; còn tệp khác thì con-thay-doi như trên. ' +
+      'Rồi kiểm khi nộp: submitTestCommand với các tệp test kê trong kế hoạch và vùng ảnh hưởng của ticket, submitLintCommand với các tệp ticket đã đổi so với nhánh lô (bỏ tệp đã xoá), chạy ở worktree của ticket, dạng danh sách tham số. ' +
+      'Phần nào thoát khác 0, không chạy được, hay tệp test thiếu hoặc thoát ngoài worktree thì kiem-khi-nop-do (thoát 8, in phần cuối đầu ra, ghi MỘT lần trượt loại test, không gộp). Trường lệnh trống hay ticket không kê tệp test thì bỏ phần đó, kết quả ghi rõ ("submitCheck", "notChecked"). Thời gian kiểm nằm trong chặng đang mở. ' +
+      'Giờ như lệnh-con mo-chang. JSON: "ok", "result", "ticket", "commit" (điểm gộp), "fastForward", "files" (xung đột), "output" (hook), "submitCheck".',
     options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'chi-kiem': { type: 'boolean', default: false }, gio: { type: 'string' } },
     run({ target: dir, values }) {
       for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
@@ -1658,7 +1662,8 @@ const COMMANDS = {
         const flat = s.replace(/[\p{Cc}\s]+/gu, ' ').trim();
         return [...flat].length > MAX_FAILURE_REASON ? `${[...flat].slice(0, MAX_FAILURE_REASON - 1).join('')}…` : flat;
       };
-      const at = resolveAt(values);
+      resolveAt(values); // kiểm --gio ngay; giờ thật của lệnh lấy sau khi kiểm khi nộp xong (closeOpen)
+      let at;
       let timeline = readTimelineFile(dir);
       const mergeSpans = timeline?.tickets?.[number]?.phases?.merge ?? [];
       const inLot = orFail(isAncestor(lotDir, location.branch, location.lotBranch)).yes;
@@ -1671,32 +1676,68 @@ const COMMANDS = {
         if (!updated.ok) throw new UsageError(updated.errors.join('; '));
         timeline = updated.timeline;
       };
+      // Đóng chặng đang mở (thực hiện hay sửa lại) vào giờ này; không có chặng mở thì bỏ qua, không phải lỗi. Gọi sau khi kiểm khi nộp
+      // xong để thời gian kiểm nằm trong chặng; gọi lại không đổi gì.
+      const closeOpen = () => {
+        if (onlyCheck) return;
+        at ??= resolveAt(values);
+        for (const phase of ['implement', 'fix']) {
+          const spans = timeline?.tickets?.[number]?.phases?.[phase] ?? [];
+          if (spans.length > 0 && spans[spans.length - 1].end === undefined) apply((existing) => closePhase(existing, { ticket: number, phase, at }, known));
+        }
+      };
       const rejected = (exitCode, result, kind, reason, text, extra = {}) => {
         if (!onlyCheck) {
+          closeOpen();
           apply((existing) => addFailure(existing, { ticket: number, kind, reason: oneLine(reason) }, known));
           writeTimelineFile(dir, timeline);
         }
         return answer(exitCode, result, text, { onlyCheck, ...extra });
       };
-      if (!onlyCheck) {
-        // Đóng chặng đang mở (thực hiện hay sửa lại); không có chặng mở thì bỏ qua, không phải lỗi.
-        for (const phase of ['implement', 'fix']) {
-          const spans = timeline?.tickets?.[number]?.phases?.[phase] ?? [];
-          if (spans.length > 0 && spans[spans.length - 1].end === undefined) apply((existing) => closePhase(existing, { ticket: number, phase, at }, known));
-        }
-      }
 
       if (orFail(newCommitCount(lotDir, location.lotBranch, location.branch)).count === 0) {
         return rejected(4, 'thieu-commit', 'no-commit', `nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}`,
           `Ticket ${name} thiếu commit: nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}. Không gộp.`);
       }
-      const dirty = orFail(dirtyLines(location.worktree)).lines;
+      const mainRoot = path.resolve(values['checkout-chinh']);
+      const configured = (field) => readRepoConfig(dir, { repo: mainRoot }, field)?.[field] ?? DEFAULTS[field];
+      const generated = configured('generatedFilePatterns');
+      let dirty = orFail(dirtyLines(location.worktree)).lines;
+      if (dirty.length > 0 && generated.length > 0) {
+        // Worktree chỉ bẩn vì tệp máy sinh thì trả về như cũ; có một tệp khác thì không trả lại gì.
+        const entries = orFail(dirtyEntries(location.worktree)).entries;
+        if (entries.every((e) => e.restorable && matchesAny(generated, e.path))) {
+          for (const e of entries) orFail(restoreEntry(location.worktree, e));
+          dirty = orFail(dirtyLines(location.worktree)).lines;
+        }
+      }
       if (dirty.length > 0) {
         const list = dirty.map((l) => l.slice(3)).join(', ');
         return rejected(5, 'con-thay-doi', 'no-commit', `worktree còn thay đổi chưa commit: ${list}`,
           `Ticket ${name} còn thay đổi chưa commit hay tệp chưa theo dõi trong ${location.worktree}: ${list}. Không gộp.`);
       }
-      if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).`, { onlyCheck: true });
+
+      const planned = loadBatchFiles(dir).map(({ name: n, content }) => parseTicket(n, content).ticket).find((t) => t.number === number);
+      const testFiles = [...new Set([...(planned?.plan?.testFiles ?? []), ...(planned?.impact?.testFiles ?? [])])];
+      const submit = runSubmitChecks({
+        worktree: location.worktree,
+        testCommand: configured('submitTestCommand'),
+        lintCommand: configured('submitLintCommand'),
+        testFiles,
+        changed: () => changedFiles(location.worktree, location.lotBranch, location.branch),
+      });
+      const notChecked = ['test', 'lint'].map((p) => submit.parts[p]).filter((p) => p.status === 'khong-kiem').map((p) => p.note);
+      const submitText = ['test', 'lint'].map((p) => submit.parts[p].note).filter(Boolean).join('; ');
+      const submitJson = { submitCheck: { test: submit.parts.test, lint: submit.parts.lint } };
+      if (!submit.ok) {
+        const part = submit.failed;
+        const failed = submit.parts[part];
+        return rejected(8, 'kiem-khi-nop-do', 'test', `kiểm khi nộp đỏ (phần ${part}): ${failed.reason}${failed.output ? ` — ${failed.output}` : ''}`,
+          `Ticket ${name}: kiểm khi nộp đỏ ở phần ${part} (${failed.reason}). Không gộp.\n${failed.output ?? ''}`.trimEnd(), { ...submitJson, part });
+      }
+      const checkNote = submitText ? ` Kiểm khi nộp: ${submitText}.` : '';
+      if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).${checkNote}`, { onlyCheck: true, ...submitJson, notChecked });
+      closeOpen();
 
       const merged = mergeTicketBranch(lotDir, location.branch);
       if (!merged.ok && merged.kind === 'error') throw new UsageError(merged.error);
@@ -1713,7 +1754,7 @@ const COMMANDS = {
       apply((existing) => closePhase(existing, { ticket: number, phase: 'merge', at }, known));
       writeTimelineFile(dir, timeline);
       const how = merged.fastForward ? 'tua nhanh' : 'gộp thường (có commit gộp)';
-      return answer(0, 'da-gop', `Đã gộp ticket ${name} vào ${location.lotBranch} (${how}). Điểm gộp: ${merged.commit}`, { commit: merged.commit, fastForward: merged.fastForward });
+      return answer(0, 'da-gop', `Đã gộp ticket ${name} vào ${location.lotBranch} (${how}). Điểm gộp: ${merged.commit}${checkNote}`, { commit: merged.commit, fastForward: merged.fastForward, ...submitJson, notChecked });
     },
   },
   treo: {
