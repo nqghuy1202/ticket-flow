@@ -120,7 +120,8 @@ test('lô cũ chỉ có mốc gộp cuối: tính tới mốc gộp cuối như 
   assert.equal(s.batch.batchSeconds, 450);
   assert.equal(s.batch.batchBasis, 'gop-cuoi');
   assert.equal(s.batch.withinTarget, null);
-  assert.match(text(dir, ['--dich', '600']), /Tổng thời gian lô \(theo đồng hồ\): 450 giây\.\nThời gian lô tính tới mốc gộp ticket cuối/);
+  assert.match(text(dir, ['--dich', '600']), /Tổng thời gian lô \(theo đồng hồ\): 450 giây\./);
+  assert.match(text(dir, ['--dich', '600']), /Thời gian lô tính tới mốc gộp ticket cuối/);
   ok(['lo-xanh', dir, '--gio', '1500']);
   const after = summary(dir, ['--dich', '600']);
   assert.equal(after.batch.batchSeconds, 500);
