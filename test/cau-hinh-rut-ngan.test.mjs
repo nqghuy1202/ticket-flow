@@ -42,10 +42,11 @@ test('khoá: lệnh hiện cấu hình của repo cũ có trường số song so
   assert.doesNotMatch(r.stderr, /parallel/);
 });
 
-test('khoá: trường số song song cũ (kể cả giá trị xấu) đọc không lỗi, giá trị bị bỏ qua', () => {
-  for (const parallel of [2, 0, 'x']) {
+test('khoá: trường số chỗ song song nay có tác dụng: số nguyên dương đọc được, giá trị xấu bị từ chối', () => {
+  assert.ok(resolveConfig({ ...base, parallel: 2 }).ok);
+  for (const parallel of [0, 'x']) {
     const r = resolveConfig({ ...base, parallel });
-    assert.ok(r.ok, `parallel=${JSON.stringify(parallel)}: ${JSON.stringify(r.errors)}`);
+    assert.deepEqual(fieldsOf(r), ['parallel'], `parallel=${JSON.stringify(parallel)}`);
   }
 });
 
@@ -59,21 +60,20 @@ test('cấu hình mới không ghi gì: 600, 3, thư mục phụ thuộc gốc, 
   assert.deepEqual(r.config.depDirs, ['node_modules']);
   assert.equal(r.config.typecheckCommand, '');
   assert.deepEqual(r.config.fullCheckCommands, []);
-  assert.equal('parallel' in r.config, false);
-  assert.equal(KNOWN_KEYS.includes('parallel'), false);
+  assert.equal(r.config.parallel, 1);
+  assert.equal(KNOWN_KEYS.includes('parallel'), true);
 });
 
-test('cấu hình mới: lệnh hiện cấu hình không in trường số song song, có in ba trường mới', (t) => {
+test('cấu hình mới: lệnh hiện cấu hình in ba trường mới', (t) => {
   const root = tempRepo({ targetBranch: 'main' });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const text = run(['show', '--repo', root], os.tmpdir());
   assert.equal(text.status, 0, text.stderr);
-  assert.doesNotMatch(text.stdout, /parallel/);
   assert.match(text.stdout, /^depDirs: \["node_modules"\] {2}\(mặc định\)$/m);
   assert.match(text.stdout, /^typecheckCommand: \(trống\)/m);
   assert.match(text.stdout, /^fullCheckCommands: \[\]/m);
   const json = JSON.parse(run(['show', '--json', '--repo', root], os.tmpdir()).stdout);
-  assert.equal('parallel' in json, false);
+  assert.equal(json.parallel, 1);
 });
 
 test('cấu hình cũ đã ghi mục tiêu và giới hạn tiêu chí giữ nguyên giá trị', () => {
@@ -114,12 +114,12 @@ test('kiểm kiểu ba trường mới: sai thì lỗi nêu đúng tên trườn
   assert.ok(good.ok, JSON.stringify(good.errors));
 });
 
-test('--set đặt được ba trường mới qua lệnh write; đặt parallel bị từ chối như khoá lạ', (t) => {
+test('--set đặt được ba trường mới qua lệnh write; khoá lạ bị từ chối', (t) => {
   assert.deepEqual(parseAssignment('typecheckCommand=npx tsc'), { ok: true, key: 'typecheckCommand', value: 'npx tsc' });
   assert.deepEqual(parseAssignment('depDirs=["node_modules","a/node_modules"]'), { ok: true, key: 'depDirs', value: ['node_modules', 'a/node_modules'] });
-  const bad = parseAssignment('parallel=2');
+  const bad = parseAssignment('song-song=2');
   assert.equal(bad.ok, false);
-  assert.match(bad.error, /khoá lạ "parallel"/);
+  assert.match(bad.error, /khoá lạ "song-song"/);
 
   const root = tempRepo({ targetBranch: 'main', testCommand: 'npm test' });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -133,9 +133,9 @@ test('--set đặt được ba trường mới qua lệnh write; đặt parallel
   assert.deepEqual(written.depDirs, ['node_modules', 'svc/node_modules']);
   assert.deepEqual(written.fullCheckCommands, ['npm run lint', 'npm test']);
 
-  const rejected = run(['write', '--repo', root, '--set', 'parallel=2'], os.tmpdir());
+  const rejected = run(['write', '--repo', root, '--set', 'song-song=2'], os.tmpdir());
   assert.equal(rejected.status, 2);
-  assert.match(rejected.stderr, /khoá lạ "parallel"/);
+  assert.match(rejected.stderr, /khoá lạ "song-song"/);
 });
 
 test('tf-lo --help không in "undefined" (mô tả frontier không còn dùng DEFAULTS.parallel)', () => {
@@ -144,7 +144,6 @@ test('tf-lo --help không in "undefined" (mô tả frontier không còn dùng DE
   assert.match(r.stdout + r.stderr, /không có thì 3\./);
 });
 
-test('DEFAULTS mới là hằng bất biến, không còn parallel', () => {
-  assert.equal('parallel' in DEFAULTS, false);
+test('DEFAULTS mới là hằng bất biến', () => {
   assert.equal(Object.isFrozen(DEFAULTS.depDirs), true);
 });

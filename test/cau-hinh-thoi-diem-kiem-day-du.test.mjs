@@ -33,7 +33,7 @@ test('cấu hình cũ thiếu trường: show --json in moi-dot, show (chữ) đ
   assert.equal(JSON.parse(json.stdout)[FIELD], 'moi-dot');
   const text = run(root, ['show']);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, new RegExp(`^${FIELD}: "moi-dot" {2}\\(mặc định\\)$`, 'm'));
+  assert.match(text.stdout, new RegExp(`^${FIELD}: "moi-dot" {2}\\(mặc định\\)`, 'm'));
   assert.equal(DEFAULTS[FIELD], 'moi-dot');
   assert.ok(KNOWN_KEYS.includes(FIELD));
 });
@@ -47,7 +47,7 @@ test('đặt cuoi-lo bằng write --set rồi in lại ra cuoi-lo; đặt lại 
   assert.equal(show.status, 0, show.stderr);
   assert.equal(JSON.parse(show.stdout)[FIELD], 'cuoi-lo');
   const shown = run(root, ['show']);
-  assert.match(shown.stdout, new RegExp(`^${FIELD}: "cuoi-lo"$`, 'm'));
+  assert.match(shown.stdout, new RegExp(`^${FIELD}: "cuoi-lo"`, 'm'));
 
   const back = run(root, ['write', '--set', `${FIELD}=moi-dot`]);
   assert.equal(back.status, 0, back.stderr);

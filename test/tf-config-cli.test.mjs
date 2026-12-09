@@ -57,7 +57,7 @@ test('cấu hình sai: thoát mã 2, lỗi nêu tên trường', (t) => {
   const r = run([], root);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /targetBranch: nhánh đích trống/);
-  assert.doesNotMatch(r.stderr, /parallel/);
+  assert.match(r.stderr, /- parallel: /);
 });
 
 test('propose dò repo mà không ghi; write chỉ ghi khi bản đề xuất hợp lệ', (t) => {

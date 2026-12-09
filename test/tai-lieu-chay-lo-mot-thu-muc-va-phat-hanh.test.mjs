@@ -129,10 +129,7 @@ test('bảng cấu hình nêu ba trường mới và các mặc định mới đ
     assert.equal(cells[2], renderDefault(getPath(DEFAULTS, field)), `${field}: mặc định trong bảng lệch mặc định thật`);
   }
   assert.deepEqual([DEFAULTS.depDirs, DEFAULTS.typecheckCommand, DEFAULTS.fullCheckCommands, DEFAULTS.ticketTargetSeconds, DEFAULTS.maxCriteria], [['node_modules'], '', [], 600, 3]);
-  // `parallel` không còn là trường của cấu hình mới, và hướng dẫn nói nó bị bỏ qua.
-  assert.ok(!KNOWN_KEYS.includes('parallel'));
-  assert.equal(guide.split('\n').filter((l) => l.startsWith('| `parallel`')).length, 0);
-  assert.match(guide, /`parallel`[^\n]*(đã bỏ|bị bỏ qua)/);
+  // Trường `parallel` có tác dụng trở lại từ ticket 01 của lô 10 phút; tài liệu được sửa ở cuối lô.
 });
 
 test('hướng dẫn và README không còn nói mục tiêu 5 đến 7 phút, số song song hay worktree theo từng ticket như hành vi hiện hành', () => {

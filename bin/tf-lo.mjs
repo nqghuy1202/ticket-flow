@@ -218,9 +218,9 @@ const phaseMarks = (name) => `ghi mốc chặng bằng lệnh-con mo-chang và d
  * Truyền một tham số này thì lệnh thoát 2, nêu tên tham số và lời chỉ đó, không ghi gì (xem `main`).
  * Các tham số này không có trong cách dùng.
  */
-const PARALLEL_REMOVED = 'lô chạy trong một thư mục, giao từng ticket một nên không còn số song song';
+const PARALLEL_REMOVED = 'lô chạy trong một thư mục, không còn thư mục riêng cho từng ticket chạy song song';
 const REMOVED_OPTIONS = {
-  frontier: { 'song-song': PARALLEL_REMOVED },
+  frontier: { 'song-song': 'số chỗ song song lấy từ trường parallel của cấu hình, không truyền ở dòng lệnh' },
   'giao-viec': { 'chay-song-song': PARALLEL_REMOVED },
   ghi: {
     'tg-thuc-hien': phaseMarks('thuc-hien'),
@@ -718,9 +718,9 @@ const COMMANDS = {
   frontier: {
     usage: 'frontier <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, vùng chạm: giao từng ticket một, nên tối đa một ticket khi chưa có ticket nào đang chạy và không ticket nào khi đã có; không nhận ticket đụng ' +
-      'ticket đang chạy), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
-      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. --song-song đã bỏ (thoát 2). ' +
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, vùng chạm: tối đa số chỗ song song `parallel` của cấu hình trừ số ticket đang chạy; không nhận ticket đụng ' +
+      'ticket đang chạy hay ticket đã nhận trước trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
+      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. --song-song đã bỏ (thoát 2): số chỗ lấy từ trường parallel của cấu hình. ' +
       'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
       `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
       'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +
@@ -740,7 +740,8 @@ const COMMANDS = {
       }
       // Báo cáo thử hỏng không làm hỏng frontier: coi như vòng thử chưa xong và nói rõ.
       const { report, error: reportError } = readReportFile(dir);
-      const state = batchState(batch.tickets, { selfTestDone: selfTestDone(report) });
+      const parallel = readRepoConfig(dir, values, 'parallel')?.parallel ?? DEFAULTS.parallel;
+      const state = batchState(batch.tickets, { parallel, selfTestDone: selfTestDone(report) });
       return {
         exitCode: 0,
         json: {
