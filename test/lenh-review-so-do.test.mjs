@@ -65,7 +65,9 @@ test('khoá JSON lệnh dựa vào có thật trong đầu ra tong-hop (timing, 
   const s3 = section('Bước 3');
   const [t1, t2] = out.tickets;
   for (const key of ['number', 'file', 'status', 'timing', 'failures']) assert.ok(key in t1, `tong-hop --json thiếu ${key}`);
-  for (const [key] of PHASES) assert.ok(key in t1.timing, `timing thiếu chặng ${key}`);
+  // Dòng cũ không có chặng sửa ghi chú (`notes`): đọc được như trước, chặng đó vắng mặt.
+  for (const [key] of PHASES.filter(([k]) => k !== 'notes')) assert.ok(key in t1.timing, `timing thiếu chặng ${key}`);
+  assert.ok(!('notes' in t1.timing));
   assert.ok('total' in t1.timing);
   for (const key of [...PHASES.map(([k]) => k), 'total', 'timing', 'failures']) assert.ok(s3.includes(`\`${key}\``), `bước 3 thiếu khoá: ${key}`);
   for (const [key] of FAILURE_KINDS) assert.ok(s3.includes(`\`${key}\``), `bước 3 thiếu loại lý do: ${key}`);

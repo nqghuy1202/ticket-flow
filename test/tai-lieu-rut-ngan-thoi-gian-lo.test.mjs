@@ -166,7 +166,7 @@ test('mục tệp số đo nêu đúng tên hai tệp, bốn chặng và đủ c
   assert.ok(s.includes(`\`${TIMELINE_FILE}\``), 'mục nêu tên tệp số đo thật');
   assert.ok(s.includes('`moc-lo.json`'));
   for (const phase of TIMELINE_PHASE_NAMES) assert.ok(s.includes(`\`${phase}\``), `mục thiếu chặng ${phase}`);
-  assert.deepEqual(TIMELINE_PHASE_NAMES, ['thuc-hien', 'review', 'gop', 'sua-lai']);
+  assert.deepEqual(TIMELINE_PHASE_NAMES, ['thuc-hien', 'review', 'gop', 'sua-lai', 'sua-ghi-chu']);
   for (const sub of ['bat-dau-lo', 'gop-cuoi', 'bat-dau-kiem', 'ket-thuc-kiem', 'mo-chang', 'dong-chang', 'mo-cho', 'dong-cho', 'tam-dung', 'chay-tiep', 'ghi-treo', 'ghi-tai-lieu', 'giay-chang']) {
     assert.ok(s.includes(`\`${sub}\``), `mục thiếu lệnh ${sub}`);
     assert.ok(HELP.includes(`  ${sub} <thư-mục-lô>`), `công cụ không còn lệnh con ${sub}`);

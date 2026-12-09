@@ -33,8 +33,11 @@ import {
   TIMELINE_PHASE_NAMES,
   addFailure,
   addHang,
+  addNote,
   addStuck,
   addTurnMetrics,
+  batchNotes,
+  formatBatchNotes,
   STUCK_FORM_NAMES,
   MAX_SIGNATURE_LENGTH,
   closePhase,
@@ -400,7 +403,7 @@ function changePhase(change, verb, { target: dir, values }) {
 function applyTimeline(dir, change) {
   const updated = change(readTimelineFile(dir));
   if (!updated.ok) throw new UsageError(updated.errors.join('; '));
-  return { file: writeTimelineFile(dir, updated.timeline), timeline: updated.timeline };
+  return { file: writeTimelineFile(dir, updated.timeline), timeline: updated.timeline, added: updated.added };
 }
 
 /** Đọc `--diem-kiem` (mã commit, chỉ lưu) và `--phu` (danh sách số ticket cách nhau dấu phẩy); không truyền thì không có. */
@@ -695,8 +698,8 @@ const COMMANDS = {
   'giao-viec': {
     target: 'file',
     usage:
-      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
-      '[--ly-do-truot "…"] [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
+      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
+      '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc, không gọi git, không xem đồng hồ, không gọi mạng. In sẵn lời giao việc ở ba dạng: "thuc-hien" (cho agent thực hiện), ' +
       '"review" (cho agent review), "sua-lai" (cho lượt sửa lại). Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
@@ -704,6 +707,8 @@ const COMMANDS = {
       'cờ Astryx và giao diện web; cấu hình lấy từ --repo hoặc repo chứa tệp ticket, không có thì mặc định) và chỉ dẫn cố định của dạng đó. ' +
       '--worktree là đường dẫn tuyệt đối của thư mục lô nơi agent làm việc. Dạng thực hiện và sửa lại có thêm mục sự kiện đã xác nhận lấy từ sổ sự kiện của repo (bỏ mục khi không có) ' +
       'và lệnh typecheck của cấu hình khi có khai. --chay-song-song đã bỏ (thoát 2). --ly-do-truot là lý do trượt, BẮT BUỘC và chỉ dùng ở dạng "sua-lai": hiện nguyên văn trong khối riêng; thiếu hoặc trống thì thoát 2. ' +
+      '"sua-ghi-chu" (cho lượt sửa các ghi chú không chặn của review): --ghi-chu (BẮT BUỘC ở dạng này, lặp được, mỗi ghi chú một tham số; ghi chú bắt đầu bằng "-" thì viết --ghi-chu=<ghi chú>) ' +
+      'hiện nguyên văn trong khối riêng cùng lời dặn sửa đúng các ghi chú, tạo một commit mới và chạy lại test liên quan; dạng khác truyền --ghi-chu thì thoát 2. ' +
       'Dạng review chỉ nhận worktree và hai nhánh: không có tham số nào để đưa báo cáo của agent thực hiện vào. ' +
       'Phần trích bản đồ theo vùng chạm của ticket tự có khi bản đồ do gói lập (--ban-do, hoặc "ban-do-cap-nhat.md" cạnh thư mục lô, hoặc repo.systemMap) và ticket khai vùng; ' +
       '--trich-them đưa phần trích bản đồ riêng của repo vào, hiện trong khối đánh dấu "Phần người điều phối thêm". ' +
@@ -714,6 +719,7 @@ const COMMANDS = {
       'nhanh-lo': { type: 'string' },
       'nhanh-ticket': { type: 'string' },
       'ly-do-truot': { type: 'string' },
+      'ghi-chu': { type: 'string', multiple: true },
       'trich-them': { type: 'string' },
       'ban-do': { type: 'string' },
       repo: { type: 'string' },
@@ -736,6 +742,9 @@ const COMMANDS = {
         throw new UsageError('Dạng sua-lai cần --ly-do-truot (lý do trượt, không được trống).');
       }
       if (form !== 'sua-lai' && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai.');
+      const notes = values['ghi-chu'] ?? [];
+      if (form === 'sua-ghi-chu' && notes.every((n) => n.trim() === '')) throw new UsageError('Dạng sua-ghi-chu cần ít nhất một --ghi-chu (không được trống).');
+      if (form !== 'sua-ghi-chu' && notes.length > 0) throw new UsageError('--ghi-chu chỉ dùng cho dạng sua-ghi-chu.');
 
       const ticketPath = path.resolve(file);
       const ticketDir = path.dirname(ticketPath);
@@ -762,6 +771,7 @@ const COMMANDS = {
           ticketBranch: values['nhanh-ticket'],
           facts: form === 'review' ? [] : confirmedFacts(ticketDir),
           failureReason: values['ly-do-truot'],
+          notes,
           config,
           configSource: source,
           map,
@@ -910,6 +920,7 @@ const COMMANDS = {
       'Thêm khoá "rework" (cùng cấp "summary") và phần cuối của bản chữ: số ticket sửa trên tổng ticket cho agent và theo từng nguồn (dòng "Nguồn sửa" của ticket), ' +
       'giây làm lại (chặng sửa lại của ticket thường cộng tổng thời gian của ticket sửa) kèm tỉ lệ trên phần làm, trung vị giây hook mỗi commit so với mục tiêu thời gian ticket ' +
       '(ticketTargetSeconds của repo, mặc định 180; kèm gợi ý bật repo.lightCommitGate khi dài hơn mục tiêu mà repo chưa khai) và phần review cả lô chia đều cho ticket; số nào chưa có thì "chưa có" (null). ' +
+      'Thêm khoá "notes" (danh sách { ticket, note }) và dòng "Ghi chú đáng thành ticket" cuối bản chữ: các ghi chú "để sau" ghi bằng ghi-chu-sau, theo số ticket; lô không có ghi chú thì ghi "không có" (danh sách rỗng). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: { ...LIMIT_OPTIONS, dich: { type: 'string' } },
     run({ target: dir, values }) {
@@ -930,6 +941,7 @@ const COMMANDS = {
       const { timeline, error: timelineError } = readTimelineForSummary(dir);
       const batchSummary = aggregateBatch(entries, marks, timeline, targetSeconds);
       const turns = aggregateTurns(entries);
+      const notes = batchNotes(timeline);
       const reworkConfig = resolveReworkConfig(dir, values);
       const rework = aggregateRework(entries, {
         targetSeconds: reworkConfig.ticketTargetSeconds,
@@ -953,6 +965,7 @@ const COMMANDS = {
           batch: batchSummary,
           turns,
           rework,
+          notes,
           marks,
           ...(marksError ? { marksError } : {}),
           ...(timelineError ? { timelineError } : {}),
@@ -962,6 +975,7 @@ const COMMANDS = {
           formatBatchSummary(batchSummary),
           formatTurnsSummary(turns),
           formatReworkSummary(rework),
+          formatBatchNotes(notes),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
           ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
@@ -1074,6 +1088,29 @@ const COMMANDS = {
         exitCode: 0,
         json: { ok: true, dir, file, ticket, turns },
         text: `Đã ghi số đo lượt của ticket ${ticket}; tổng cộng dồn: ${shown} (${file}).`,
+      };
+    },
+  },
+  'ghi-chu-sau': {
+    usage: `ghi-chu-sau <thư-mục-lô> --ticket N --ghi-chu "<một dòng, tối đa ${MAX_FAILURE_REASON} ký tự>" [--json]`,
+    description:
+      `Ghi MỘT ghi chú "để sau" (ghi chú không chặn của review chưa sửa trong ticket) của một ticket vào tệp số đo ${TIMELINE_FILE}; mỗi lần gọi thêm một ghi chú một dòng. ` +
+      `Ghi chú không rỗng, không xuống dòng hay ký tự điều khiển, tối đa ${MAX_FAILURE_REASON} ký tự (như lý do trượt), chỉ được lưu và in, không đem chạy. ` +
+      'Ghi lặp đúng ghi chú đã có của ticket đó thì không thêm dòng (vẫn thoát 0). Ghi chú bắt đầu bằng dấu "-" thì viết --ghi-chu=<ghi chú> (dính liền dấu =). ' +
+      'tong-hop in danh sách "Ghi chú đáng thành ticket" của lô. Ghi chú sai (nêu độ dài nếu quá dài), ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi.',
+    options: { ticket: { type: 'string' }, 'ghi-chu': { type: 'string' } },
+    run({ target: dir, values }) {
+      const ticket = readTicketOption(values);
+      if (values['ghi-chu'] === undefined) throw new UsageError('Cần --ghi-chu "<một dòng ghi chú>".');
+      const note = values['ghi-chu'];
+      const { file, timeline, added } = applyTimeline(dir, (existing) => addNote(existing, { ticket, note }, batchTicketNumbers(dir)));
+      const count = ticketMeasures(timeline, ticket).notes.length;
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, ticket, note, added, notes: count },
+        text: added
+          ? `Đã ghi ghi chú để sau của ticket ${ticket}: ${note} (đã ghi ${count} ghi chú, ${file}).`
+          : `Ghi chú để sau của ticket ${ticket} đã có, không thêm dòng trùng (${count} ghi chú, ${file}).`,
       };
     },
   },

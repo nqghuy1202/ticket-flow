@@ -53,6 +53,7 @@ test('kịch bản: mở 1000 đóng 1300 mở 2000 đóng 2100 chặng thực h
     review: { seconds: null, open: false },
     merge: { seconds: null, open: false },
     fix: { seconds: null, open: false },
+    notes: { seconds: null, open: false },
   });
   const text = run(['giay-chang', dir, '--ticket', '1']);
   assert.equal(text.code, 0, text.stderr);
@@ -80,7 +81,7 @@ test('các chặng và các ticket đo riêng nhau; đóng một lần ra đúng
   assert.deepEqual([one.implement.seconds, one.review.seconds, one.merge.seconds, one.fix.seconds], [null, 45, 10, 200]);
   assert.deepEqual(
     Object.values(seconds(dir, 2)).map((p) => p.seconds),
-    [7, null, null, null],
+    [7, null, null, null, null],
   );
 });
 
@@ -250,9 +251,9 @@ test('chưa có tệp số đo: giay-chang in chưa có cho mọi chặng, khôn
   const dir = makeBatch(t);
   const r = run(['giay-chang', dir, '--ticket', '2']);
   assert.equal(r.code, 0, r.stderr);
-  assert.equal(r.stdout.match(/chưa có/g).length, 4);
+  assert.equal(r.stdout.match(/chưa có/g).length, 5);
   assert.doesNotMatch(r.stdout, /: 0\b/);
-  assert.deepEqual(Object.values(seconds(dir, 2)).map((p) => p.seconds), [null, null, null, null]);
+  assert.deepEqual(Object.values(seconds(dir, 2)).map((p) => p.seconds), [null, null, null, null, null]);
   assert.equal(fs.existsSync(timelinePath(dir)), false);
 });
 
