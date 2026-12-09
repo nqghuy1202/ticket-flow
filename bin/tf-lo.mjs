@@ -4,7 +4,9 @@
 //   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
-// thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người).
+// thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người);
+// 4, 5, 6, 7 = riêng của `nop-ticket`: thiếu commit, còn thay đổi chưa commit, xung đột, hook chặn gộp (mỗi kết quả tự ghi một lần trượt, trừ khi --chi-kiem).
+// `nop-ticket` ghi nhánh lô (gộp) và tệp số đo.
 // Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
 // `nhan-ticket` (worktree và nhánh của ticket, tệp ticket, tệp số đo), `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
@@ -16,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
+import { currentBranch, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount } from '../lib/deps/ticket-submit.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -1444,6 +1447,112 @@ const COMMANDS = {
         json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, text: assignment.text },
         text: assignment.text,
       };
+    },
+  },
+  'nop-ticket': {
+    usage: 'nop-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--chi-kiem] [--gio <epoch giây>] [--json]',
+    description:
+      'Nộp một ticket khi agent báo xong, thay chuỗi lệnh rời: đóng chặng thực hiện hay sửa lại đang mở, kiểm nhánh ticket có commit mới so với nhánh lô và worktree của ticket sạch ' +
+      '(không còn thay đổi chưa commit hay tệp chưa theo dõi), rồi gộp nhánh ticket vào nhánh lô ở <worktree-của-nhánh-lô> (tua nhanh khi được, nhánh lô đã đi tiếp thì gộp thường). ' +
+      'Kết quả là đúng một trong: da-gop (thoát 0, in điểm gộp, ghi mốc gộp: một khoảng chặng gộp của ticket), thieu-commit (thoát 4), con-thay-doi (thoát 5), xung-dot (thoát 6), hook (thoát 7: gộp bị hook của repo chặn). ' +
+      'Bốn kết quả không phải da-gop tự ghi MỘT lần trượt đúng loại (thieu-commit cho hai ca đầu, xung-dot kèm danh sách tệp xung đột, hook kèm đầu ra của hook); xung đột và hook thì huỷ gộp, thư mục lô sạch và nhánh lô ở đầu cũ. ' +
+      'Nộp lặp ticket đã gộp (nhánh ticket nằm trong nhánh lô và đã có mốc gộp) báo đã gộp từ trước, không gộp lại, không ghi gì, thoát 0. Không có chặng đang mở thì vẫn kiểm và gộp. ' +
+      'Thư mục lô không sạch hay không đứng ở nhánh lô, tên tính năng hay số ticket ngoài mẫu, ticket không có trong lô hay chưa có worktree thì thoát 2, không gộp, không ghi lần trượt. ' +
+      '--chi-kiem: chỉ kiểm commit và cây sạch (cho lô review từng ticket), trả thieu-commit hay con-thay-doi như trên (cùng mã thoát) hoặc du-dieu-kien (thoát 0), không gộp, không đổi nhánh lô, không ghi gì vào tệp số đo. ' +
+      'Giờ như lệnh-con mo-chang. JSON: "ok", "result", "ticket", "commit" (điểm gộp), "fastForward", "files" (xung đột), "output" (hook).',
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'chi-kiem': { type: 'boolean', default: false }, gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
+      const feature = path.basename(path.dirname(path.resolve(dir)));
+      const nameProblem = checkTicketNames(feature, values.ticket);
+      if (nameProblem) throw new UsageError(nameProblem);
+      const number = Number(values.ticket);
+      const name = formatTicketNumber(number);
+      for (const [option, label] of [['checkout-chinh', 'checkout chính'], ['thu-muc-lo', 'thư mục lô']]) {
+        if (!fs.existsSync(values[option]) || !fs.statSync(values[option]).isDirectory()) throw new UsageError(`--${option} không phải thư mục (${label}): ${values[option]}`);
+      }
+      const lotDir = path.resolve(values['thu-muc-lo']);
+      const location = ticketLocation({ mainRoot: path.resolve(values['checkout-chinh']), lotDir, feature, number: name });
+      if (location.error) throw new UsageError(location.error);
+      const known = batchTicketNumbers(dir);
+      if (!known.includes(number)) throw new UsageError(`ticket không có trong lô: ${name}`);
+      const onlyCheck = values['chi-kiem'] === true;
+      const orFail = (r) => {
+        if (!r.ok) throw new UsageError(r.error);
+        return r;
+      };
+      if (!orFail(branchExists(lotDir, location.lotBranch)).exists) throw new UsageError(`nhánh lô không tồn tại: ${location.lotBranch}`);
+      if (!fs.existsSync(location.worktree)) throw new UsageError(`ticket ${name} chưa có worktree ${location.worktree} (nhận ticket trước)`);
+      const ticketBranch = orFail(currentBranch(location.worktree)).branch;
+      if (ticketBranch !== location.branch) throw new UsageError(`worktree ${location.worktree} đang ở ${ticketBranch ?? 'HEAD tách rời'}, không phải nhánh ${location.branch}`);
+      if (!onlyCheck) {
+        const lotAt = orFail(currentBranch(lotDir)).branch;
+        if (lotAt !== location.lotBranch) throw new UsageError(`thư mục lô ${lotDir} đang ở ${lotAt ?? 'HEAD tách rời'}, không phải nhánh lô ${location.lotBranch}; không gộp`);
+        const lotDirty = orFail(dirtyLines(lotDir)).lines;
+        if (lotDirty.length > 0) throw new UsageError(`thư mục lô ${lotDir} không sạch (${lotDirty.length} thay đổi), không gộp: ${lotDirty.slice(0, 5).join('; ')}`);
+      }
+
+      const answer = (exitCode, result, text, extra = {}) => ({ exitCode, json: { ok: exitCode === 0, result, ticket: number, ...extra, text }, text });
+      const oneLine = (s) => {
+        const flat = s.replace(/[\p{Cc}\s]+/gu, ' ').trim();
+        return [...flat].length > MAX_FAILURE_REASON ? `${[...flat].slice(0, MAX_FAILURE_REASON - 1).join('')}…` : flat;
+      };
+      const at = resolveAt(values);
+      let timeline = readTimelineFile(dir);
+      const mergeSpans = timeline?.tickets?.[number]?.phases?.merge ?? [];
+      const inLot = orFail(isAncestor(lotDir, location.branch, location.lotBranch)).yes;
+      if (inLot && mergeSpans.some((s) => s.end !== undefined)) {
+        return answer(0, 'da-gop-truoc', `Ticket ${name} đã gộp từ trước (nhánh ${location.branch} nằm trong ${location.lotBranch}); không gộp lại, không ghi thêm gì.`, { alreadyMerged: true });
+      }
+
+      const apply = (change) => {
+        const updated = change(timeline);
+        if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+        timeline = updated.timeline;
+      };
+      const rejected = (exitCode, result, kind, reason, text, extra = {}) => {
+        if (!onlyCheck) {
+          apply((existing) => addFailure(existing, { ticket: number, kind, reason: oneLine(reason) }, known));
+          writeTimelineFile(dir, timeline);
+        }
+        return answer(exitCode, result, text, { onlyCheck, ...extra });
+      };
+      if (!onlyCheck) {
+        // Đóng chặng đang mở (thực hiện hay sửa lại); không có chặng mở thì bỏ qua, không phải lỗi.
+        for (const phase of ['implement', 'fix']) {
+          const spans = timeline?.tickets?.[number]?.phases?.[phase] ?? [];
+          if (spans.length > 0 && spans[spans.length - 1].end === undefined) apply((existing) => closePhase(existing, { ticket: number, phase, at }, known));
+        }
+      }
+
+      if (orFail(newCommitCount(lotDir, location.lotBranch, location.branch)).count === 0) {
+        return rejected(4, 'thieu-commit', 'no-commit', `nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}`,
+          `Ticket ${name} thiếu commit: nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}. Không gộp.`);
+      }
+      const dirty = orFail(dirtyLines(location.worktree)).lines;
+      if (dirty.length > 0) {
+        const list = dirty.map((l) => l.slice(3)).join(', ');
+        return rejected(5, 'con-thay-doi', 'no-commit', `worktree còn thay đổi chưa commit: ${list}`,
+          `Ticket ${name} còn thay đổi chưa commit hay tệp chưa theo dõi trong ${location.worktree}: ${list}. Không gộp.`);
+      }
+      if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).`, { onlyCheck: true });
+
+      const merged = mergeTicketBranch(lotDir, location.branch);
+      if (!merged.ok && merged.kind === 'error') throw new UsageError(merged.error);
+      if (!merged.ok && merged.kind === 'conflict') {
+        const list = merged.files.join(', ');
+        return rejected(6, 'xung-dot', 'conflict', `xung đột ở: ${list}`,
+          `Ticket ${name} xung đột khi gộp vào ${location.lotBranch}, đã huỷ gộp (nhánh lô giữ đầu cũ, thư mục lô sạch). Tệp xung đột: ${list}`, { files: merged.files });
+      }
+      if (!merged.ok) {
+        return rejected(7, 'hook', 'hook', `gộp bị hook của repo chặn: ${merged.output}`,
+          `Ticket ${name}: gộp vào ${location.lotBranch} bị hook của repo chặn, đã huỷ gộp. Đầu ra của hook:\n${merged.output}`, { output: merged.output });
+      }
+      apply((existing) => openPhase(existing, { ticket: number, phase: 'merge', at }, known));
+      apply((existing) => closePhase(existing, { ticket: number, phase: 'merge', at }, known));
+      writeTimelineFile(dir, timeline);
+      const how = merged.fastForward ? 'tua nhanh' : 'gộp thường (có commit gộp)';
+      return answer(0, 'da-gop', `Đã gộp ticket ${name} vào ${location.lotBranch} (${how}). Điểm gộp: ${merged.commit}`, { commit: merged.commit, fastForward: merged.fastForward });
     },
   },
   treo: {
