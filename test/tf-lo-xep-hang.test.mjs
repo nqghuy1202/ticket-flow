@@ -37,7 +37,7 @@ function runAsync(argv) {
 const stamp = (file, ms) => [
   NODE,
   '-e',
-  `const fs=require('fs');const s=Date.now();setTimeout(()=>{fs.writeFileSync(process.argv[1],s+' '+Date.now())},${ms})`,
+  `const fs=require('node:fs');const s=Date.now();setTimeout(()=>{fs.writeFileSync(process.argv[1],s+' '+Date.now())},${ms})`,
   file,
 ];
 const readStamp = (file) => fs.readFileSync(file, 'utf8').split(' ').map(Number);
@@ -146,7 +146,7 @@ test('số chỗ không hợp lệ: từ chối, thoát 2, không chạy lệnh'
   const base = tmp(t);
   const marker = path.join(base, 'da-chay');
   for (const bad of ['0', '-1', 'abc', '1.5', '']) {
-    const r = runSync(args(path.join(base, 'khoa'), bad, [NODE, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)},'x')`]));
+    const r = runSync(args(path.join(base, 'khoa'), bad, [NODE, '-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)},'x')`]));
     assert.equal(r.status, 2, `--so-cho ${JSON.stringify(bad)}`);
     assert.match(r.stderr, /--so-cho/);
   }
@@ -159,7 +159,7 @@ test('thư mục khoá không ghi được: báo lỗi nêu đường dẫn, tho
   fs.writeFileSync(file, 'x');
   const lock = path.join(file, 'khoa'); // cha là tệp: không tạo được
   const marker = path.join(base, 'da-chay');
-  const r = runSync(args(lock, 1, [NODE, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)},'x')`]));
+  const r = runSync(args(lock, 1, [NODE, '-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)},'x')`]));
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, new RegExp(lock.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.equal(fs.existsSync(marker), false);
@@ -171,7 +171,7 @@ test('chờ quá thời hạn chờ tối đa: báo hết thời hạn, thoát 7
   const marker = path.join(base, 'da-chay');
   const holder = runAsync(args(lock, 1, [NODE, '-e', 'setTimeout(()=>{},1500)']));
   await new Promise((r) => setTimeout(r, 400));
-  const r = await runAsync(args(lock, 1, [NODE, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)},'x')`], ['--cho-toi-da', '0.3']));
+  const r = await runAsync(args(lock, 1, [NODE, '-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)},'x')`], ['--cho-toi-da', '0.3']));
   assert.equal(r.code, 75);
   assert.match(r.stderr, /Hết thời hạn chờ/);
   assert.equal(fs.existsSync(marker), false);
