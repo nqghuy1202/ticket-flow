@@ -21,6 +21,7 @@ import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
+import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -400,6 +401,18 @@ function applyTimeline(dir, change) {
   const updated = change(readTimelineFile(dir));
   if (!updated.ok) throw new UsageError(updated.errors.join('; '));
   return { file: writeTimelineFile(dir, updated.timeline), timeline: updated.timeline };
+}
+
+/** Đọc `--diem-kiem` (mã commit, chỉ lưu) và `--phu` (danh sách số ticket cách nhau dấu phẩy); không truyền thì không có. */
+function readCoverageOptions(values) {
+  const out = {};
+  if (values['diem-kiem'] !== undefined) out.commit = values['diem-kiem'];
+  if (values.phu !== undefined) {
+    const parts = values.phu.split(',').map((s) => s.trim());
+    if (!parts.every((s) => /^[1-9]\d*$/.test(s))) throw new UsageError(`--phu phải là các số ticket nguyên từ 1 cách nhau dấu phẩy: ${values.phu}`);
+    out.tickets = parts.map(Number);
+  }
+  return out;
 }
 
 /** Đọc `--ticket` (bắt buộc, số nguyên từ 1). */
@@ -1240,11 +1253,18 @@ const COMMANDS = {
     usage: 'lo-xanh <thư-mục-lô> [--gio <epoch giây>] [--json]',
     description:
       `Ghi mốc lô xanh (lượt kiểm đầy đủ cuối xanh và review đã đạt) vào tệp mốc ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
-      'Gọi lại thì mốc sau thay mốc trước. Giờ sai, mốc sớm hơn mốc bắt đầu lô hay tệp mốc hỏng thì thoát 2, không ghi.',
+      'Gọi lại thì mốc sau thay mốc trước. Còn ticket đã gộp chưa nằm trong lượt kiểm xanh nào, hay lượt gần nhất có thông tin phủ bị đỏ thì từ chối (nêu các ticket chưa được phủ); ' +
+      'lô không có lượt nào ghi thông tin phủ (ghi theo cách cũ) thì không kiểm phần này. Giờ sai, mốc sớm hơn mốc bắt đầu lô, bị từ chối hay tệp mốc hỏng thì thoát 2, không ghi.',
     options: { gio: { type: 'string' } },
     run({ target: dir, values }) {
       const at = resolveAt(values);
-      const updated = updateMarks(readMarksForWrite(dir), { greenAt: at });
+      const marks = readMarksForWrite(dir);
+      const coverage = greenCoverage({ merges: marks?.merges ?? [], checks: marks?.fullChecks ?? [] });
+      if (coverage.uncovered.length > 0) {
+        throw new UsageError(`Chưa ghi lô xanh: ticket đã gộp chưa nằm trong lượt kiểm xanh nào: ${coverage.uncovered.join(', ')}.`);
+      }
+      if (coverage.latestRed) throw new UsageError('Chưa ghi lô xanh: lượt kiểm gần nhất bị đỏ.');
+      const updated = updateMarks(marks, { greenAt: at });
       if (!updated.ok) throw new UsageError(updated.errors.join('; '));
       const file = writeMarksFile(dir, updated.marks);
       return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc lô xanh ${at} (${file}).` };
@@ -1283,31 +1303,36 @@ const COMMANDS = {
     },
   },
   'bat-dau-kiem': {
-    usage: 'bat-dau-kiem <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    usage: 'bat-dau-kiem <thư-mục-lô> [--diem-kiem <mã-commit>] [--phu <số,số,...>] [--gio <epoch giây>] [--json]',
     description:
       `Ghi mốc bắt đầu một lượt kiểm đầy đủ (giữ trong tệp số đo ${TIMELINE_FILE} tới khi lượt kết thúc bằng lệnh-con ket-thuc-kiem). ` +
-      'Giờ như lệnh-con bat-dau-lo. Một lượt đang mở (gửi lặp), giờ sai, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì.',
-    options: { gio: { type: 'string' } },
+      'Giờ như lệnh-con bat-dau-lo. --diem-kiem là mã commit được kiểm (chỉ lưu, không đem chạy), --phu là các ticket được lượt này phủ (số cách nhau dấu phẩy); ' +
+      'cả hai lưu cùng lượt, không truyền thì chạy như cũ. Một lượt đang mở (gửi lặp), giờ sai, số ticket không có trong lô, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì.',
+    options: { gio: { type: 'string' }, 'diem-kiem': { type: 'string' }, phu: { type: 'string' } },
     run({ target: dir, values }) {
       const at = resolveAt(values);
-      readMarksForWrite(dir); // tệp mốc hỏng thì không bắt đầu lượt mà không kết thúc được
-      const { file } = applyTimeline(dir, (existing) => startFullCheck(existing, { at }));
-      return { exitCode: 0, json: { ok: true, dir, file, at }, text: `Đã ghi mốc bắt đầu lượt kiểm đầy đủ ${at} (${file}).` };
+      const marks = readMarksForWrite(dir); // tệp mốc hỏng thì không bắt đầu lượt mà không kết thúc được
+      const coverage = readCoverageOptions(values);
+      const input = { at, commit: coverage.commit, tickets: coverage.tickets, merged: coverage.tickets ? (marks?.merges?.length ?? 0) : undefined };
+      const { file } = applyTimeline(dir, (existing) => startFullCheck(existing, input, batchTicketNumbers(dir)));
+      return { exitCode: 0, json: { ok: true, dir, file, at, commit: coverage.commit ?? null, tickets: coverage.tickets ?? null }, text: `Đã ghi mốc bắt đầu lượt kiểm đầy đủ ${at} (${file}).` };
     },
   },
   'ket-thuc-kiem': {
-    usage: 'ket-thuc-kiem <thư-mục-lô> --ket-qua <xanh|do> [--gio <epoch giây>] [--json]',
+    usage: 'ket-thuc-kiem <thư-mục-lô> --ket-qua <xanh|do> [--diem-kiem <mã-commit>] [--phu <số,số,...>] [--gio <epoch giây>] [--json]',
     description:
       `Ghi mốc kết thúc lượt kiểm đầy đủ đang mở kèm kết quả (xanh hoặc do): công cụ tự tính độ dài lượt (giờ kết thúc trừ giờ bắt đầu) ` +
       `và nối lượt vào danh sách lượt kiểm trong ${MARKS_FILE}; lượt đỏ cũng ghi. Giờ như lệnh-con bat-dau-lo. ` +
-      'Chưa có lượt đang mở, kết quả khác xanh/do, giờ sớm hơn mốc bắt đầu lượt, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì ' +
+      '--diem-kiem và --phu như lệnh-con bat-dau-kiem (truyền ở đây thì thắng giá trị đã ghi lúc bắt đầu; không truyền thì giữ giá trị lúc bắt đầu). ' +
+      'Chưa có lượt đang mở, kết quả khác xanh/do, giờ sớm hơn mốc bắt đầu lượt, số ticket không có trong lô, tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì ' +
       '(kiểm xong cả hai tệp rồi mới ghi: tệp mốc trước, rồi xoá mốc mở khỏi tệp số đo).',
-    options: { 'ket-qua': { type: 'string' }, gio: { type: 'string' } },
+    options: { 'ket-qua': { type: 'string' }, gio: { type: 'string' }, 'diem-kiem': { type: 'string' }, phu: { type: 'string' } },
     run({ target: dir, values }) {
       if (values['ket-qua'] === undefined) throw new UsageError('Thiếu --ket-qua (xanh hoặc do).');
       const at = resolveAt(values);
       const marks = readMarksForWrite(dir);
-      const finished = finishFullCheck(readTimelineFile(dir), marks, { at, result: values['ket-qua'] });
+      const coverage = readCoverageOptions(values);
+      const finished = finishFullCheck(readTimelineFile(dir), marks, { at, result: values['ket-qua'], commit: coverage.commit, tickets: coverage.tickets }, batchTicketNumbers(dir));
       if (!finished.ok) throw new UsageError(finished.errors.join('; '));
       const marksFile = writeMarksFile(dir, finished.marks);
       writeTimelineFile(dir, finished.timeline);
@@ -1316,6 +1341,23 @@ const COMMANDS = {
         json: { ok: true, dir, file: marksFile, seconds: finished.seconds, result: finished.result, marks: finished.marks },
         text: `Đã ghi lượt kiểm đầy đủ ${finished.result}, ${finished.seconds} giây (${marksFile}).`,
       };
+    },
+  },
+  'kiem-ke-tiep': {
+    usage: 'kiem-ke-tiep <thư-mục-lô> [--repo <thư-mục-repo>] [--json]',
+    description:
+      `Chỉ đọc: trả lời việc kiểm đầy đủ kế tiếp của lô từ thứ tự gộp và các lượt kiểm đã ghi trong ${MARKS_FILE}, lượt đang mở trong ${TIMELINE_FILE} ` +
+      'và trường fullCheckTiming của cấu hình (--repo, hoặc repo chứa thư mục lô). Một trong: khong-co-gi (kể cả đang có lượt chạy, hay "cuoi-lo" mà còn ticket cho agent chưa gộp), ' +
+      'kiem-nhom (kiểm trạng thái mới nhất của nhánh lô cho các ticket chưa được phủ), tim-thu-pham (kiểm điểm gộp nêu trong "point"), da-co-thu-pham ("culprit" là số ticket; ' +
+      'null là không tìm ra thủ phạm trong nhóm, kiểm nhánh đích). JSON: "kind", "point", "tickets", "culprit", "reason", "timing". Tệp mốc hay tệp số đo hỏng thì thoát 2.',
+    options: { repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const marks = readMarksForWrite(dir) ?? { fullChecks: [] };
+      const timeline = readTimelineFile(dir);
+      const timing = readRepoConfig(dir, values, 'fullCheckTiming')?.fullCheckTiming ?? DEFAULTS.fullCheckTiming;
+      const running = timeline?.fullCheckStartedAt !== undefined ? { tickets: timeline.fullCheckOpen?.tickets } : null;
+      const next = nextCheck({ merges: marks.merges ?? [], checks: marks.fullChecks, running, timing, agentTickets: readAgentTickets(dir).map((t) => t.number).filter((n) => n !== null) });
+      return { exitCode: 0, json: { ok: true, ...next, timing }, text: formatNextCheck(next) };
     },
   },
   'bat-dau-phien': {
@@ -1645,6 +1687,7 @@ const COMMANDS = {
       const known = batchTicketNumbers(dir);
       if (!known.includes(number)) throw new UsageError(`ticket không có trong lô: ${name}`);
       const onlyCheck = values['chi-kiem'] === true;
+      const marksBeforeMerge = onlyCheck ? null : readMarksForWrite(dir); // tệp mốc hỏng thì không gộp (không ghi đè được mục gộp)
       const orFail = (r) => {
         if (!r.ok) throw new UsageError(r.error);
         return r;
@@ -1756,6 +1799,9 @@ const COMMANDS = {
       apply((existing) => openPhase(existing, { ticket: number, phase: 'merge', at }, known));
       apply((existing) => closePhase(existing, { ticket: number, phase: 'merge', at }, known));
       writeTimelineFile(dir, timeline);
+      const marked = updateMarks(marksBeforeMerge, { addMerges: [{ ticket: number, commit: merged.commit }] });
+      if (!marked.ok) throw new UsageError(marked.errors.join('; '));
+      writeMarksFile(dir, marked.marks);
       const how = merged.fastForward ? 'tua nhanh' : 'gộp thường (có commit gộp)';
       return answer(0, 'da-gop', `Đã gộp ticket ${name} vào ${location.lotBranch} (${how}). Điểm gộp: ${merged.commit}${checkNote}`, { commit: merged.commit, fastForward: merged.fastForward, ...submitJson, notChecked });
     },

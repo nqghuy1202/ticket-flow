@@ -74,12 +74,13 @@ test('giá trị sai của từng trường mới: thoát 2, lời báo nêu tê
 
 // ---------- Tiêu chí 3: giá trị cũ của fullCheckTiming ----------
 
-test('fullCheckTiming mang giá trị cũ: đọc được, lệnh xem chữ ghi trường không còn tác dụng', (t) => {
+test('fullCheckTiming có tác dụng trở lại: hai giá trị đọc được, lệnh xem chữ không còn dòng chú "không còn tác dụng"', (t) => {
   for (const value of ['moi-dot', 'cuoi-lo']) {
     const root = tempRepo(t, cfgFile({ fullCheckTiming: value }));
     const r = config(['show'], root);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, new RegExp(`^fullCheckTiming: "${value}".*không còn tác dụng`, 'm'));
+    assert.match(r.out, new RegExp(`^fullCheckTiming: "${value}"`, 'm'));
+    assert.doesNotMatch(r.out, /không còn tác dụng/);
     assert.equal(config(['show', '--json'], root).code, 0);
   }
 });

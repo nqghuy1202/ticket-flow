@@ -181,6 +181,25 @@ test('gộp bị hook của repo chặn: huỷ gộp, lần trượt hook kèm �
   assert.match(list[0].reason, /HOOK-TU-CHOI-GOP/);
 });
 
+test('mỗi lần gộp nối một mục (số ticket và điểm gộp) vào thứ tự gộp trong tệp mốc; nộp lặp không thêm mục; tệp mốc hỏng thì không gộp', (t) => {
+  const env = setup(t);
+  commitIn(env.wt(1), 'm1.txt', 'mot\n');
+  commitIn(env.wt(2), 'm2.txt', 'hai\n');
+  const marksFile = path.join(env.batch, 'moc-lo.json');
+  const first = JSON.parse(nop(env, '1', ['--gio', '2000', '--json']).stdout);
+  const second = JSON.parse(nop(env, '2', ['--gio', '3000', '--json']).stdout);
+  assert.deepEqual(JSON.parse(fs.readFileSync(marksFile, 'utf8')).merges, [{ ticket: 1, commit: first.commit }, { ticket: 2, commit: second.commit }]);
+  assert.equal(nop(env, '1', ['--gio', '9000']).code, 0);
+  assert.equal(JSON.parse(fs.readFileSync(marksFile, 'utf8')).merges.length, 2);
+  const env2 = setup(t);
+  commitIn(env2.wt(1), 'm1.txt', 'mot\n');
+  fs.writeFileSync(path.join(env2.batch, 'moc-lo.json'), '{hỏng');
+  const head = lotHead(env2);
+  assert.equal(nop(env2).code, 2);
+  assert.equal(lotHead(env2), head);
+  assert.equal(fs.readFileSync(path.join(env2.batch, 'moc-lo.json'), 'utf8'), '{hỏng');
+});
+
 test('nộp lặp ticket đã gộp: báo đã gộp từ trước, thoát 0, không gộp lại, không thêm mốc hay lần trượt', (t) => {
   const env = setup(t);
   commitIn(env.wt(1), 'm1.txt', 'mot\n');
