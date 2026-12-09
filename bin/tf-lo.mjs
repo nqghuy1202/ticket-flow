@@ -109,6 +109,9 @@ import {
   finishBatchReview,
   startBatchReview,
   updateMarks,
+  TEST_ENV_ANSWERS,
+  needsTestEnvQuestion,
+  staleLotFlag,
   tickCriteria,
   validateResult,
   writeResult,
@@ -367,6 +370,37 @@ function writeMarksFile(dir, marks) {
 /** Giờ của lệnh ghi mốc: `--gio` (epoch giây, không xem đồng hồ) hoặc giờ hệ thống lúc gọi (làm tròn xuống giây). */
 function resolveAt(values) {
   return values.gio === undefined ? Math.floor(Date.now() / 1000) : parseEpoch('--gio', values.gio);
+}
+
+/**
+ * Nhánh lô `lo/<tính-năng>` đang sau nhánh đích (targetBranch của cấu hình ở `--repo`) bao nhiêu commit. Chỉ git cục bộ, tham số dạng danh sách.
+ * Không có cấu hình, nhánh nào không tồn tại hay git lỗi thì { computed: false, reason }, không coi là 0.
+ */
+function staleLotStatus(dir, values) {
+  const repo = path.resolve(values.repo);
+  const lotBranch = `lo/${path.basename(path.dirname(path.resolve(dir)))}`;
+  let targetBranch;
+  try {
+    targetBranch = readRepoConfig(dir, values, 'targetBranch')?.targetBranch;
+  } catch (err) {
+    return { computed: false, lotBranch, reason: err.message };
+  }
+  if (!targetBranch) return { computed: false, lotBranch, reason: 'cấu hình không có nhánh đích' };
+  for (const name of [lotBranch, targetBranch]) {
+    const has = branchExists(repo, name);
+    if (!has.ok) return { computed: false, lotBranch, targetBranch, reason: has.error };
+    if (!has.exists) return { computed: false, lotBranch, targetBranch, reason: `nhánh không tồn tại: ${name}` };
+  }
+  const counted = newCommitCount(repo, `refs/heads/${lotBranch}`, `refs/heads/${targetBranch}`);
+  if (!counted.ok) return { computed: false, lotBranch, targetBranch, reason: counted.error };
+  return { computed: true, lotBranch, targetBranch, ...staleLotFlag(counted.count) };
+}
+
+/** Dòng báo nhánh lô lỗi thời cho người đọc. */
+function formatStaleLot(stale) {
+  if (!stale.computed) return `Không tính được số commit nhánh lô ${stale.lotBranch} đang sau nhánh đích: ${stale.reason}.`;
+  const line = `Nhánh lô ${stale.lotBranch} đang sau nhánh đích ${stale.targetBranch} ${stale.behind} commit.`;
+  return stale.ask ? `${line} Cần hỏi gộp nhánh đích (${stale.behind} commit).` : line;
 }
 
 /** Số các ticket có trong thư mục lô (từ tên tệp và tiêu đề ticket). */
@@ -1407,7 +1441,7 @@ const COMMANDS = {
       'cho từng ticket có chặng hay khoảng bị đóng và một lần cho cả lô; gián đoạn không tính vào chặng nào. In những gì đã đóng và số giây gián đoạn. ' +
       'Không có gì đang mở thì không ghi gián đoạn (gọi lặp không ghi thêm). Giờ sớm hơn mốc cuối cùng trên đĩa (nêu cả hai mốc), giờ sai, ' +
       'tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì. Mở lại cùng chặng sau đó thành một khoảng mới của chặng đó.',
-    options: { gio: { type: 'string' } },
+    options: { gio: { type: 'string' }, repo: { type: 'string' } },
     run({ target: dir, values }) {
       const at = resolveAt(values);
       const marks = readMarksForWrite(dir);
@@ -1417,11 +1451,58 @@ const COMMANDS = {
       if (started.startedBatch) files.marks = writeMarksFile(dir, started.marks);
       if (started.changedTimeline) files.timeline = writeTimelineFile(dir, started.timeline);
       const { startedBatch, closed, interruption } = started;
+      // Nhánh lô lỗi thời: chỉ từ lần chạy thứ hai của lô và khi có --repo; chỉ git cục bộ, lỗi thì báo không tính được.
+      const stale = startedBatch || values.repo === undefined ? null : staleLotStatus(dir, values);
+      const staleText = stale === null ? '' : `\n${formatStaleLot(stale)}`;
       return {
         exitCode: 0,
-        json: { ok: true, dir, at, startedBatch, closed, interruption, files },
-        text: formatSession(started, at),
+        json: { ok: true, dir, at, startedBatch, closed, interruption, files, ...(stale === null ? {} : { staleLot: stale }) },
+        text: formatSession(started, at) + staleText,
       };
+    },
+  },
+  'hoi-moi-truong-thu': {
+    usage: 'hoi-moi-truong-thu <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. Trả lời lô có cần hỏi chủ dự án về môi trường thử trống không. Cần hỏi ("ask" true) khi cả ba điều đúng: lô có ít nhất một kịch bản thử ' +
+      '(như kich-ban), địa chỉ môi trường thử (testEnv.target) của cấu hình trống (không có tệp cấu hình thì coi là trống), và tệp mốc chưa có câu trả lời "chay-tiep" ' +
+      `(câu trả lời "dung-khai" mà địa chỉ vẫn trống thì vẫn hỏi). Các ca còn lại "ask" false kèm "reason". Tệp mốc cũ không có câu trả lời coi là chưa trả lời. Ghi câu trả lời bằng ghi-tra-loi-moi-truong-thu. ` +
+      'Lô có lỗi thì thoát 1, như kich-ban; tệp mốc hỏng thì thoát 2.',
+    options: LIMIT_OPTIONS,
+    run({ target: dir, values }) {
+      const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      if (!batch.ok) return { exitCode: 1, json: { ok: false, dir, errors: batch.errors }, text: `${formatBatch(batch)}\nSửa lỗi lô trước khi hỏi về môi trường thử.` };
+      const scenarioCount = collectScenarios(batch.tickets).groups.reduce((n, g) => n + g.scenarios.length, 0);
+      const target = readRepoConfig(dir, values, 'testEnv')?.testEnv?.target ?? DEFAULTS.testEnv.target;
+      const existing = readMarksFile(dir);
+      if (existing.error) throw new UsageError(`tệp mốc hiện có không đọc được: ${existing.error}`);
+      const answer = existing.marks?.testEnvAnswer ?? null;
+      const decision = needsTestEnvQuestion({ scenarioCount, target, answer });
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, ...decision, scenarioCount, target, answer },
+        text: decision.ask ? `Cần hỏi về môi trường thử: ${decision.reason}.` : `Không cần hỏi về môi trường thử: ${decision.reason}.`,
+      };
+    },
+  },
+  'ghi-tra-loi-moi-truong-thu': {
+    usage: `ghi-tra-loi-moi-truong-thu <thư-mục-lô> --tra-loi <${TEST_ENV_ANSWERS.join('|')}> [--json]`,
+    description:
+      `Ghi câu trả lời của chủ dự án về môi trường thử trống vào tệp mốc ${MARKS_FILE} (tạo nếu chưa có), đúng một trong hai giá trị: ` +
+      '"chay-tiep" (chạy tiếp và nhận kịch bản chưa thử) hay "dung-khai" (dừng để khai môi trường thử). Ghi lại thì thay câu trả lời cũ; ghi lặp cùng giá trị thì tệp không đổi. ' +
+      'Giá trị khác hay thiếu thì thoát 2, không ghi gì; tệp mốc hỏng thì thoát 2, không ghi đè.',
+    options: { 'tra-loi': { type: 'string' } },
+    run({ target: dir, values }) {
+      const answer = values['tra-loi'];
+      if (!TEST_ENV_ANSWERS.includes(answer)) throw new UsageError(`--tra-loi phải là ${TEST_ENV_ANSWERS.join(' hoặc ')}: ${answer ?? '(thiếu)'}`);
+      const existing = readMarksForWrite(dir);
+      const file = path.join(dir, MARKS_FILE);
+      if (existing?.testEnvAnswer === answer) return { exitCode: 0, json: { ok: true, dir, file, answer, changed: false }, text: `Câu trả lời về môi trường thử đã là ${answer}, giữ nguyên.` };
+      const updated = updateMarks(existing, { testEnvAnswer: answer });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, answer, changed: true }, text: `Đã ghi câu trả lời về môi trường thử: ${answer} (${file}).` };
     },
   },
   'giay-chang': {
