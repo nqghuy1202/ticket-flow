@@ -332,9 +332,9 @@ test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi
     const before = text.indexOf('TRƯỚC lượt kiểm đầy đủ cuối cùng');
     assert.ok(after !== -1 && before !== -1 && after < before, 'bước phải nói sau khi mọi ticket đã gộp rồi trước lượt kiểm đầy đủ cuối cùng');
   }
-  // Lượt cuối: frontier done, không còn agent chạy, không còn ticket chờ nộp; bước này chạy TRƯỚC lượt kiểm duy nhất của lô.
+  // Lượt cuối: frontier done, không còn agent chạy, không còn ticket chờ nộp; bước này chạy TRƯỚC lượt kiểm cuối lô (phủ cả commit tài liệu).
   assert.match(step, /Mọi ticket đã gộp khi frontier có cờ `done`[^\n]*không còn agent nào đang chạy và không còn ticket nào chờ nộp/);
-  assert.match(step, /làm bước này rồi mới chạy lượt kiểm đầy đủ duy nhất của lô/);
+  assert.match(step, /làm bước này rồi mới chạy lượt kiểm đầy đủ cuối lô/);
   // Mục 3 (lượt kiểm đầy đủ) và mục thời điểm trỏ lại: làm mục 6 trước lượt này; mục 6 đứng sau mục lượt kiểm (3)? không: trước lượt, sau review mục 2.
   assert.match(section(TEXT, 'Thời điểm lượt kiểm đầy đủ'), /làm bước đó trước \(bước 5 mục 6\)/);
   assert.ok(s5.indexOf('\n2. Review:') < s5.indexOf('\n6. Cập nhật tài liệu ghép cuối lô'));
@@ -352,7 +352,7 @@ test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi
 const RERUN_CHECK = [
   { label: 'lượt kiểm xanh phải là của chính phiên này', tests: [/lượt kiểm đầy đủ xanh phải là của chính phiên này/, /phiên trước có thể đã bị ngắt giữa lúc gộp và lượt kiểm/] },
   { label: 'phiên này chưa có lượt xanh nào thì chạy một lượt trên nhánh lô trước khi coi lô xong', tests: [/Phiên này chưa có lượt kiểm đầy đủ xanh nào thì trước khi coi lô xong, chạy một lượt kiểm đầy đủ trên nhánh lô/, /kể cả khi không còn ticket nào để gộp/] },
-  { label: 'đỏ thì truy ticket gây lỗi và lô chưa xong', tests: [/đỏ thì truy ticket gây lỗi như bước 5 mục 4/, /lô chưa xong/] },
+  { label: 'đỏ thì hỏi công cụ thủ phạm và lô chưa xong', tests: [/đỏ thì hỏi công cụ thủ phạm như bước 5 mục 4/, /lô chưa xong/] },
   { label: 'không ghi số đo cho ticket nào', tests: [/Lượt này không ghi số đo cho ticket nào/] },
 ];
 
@@ -361,7 +361,7 @@ test('chạy lại lô đã có ticket dat mà phiên này chưa có lượt ki�
   assertDetects(done, RERUN_CHECK, [
     ['lượt kiểm xanh phải là của chính phiên này', 'của chính phiên này', 'của phiên nào cũng được'],
     ['phiên này chưa có lượt xanh nào thì chạy một lượt trên nhánh lô trước khi coi lô xong', 'kể cả khi không còn ticket nào để gộp', 'khi còn ticket để gộp'],
-    ['đỏ thì truy ticket gây lỗi và lô chưa xong', 'đỏ thì truy ticket gây lỗi như bước 5 mục 4', 'đỏ thì bỏ qua'],
+    ['đỏ thì hỏi công cụ thủ phạm và lô chưa xong', 'đỏ thì hỏi công cụ thủ phạm như bước 5 mục 4', 'đỏ thì bỏ qua'],
     ['không ghi số đo cho ticket nào', 'Lượt này không ghi số đo cho ticket nào', ''],
   ]);
   // Điều kiện cũ của mục 3 còn nguyên: lượt cuối xanh đứng trước "sang bước 8".
