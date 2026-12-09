@@ -200,6 +200,17 @@ test('tong-hop --json trên lô mẫu trả đúng tổng thời gian lô, làm,
   assert.equal(r.code, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.batch, {
+    batchBasis: 'gop-cuoi',
+    targetSeconds: 600,
+    withinTarget: null,
+    overTargetSeconds: null,
+    reviewCount: 0,
+    reviewSeconds: null,
+    queueWaitCount: 0,
+    queueWaitSeconds: null,
+    hookSeconds: null,
+    commitCount: null,
+    parallel: false,
     batchSeconds: 3600,
     workSeconds: 1070,
     waitSeconds: 100,

@@ -87,16 +87,13 @@ test('báo cáo có bảng thời gian từng ticket đủ cột chặng, tổng
   assert.match(item, /số lấy nguyên từ `tong-hop`/);
 });
 
-test('báo cáo có phần tổng hợp của lô đủ bốn số liệu, so với mục tiêu 5 đến 7 phút (300 đến 420 giây)', () => {
+test('báo cáo có phần tổng hợp của lô đủ bốn số liệu, không còn ngưỡng 300 và 420 giây', () => {
   const item = reportItem('Tổng hợp của lô');
   assert.match(item, /từ `summary` của `tong-hop`, không tự tính/);
   assert.match(item, /trung bình và trung vị/);
   assert.match(item, /tỉ lệ đạt ngay lượt đầu/);
   assert.match(item, /số lần trượt theo loại/);
-  assert.match(item, /so với mục tiêu: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút \(300 đến 420 giây\)/);
-  assert.match(item, /dưới 300 là nhanh hơn mục tiêu/);
-  assert.match(item, /từ 300 đến 420 là nằm trong mục tiêu/);
-  assert.match(item, /trên 420 là chậm hơn mục tiêu/);
+  assert.doesNotMatch(item, /\b(300|420)\b/);
   assert.match(item, /không kết luận đạt hay trượt mục tiêu khi chưa có số/);
 });
 

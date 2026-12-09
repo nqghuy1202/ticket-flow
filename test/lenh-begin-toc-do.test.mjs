@@ -103,31 +103,26 @@ function inlineCommand(text, re) {
 
 // ---------- Tiêu chí 1: kiểm nhánh đích trước khi giao ----------
 
+// Luồng mới: không còn lượt kiểm nhánh đích trước khi giao ticket; bước 2 mục 4 chỉ đưa nhánh lô lên đầu nhánh đích.
 const TARGET_CHECK = [
-  { label: 'chạy các lệnh của lượt kiểm đầy đủ (danh sách trong cấu hình, trống thì lệnh test cộng lệnh kiểm của hook)', tests: [/các lệnh của lượt kiểm đầy đủ \(mục "Thời điểm lượt kiểm đầy đủ"\)/] },
-  { label: 'chạy trong thư mục lô, không checkout nhánh đích', tests: [/chạy trong thư mục lô \(không checkout nhánh đích\)/] },
-  { label: 'chỉ khi nhánh lô vừa cắt, chưa ticket nào gộp', tests: [/chỉ kiểm khi nhánh lô vừa được cắt/i, /chưa có ticket nào gộp vào/] },
-  { label: 'đỏ thì dừng lô, nêu lệnh nào đỏ kèm đầu ra', tests: [/DỪNG LÔ/, /nêu lệnh nào đỏ kèm phần lỗi của đầu ra/] },
-  { label: 'đỏ thì không giao ticket nào', tests: [/không giao ticket nào/] },
-  { label: 'nhánh lô đã có code ticket thì bỏ qua và nói rõ', tests: [/bỏ qua việc kiểm nhánh đích và nói rõ/] },
+  { label: 'không chạy lượt kiểm nhánh đích trước khi giao', tests: [/KHÔNG chạy lượt kiểm nhánh đích/, /Xong mục này thì sang bước 3 ngay, không chạy lệnh kiểm nào/] },
+  { label: 'chỉ khi nhánh lô vừa cắt, chưa ticket nào gộp', tests: [/chưa có ticket nào gộp vào/] },
+  { label: 'nhánh lô đã có code ticket thì bỏ qua và nói rõ', tests: [/bỏ qua việc đưa nhánh lô lên đầu nhánh đích và nói rõ/] },
+  { label: 'lỗi có sẵn của nhánh đích chỉ tìm ở lượt cuối lô', tests: [/lỗi có sẵn của nhánh đích, nếu có, chỉ được tách ở cuối lô, bước 5 mục 4/] },
 ];
 
-test('lệnh có bước kiểm nhánh đích (lệnh test và lệnh kiểm của hook) trước khi giao, dừng lô khi đỏ', () => {
+test('bước 2 mục 4 không còn kiểm nhánh đích trước khi giao: chỉ đưa nhánh lô lên đầu nhánh đích, lỗi có sẵn tìm ở lượt kiểm cuối lô', () => {
   const s2 = section(TEXT, 'Bước 2');
-  const start = s2.indexOf('4. Kiểm nhánh đích trước khi giao ticket nào');
-  assert.ok(start !== -1, 'Bước 2 thiếu mục kiểm nhánh đích');
+  const start = s2.indexOf('4. Đưa nhánh lô lên đầu nhánh đích, KHÔNG chạy lượt kiểm nhánh đích');
+  assert.ok(start !== -1, 'Bước 2 thiếu mục đưa nhánh lô lên');
   const item = s2.slice(start);
   assertDetects(item, TARGET_CHECK, [
-    ['chạy các lệnh của lượt kiểm đầy đủ (danh sách trong cấu hình, trống thì lệnh test cộng lệnh kiểm của hook)', 'các lệnh của lượt kiểm đầy đủ', 'lệnh test'],
-    ['chạy trong thư mục lô, không checkout nhánh đích', 'không checkout nhánh đích', ''],
-    ['đỏ thì dừng lô, nêu lệnh nào đỏ kèm đầu ra', 'DỪNG LÔ', 'đi tiếp'],
-    ['đỏ thì không giao ticket nào', 'không giao ticket nào', 'giao như thường'],
-    ['nhánh lô đã có code ticket thì bỏ qua và nói rõ', 'bỏ qua việc kiểm nhánh đích và nói rõ', 'kiểm lại'],
+    ['không chạy lượt kiểm nhánh đích trước khi giao', 'KHÔNG chạy lượt kiểm nhánh đích', 'chạy lượt kiểm nhánh đích'],
+    ['nhánh lô đã có code ticket thì bỏ qua và nói rõ', 'bỏ qua việc đưa nhánh lô lên đầu nhánh đích và nói rõ', 'kiểm lại'],
   ]);
-  // Bước kiểm đứng trong bước 2, trước vòng điều phối giao ticket (bước 3).
-  assert.ok(TEXT.indexOf('4. Kiểm nhánh đích trước khi giao ticket nào') < TEXT.indexOf('## Bước 3:'));
-  // Không giao việc, không ghi kết quả trước bước kiểm.
-  const before = TEXT.slice(0, TEXT.indexOf('4. Kiểm nhánh đích trước khi giao ticket nào'));
+  // Bước đứng trong bước 2, trước vòng điều phối giao ticket (bước 3), và không có lệnh test nào trước đó.
+  assert.ok(TEXT.indexOf('4. Đưa nhánh lô lên đầu nhánh đích') < TEXT.indexOf('## Bước 3:'));
+  const before = TEXT.slice(0, TEXT.indexOf('4. Đưa nhánh lô lên đầu nhánh đích'));
   assert.doesNotMatch(before, /--trang-thai dang-chay/);
   // Lệnh thật: dấu hiệu "vừa cắt" là lệnh liệt kê commit của riêng nhánh lô, rỗng ở nhánh lô mới cắt (gộp tua nhanh không có commit gộp).
   assert.match(item, /log --oneline "<đích>\.\.lo\/<f>"` không in dòng nào/);
@@ -182,16 +177,16 @@ test('mọi trường repo.* nhắc trong lệnh là trường cấu hình có t
 
 const GATE = [
   { label: 'gọi agent review', tests: [/`ticket-flow:reviewer`/] },
-  { label: 'review ĐẠT thì gộp', tests: [/`KẾT LUẬN: ĐẠT`: sang bước 5/] },
+  { label: 'review ĐẠT thì nộp và ghi đạt', tests: [/`KẾT LUẬN: ĐẠT`: review từng ticket thì nộp ticket \(bước 4 mục 1\)/] },
   { label: 'review TRƯỢT thì trượt loại review', tests: [/`TRƯỢT`: trượt loại `review`/] },
   { label: 'review không chạy lại đủ bộ test', tests: [/Không chạy lại đủ bộ test: lượt kiểm đầy đủ chạy sau khi gộp vào nhánh lô/] },
 ];
 
 test('cổng kiểm của ticket: review quyết đạt hay trượt, review không chạy đủ bộ test', () => {
-  const s4 = section(TEXT, 'Bước 4');
+  const s4 = section(TEXT, 'Bước 5');
   assertDetects(s4, GATE, [
     ['gọi agent review', '`ticket-flow:reviewer`', 'một agent'],
-    ['review ĐẠT thì gộp', 'sang bước 5', 'xong'],
+    ['review ĐẠT thì nộp và ghi đạt', 'nộp ticket (bước 4 mục 1)', 'xong'],
     ['review không chạy lại đủ bộ test', 'Không chạy lại đủ bộ test', 'Chạy đủ bộ test'],
   ]);
   // Lời giao review không bảo agent review chạy đủ bộ test hay đưa lệnh test đầy đủ.

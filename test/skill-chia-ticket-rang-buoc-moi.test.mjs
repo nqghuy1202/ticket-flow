@@ -25,13 +25,13 @@ test('skill chia ticket có khối ràng buộc về cỡ ticket và giao diện
   assert.ok(!original.includes('maxCriteria') && !original.includes('webUi'), 'phần gốc của skill không được sửa');
 });
 
-test('ràng buộc giới hạn tiêu chí: tối đa maxCriteria, mặc định theo cấu hình, lớn hơn thì tách', () => {
+test('ràng buộc mức gợi ý tiêu chí: tối đa maxCriteria, mặc định theo cấu hình, vượt chỉ cảnh báo', () => {
   const [limit] = bullets;
-  assert.match(limit, /Giới hạn số tiêu chí/);
+  assert.match(limit, /Mức gợi ý số tiêu chí/);
   assert.match(limit, /`ready-for-agent`/);
   assert.match(limit, /tối đa `maxCriteria` tiêu chí/);
   assert.ok(limit.includes(`mặc định ${DEFAULTS.maxCriteria} khi cấu hình không khai`));
-  assert.match(limit, /Lớn hơn thì tách/);
+  assert.match(limit, /vượt thì lệnh kiểm lô của gói chỉ sinh cảnh báo/);
 });
 
 test('câu nhắc giao diện phụ thuộc cấu hình: có khi repo.webUi bật, không thêm khi tắt hay không đổi hiển thị', () => {

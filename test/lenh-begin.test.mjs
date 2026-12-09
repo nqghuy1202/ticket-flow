@@ -157,7 +157,7 @@ test('agent thực hiện có ràng buộc cứng: chỉ sửa trong worktree, k
   const tools = parseTools(data.tools);
   if (tools) for (const t of ['Edit', 'Write']) assert.ok(tools.includes(t), `agent thực hiện cần ${t}`);
   for (const [what, re] of [
-    ['chỉ sửa trong thư mục lô được giao', /Chỉ sửa tệp bên trong thư mục lô được giao/],
+    ['chỉ sửa trong worktree riêng của ticket', /Chỉ sửa tệp bên trong worktree riêng của ticket được giao/],
     ['không push, không đổi nhánh', /không đổi nhánh.*không push/],
     ['không sửa, không bỏ qua hook', /Không sửa hook commit, không bỏ qua hook \(không `--no-verify`/],
     ['ghép tài liệu theo cấu hình', /`repo\.docCoupling`.*với mỗi tệp code đã sửa, tìm tài liệu ghép/],
@@ -198,7 +198,9 @@ test('lệnh gọi CLI của gói qua CLAUDE_PLUGIN_ROOT cho cấu hình, kiểm
   assert.ok(text.includes(plugin('tf-lo.mjs', 'frontier "<lô>" --json')), 'phải hỏi frontier bằng tf-lo frontier');
   const ghi = invocations(text, 'tf-lo.mjs').filter((i) => i.sub === 'ghi');
   const written = new Set(ghi.flatMap((i) => i.statuses));
-  for (const s of ['dang-chay', 'dat', 'hong', 'bi-chan']) assert.ok(written.has(s), `thiếu lệnh ghi trạng thái ${s}`);
+  // `dang-chay` do lệnh nhận ticket ghi, người điều phối không còn lệnh ghi riêng cho nó.
+  for (const s of ['dat', 'hong', 'bi-chan']) assert.ok(written.has(s), `thiếu lệnh ghi trạng thái ${s}`);
+  assert.ok(!written.has('dang-chay') || invocations(text, 'tf-lo.mjs').some((i) => i.sub === 'nhan-ticket'), 'có nhận ticket thì không ghi tay dang-chay');
   // Mỗi kết quả cuối (đạt, hỏng) ghi model đã dùng.
   for (const i of ghi.filter((x) => x.statuses.some((s) => s === 'dat' || s === 'hong'))) {
     assert.ok(i.flags.includes('--model'), `lệnh ghi ${i.statuses} thiếu --model`);
@@ -239,8 +241,8 @@ test('lệnh dừng sớm khi không phải repo git, nhánh đích không có, 
   const missing = s1.split('\n').find((l) => l.includes('Mã thoát 1: repo chưa có cấu hình'));
   assert.ok(missing, 'thiếu nhánh chưa có cấu hình');
   assert.match(missing, /`\/ticket-flow:setup`.*dừng/);
-  assert.match(s1, /Lệnh của lượt kiểm đầy đủ trống.*không có lượt kiểm đầy đủ sau gộp, mỗi ticket chỉ qua cổng commit và review/);
-  assert.doesNotMatch(s1, /`parallel`|`<N>`|số song song/, 'bước 1 không còn tham số số song song');
+  assert.match(s1, /Lệnh của lượt kiểm đầy đủ trống.*không có lượt kiểm đầy đủ cuối lô, lô chỉ qua cổng commit và review/);
+  assert.doesNotMatch(s1, /`<N>`|số song song|--song-song/, 'bước 1 không còn tham số số song song ở dòng lệnh');
   assert.match(s1, /lô mới nhất/);
 });
 
@@ -255,7 +257,7 @@ test('các bước đánh số liên tục 1..8 và kết bằng dòng "Bước 
   assert.match(last, /nhánh ticket giữ lại của ticket hỏng/);
 });
 
-test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); nhánh ticket cắt từ đầu nhánh lô ngay trong thư mục lô, không worktree theo ticket, dựng phụ thuộc bằng lệnh của công cụ', () => {
+test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); mỗi ticket một worktree riêng do lệnh nhận ticket dựng, nhánh cắt từ đầu nhánh lô, dựng phụ thuộc bằng lệnh của công cụ', () => {
   const text = body();
   const s2 = section(text, 'Bước 2');
   assert.match(s2, /git branch "lo\/<f>" "<đích>"/);
@@ -263,16 +265,15 @@ test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); nhán
   assert.match(s2, /KHÔNG làm trên checkout chính/);
   assert.match(s2, /dung-thu-muc-lo "<worktree-lô>" --checkout-chinh "<gốc>"/);
   const s3 = section(text, 'Bước 3');
-  assert.match(s3, /git -C "<worktree-lô>" checkout -b "ticket\/<f>\/<NN>" "lo\/<f>"/);
-  assert.match(s3, /cắt từ ĐẦU NHÁNH LÔ hiện tại/);
-  assert.match(s3, /Không tạo worktree theo ticket/);
-  assert.match(s3, /Phụ thuộc đã dựng ở bước 2 mục 3/);
-  // Luồng một thư mục: không còn worktree theo ticket, không còn số song song, không còn chép phụ thuộc thủ công hay `npm ci`.
-  assert.doesNotMatch(text, /git worktree add -b/);
-  assert.doesNotMatch(text, /`<N>`|số song song|tối đa .{0,5}agent thực hiện cùng lúc/);
+  assert.match(s3, /nhan-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"/);
+  assert.match(s3, /worktree `<worktree>` và nhánh `ticket\/<f>\/<NN>` cắt từ đầu nhánh lô, dựng phụ thuộc, ghi `dang-chay`, mở chặng `thuc-hien`/);
+  assert.match(s3, /Người điều phối không tự tạo worktree, không tự `git checkout -b`/);
+  // Không còn chuỗi lệnh rời của luồng một thư mục, không còn chép phụ thuộc thủ công hay `npm ci`.
+  assert.doesNotMatch(text, /git worktree add -b|checkout -b "ticket/);
+  assert.doesNotMatch(text, /`<N>`|số song song ở|tối đa .{0,5}agent thực hiện cùng lúc/);
   assert.doesNotMatch(text, /nhân bản sang|npm ci/);
-  // Ghi đang chạy trước khi giao agent.
-  assert.ok(s3.indexOf('--trang-thai dang-chay') < s3.indexOf('`ticket-flow:implementer`'));
+  // Nhận ticket (đã ghi đang chạy) trước khi giao agent: lời giao việc là đầu ra của lệnh nhận ticket.
+  assert.ok(s3.indexOf('nhan-ticket "<lô>"') < s3.indexOf('`ticket-flow:implementer`'));
 });
 
 // Lời giao việc không còn do người điều phối tự soạn mà do công cụ sinh (`tf-lo giao-viec`). Văn bản lệnh nêu công cụ đưa gì vào
@@ -293,24 +294,25 @@ test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có
 });
 
 test('cổng kiểm của ticket: review độc lập không kèm hội thoại agent thực hiện, lời giao review do công cụ sinh, kết luận đủ các tiêu đề của agent review (người điều phối không chạy test từng ticket, xem lenh-begin-cong-kiem-hai-tang.test.mjs)', () => {
-  const s4 = section(body(), 'Bước 4');
+  const s4 = section(body(), 'Bước 5');
   assert.match(s4, /`ticket-flow:reviewer`/);
   assert.match(s4, /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
-  assert.match(s4, /lời giao review dạng `review` do công cụ sinh, đưa nguyên đầu ra/);
+  assert.match(s4, /lời giao `review` do công cụ sinh/);
   // So từng ký tự với tệp agent review nằm ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs; ở đây kiểm đủ tiêu đề.
   for (const line of ['KẾT LUẬN: ĐẠT | TRƯỢT', 'Tiêu chí:', 'Đối chiếu sự kiện:', 'Danh mục kiểm:', 'Lỗi phải sửa:', 'Ghi chú không chặn:']) {
     assert.ok(s4.split('\n').includes(line), `định dạng kết luận của lệnh thiếu: ${line}`);
   }
 });
 
-test('đạt thì chuyển về nhánh lô và gộp tua nhanh trong thư mục lô, ghi đạt, rồi lượt kiểm đầy đủ và xoá nhánh ticket; gộp hỏng tính là một lần trượt xung-dot', () => {
+test('nộp ticket bằng một lệnh (công cụ tự gộp, tự ghi trượt), ghi đạt, rồi lượt kiểm đầy đủ cuối lô và dọn nhánh, worktree ticket; gộp hỏng là một lần trượt do công cụ ghi', () => {
+  const s4 = section(body(), 'Bước 4');
   const s5 = section(body(), 'Bước 5');
-  assert.match(s5, /git -C "<worktree-lô>" checkout "lo\/<f>"\n\s+git -C "<worktree-lô>" merge --ff-only "ticket\/<f>\/<NN>"/);
-  assert.doesNotMatch(s5, /merge --no-ff|git worktree remove "<worktree>"/, 'không còn gộp commit gộp hay gỡ worktree theo ticket trong bước 5');
-  assert.match(s5, /Tua nhanh hỏng.*xử lý như MỘT lần trượt \(bước 6\) loại `xung-dot` với lý do là NGUYÊN VĂN đầu ra lỗi/);
-  assert.match(s5, /Lượt kiểm đầy đủ sau đợt gộp/);
-  assert.doesNotMatch(s5, /reset --hard/, 'không còn quay nhánh lô bằng reset sau lượt test từng ticket');
+  assert.match(s4, /nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"/);
+  assert.doesNotMatch(`${s4}\n${s5}`, /merge --ff-only "ticket|merge --no-ff|reset --hard/, 'gộp là việc của lệnh nộp ticket, không còn lệnh git gộp rời');
+  assert.match(s4, /công cụ đã tự ghi lần trượt cho các kết quả không phải `da-gop`/);
+  assert.match(s5, /Lượt kiểm đầy đủ cuối lô/);
   assert.match(s5, /Ghi chú không chặn/);
+  assert.match(s5, /git -C "<worktree-lô>" worktree remove "<worktree>"/);
   assert.match(s5, /git -C "<worktree-lô>" branch -d "ticket\/<f>\/<NN>"/);
   assert.ok(s5.indexOf('--trang-thai dat') < s5.indexOf('branch -d'), 'ghi kết quả trước khi xoá nhánh');
 });
@@ -318,14 +320,15 @@ test('đạt thì chuyển về nhánh lô và gộp tua nhanh trong thư mục 
 test('trượt thì trả lại chính agent thực hiện kèm lý do cụ thể, tối đa maxFixAttempts lần; hết lượt ghi hỏng, giữ nhánh ticket và chuyển về nhánh lô', () => {
   const s6 = section(body(), 'Bước 6');
   assert.match(s6, new RegExp(`\`maxFixAttempts\` của cấu hình \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
-  assert.match(s6, /CHÍNH agent thực hiện đó \(tiếp tục agent cũ bằng công cụ nhắn tin/);
+  assert.match(s6, /CHÍNH agent thực hiện của ticket đó, làm việc trong `<worktree>` của ticket \(tiếp tục agent cũ bằng công cụ nhắn tin/);
   assert.match(s6, /commit MỚI/);
   assert.match(s6, /CHÍNH agent review cũ.*kiểm lại đúng các ca/);
+  assert.match(s6, /Review lại chỉ phần sửa/);
   // Lời dặn "gộp `lo/<f>` vào nhánh ticket, giải xung đột…" không còn do người điều phối viết: nằm trong đầu ra dạng sua-lai,
   // canh bằng đầu ra thật ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs. Ở văn bản chỉ còn lý do truyền cho từng loại trượt.
   assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
   assert.match(s6, /chỉ dẫn của dạng `sua-lai` do công cụ sinh/);
-  assert.match(s6, /ghi hỏng kèm lý do, GIỮ nhánh ticket để người dùng xem lại, rời nhánh ticket như bước 3 mục 6 \(thư mục lô sạch, đứng ở nhánh lô\)/);
+  assert.match(s6, /ghi hỏng kèm lý do, GIỮ nhánh và worktree của ticket để người dùng xem lại \(bước 3 mục 6; thư mục lô sạch, đứng ở nhánh lô\)/);
   assert.match(s6, /--trang-thai hong --sua <số lần đã sửa> --ly-do/);
 });
 
@@ -354,17 +357,20 @@ test('lệnh có giới hạn cứng: không đụng nhánh đích, không push,
   // Không lệnh nào trong lời nhắc push hay ghi vào nhánh đích.
   assert.doesNotMatch(text, /git push/);
   for (const line of text.split('\n').filter((l) => /git .*<đích>/.test(l))) {
-    // Chỉ bốn cách dùng nhánh đích, đều chỉ đọc nhánh đích và chỉ ghi vào nhánh lô: kiểm tồn tại, cắt nhánh lô,
-    // đọc commit của riêng nhánh lô, đưa nhánh lô lên đầu nhánh đích bằng tiến thẳng trong thư mục lô.
+    // Chỉ năm cách dùng nhánh đích, đều chỉ đọc nhánh đích và chỉ ghi vào nhánh lô: kiểm tồn tại, cắt nhánh lô,
+    // đọc commit của riêng nhánh lô, đưa nhánh lô lên đầu nhánh đích bằng tiến thẳng trong thư mục lô, và đọc mã
+    // commit đầu nhánh đích để tách HEAD của thư mục lô ra đó (không checkout nhánh đích).
     assert.match(
       line,
-      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --oneline "<đích>\.\.lo\/<f>"|git -C "<worktree-lô>" merge --ff-only "<đích>"/,
+      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --oneline "<đích>\.\.lo\/<f>"|git -C "<worktree-lô>" merge --ff-only "<đích>"|git -C "<worktree-lô>" rev-parse "<đích>"/,
       `lệnh git đụng nhánh đích: ${line}`,
     );
   }
   for (const line of text.split('\n').filter((l) => l.includes('--no-verify'))) assert.match(line, /[Kk]hông bỏ qua hook/);
-  // Gộp chỉ làm trong worktree lô.
-  for (const line of text.split('\n').filter((l) => /git .*merge /.test(l))) assert.match(line, /git -C "<worktree-lô>" merge /);
+  // Gộp vào nhánh lô chỉ làm trong worktree lô; việc kéo nhánh lô vào nhánh ticket (nhánh lô chỉ được đọc) làm trong worktree riêng của ticket.
+  for (const line of text.split('\n').filter((l) => /git .*merge /.test(l))) {
+    assert.match(line, /git -C "<worktree-lô>" merge |git -C "<worktree>" merge (--no-edit "lo\/<f>"|--abort)/);
+  }
 });
 
 // ---------- Tiêu chí 5: tên agent khớp gói ----------
@@ -455,13 +461,16 @@ function gitSandbox(t, { previousBatch = false } = {}) {
     for (let i = 0; i < commits; i++) ok(`echo ${i} > t${nn}-${i}.txt && git add t${nn}-${i}.txt && git commit -q -m t${nn}-${i}`, wt);
     ok(`git worktree remove "${wt}"`);
   };
-  /** Luồng một thư mục: nhánh ticket cắt ngay trong thư mục lô từ đầu nhánh lô, commit `n` lần rồi về nhánh lô. */
+  /** Luồng nhiều worktree: worktree riêng của ticket (nhánh cắt từ đầu nhánh lô), commit `n` lần; worktree còn nguyên. */
   const ticketInLot = (commits, nn = '01') => {
-    ok(`git -C "${lot}" checkout -q -b ticket/feat/${nn} lo/feat`);
-    for (let i = 0; i < commits; i++) ok(`echo ${i} > t${nn}-${i}.txt && git add t${nn}-${i}.txt && git commit -q -m t${nn}-${i}`, lot);
-    ok(`git -C "${lot}" checkout -q lo/feat`);
+    const wt = path.join(dir, 'repo-worktrees', 'feat', nn);
+    ok(`git worktree add -q -b ticket/feat/${nn} "${wt}" lo/feat`);
+    for (let i = 0; i < commits; i++) ok(`echo ${i} > t${nn}-${i}.txt && git add t${nn}-${i}.txt && git commit -q -m t${nn}-${i}`, wt);
+    return wt;
   };
-  return { repo, lot, sh, ok, fill, ticketBranch, ticketInLot };
+  /** Gộp tua nhanh nhánh ticket vào nhánh lô, việc mà lệnh nộp ticket làm (đã có test thật ở lenh-begin-luong-nhieu-worktree.test.mjs). */
+  const merge = (nn = '01') => ok(`git -C "${lot}" merge -q --ff-only ticket/feat/${nn}`);
+  return { repo, lot, sh, ok, fill, ticketBranch, ticketInLot, merge };
 }
 
 test('nợ (a): xoá nhánh ticket sau gộp chạy trong thư mục lô; chạy ở checkout chính thì git từ chối (chạy thật trên repo tạm)', (t) => {
@@ -471,14 +480,17 @@ test('nợ (a): xoá nhánh ticket sau gộp chạy trong thư mục lô; chạy
   for (const d of deletes) assert.match(d, /^git -C "<worktree-lô>" branch -d "ticket\/<f>\/<NN>"$/, `xoá nhánh sai chỗ: ${d}`);
 
   const g = gitSandbox(t);
-  g.ticketInLot(1);
-  g.ok(g.fill(lotCommand(/ merge --ff-only "ticket/)));
+  const wt = g.ticketInLot(1);
+  g.merge();
   // Checkout chính đứng ở main: nhánh ticket chưa gộp vào main nên `git branch -d` bị từ chối.
   const wrong = g.sh('git branch -d ticket/feat/01');
   assert.notEqual(wrong.status, 0, 'chạy ở checkout chính lẽ ra phải bị từ chối');
-  assert.match(wrong.out, /not fully merged/);
-  // Lệnh của tài liệu (trong worktree lô) xoá được.
-  g.ok(g.fill(lotCommand(/ branch -d /)));
+  assert.match(wrong.out, /not fully merged|used by worktree/);
+  // Lệnh của tài liệu: gỡ worktree riêng của ticket rồi xoá nhánh, cả hai trong thư mục lô.
+  const fillWt = (c) => g.fill(c).replaceAll('<worktree>', wt);
+  g.ok(fillWt(lotCommand(/ worktree remove "<worktree>"/)));
+  assert.equal(fs.existsSync(wt), false, 'worktree của ticket đã gỡ');
+  g.ok(fillWt(lotCommand(/ branch -d /)));
   assert.equal(g.sh('git rev-parse --verify --quiet refs/heads/ticket/feat/01').status, 1);
 });
 
@@ -517,25 +529,25 @@ test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm tr�
   const item = s3.slice(s3.indexOf('4. Ticket `dang-chay`'), s3.indexOf('5. Với ticket trong'));
   assert.match(item, /mục "Ticket dang-chay còn sót" của tệp chạy lại sau khi bị ngắt/);
   assert.match(item, /KHÔNG giao lại, KHÔNG ghi `hong`/);
-  assert.match(item, /không chạy lệnh test riêng cho ticket\. Ghi `dat`.*đợt kế tiếp của lượt kiểm đầy đủ/);
-  assert.match(item, /Chưa gộp: chuyển vào nhánh ticket dở và giao một agent thực hiện mới/);
+  assert.match(item, /không chạy lệnh test riêng cho ticket\. Ghi `dat`.*lượt kiểm đầy đủ cuối lô phủ nó/);
+  assert.match(item, /Chưa gộp: nhận lại worktree của ticket dở và giao một agent thực hiện mới/);
   // Điều kiện kiểm nằm ở tệp chạy lại: nhánh ticket nằm trong nhánh lô, có commit riêng; không dựa vào thông điệp commit gộp.
   assert.match(RESUME, /merge-base --is-ancestor/);
   assert.doesNotMatch(`${item}\n${RESUME}`, /--grep/);
   assert.match(RESUME, /"<đích>\.\.lo\/<f>"/, 'lô cũ chỉ xét commit gộp của riêng lô này');
-  // Lô cũ còn worktree theo ticket vẫn được nhận.
-  assert.match(RESUME, /## Lô cũ còn worktree theo ticket/);
+  // Lô của bản 0.6.0 (nhánh ticket đứng trong thư mục lô) vẫn được nhận.
+  assert.match(RESUME, /## Lô cũ của bản 0\.6\.0/);
 
-  // Luồng một thư mục (gộp tua nhanh), chạy đúng các lệnh của tệp chạy lại.
+  // Luồng nhiều worktree (gộp tua nhanh), chạy đúng các lệnh của tệp chạy lại.
   const f = gitSandbox(t);
   const mergedFf = mergedCheckFf(f);
-  f.ticketInLot(0);
+  const wt0 = f.ticketInLot(0);
   assert.equal(f.sh(f.fill(lotCommand(/merge-base --is-ancestor/))).status, 0, 'nhánh rỗng nằm trong nhánh lô');
   assert.equal(mergedFf(), false, 'nhánh ticket vừa cắt, chưa commit, chưa gộp');
-  f.ok('git branch -D ticket/feat/01');
+  f.ok(`git worktree remove --force "${wt0}" && git branch -D ticket/feat/01`);
   f.ticketInLot(2);
   assert.equal(mergedFf(), false, 'có commit nhưng chưa tua nhanh vào nhánh lô');
-  f.ok(f.fill(lotCommand(/ merge --ff-only "ticket/)));
+  f.merge();
   assert.equal(mergedFf(), true, 'đã tua nhanh (bị ngắt trước khi ghi dat) thì coi là đã gộp');
   f.ticketInLot(0, '02');
   assert.equal(mergedFf('02'), false, 'ticket 02 cắt sau khi 01 đã gộp, chưa commit: đầu nhánh của nó là điểm gộp của 01, vẫn chưa gộp');
@@ -550,8 +562,8 @@ test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm tr�
   g.ok('git branch -D ticket/feat/01');
   g.ticketBranch(2);
   assert.equal(merged(), false);
-  // Gộp bằng đúng lệnh gộp của tài liệu (bị ngắt trước khi ghi dat): coi là đã gộp.
-  g.ok(g.fill(lotCommand(/ merge --no-ff /)));
+  // Lô cũ gộp bằng commit gộp (bị ngắt trước khi ghi dat): coi là đã gộp.
+  g.ok(g.fill('git -C "<worktree-lô>" merge -q --no-ff "ticket/<f>/<NN>" -m "merge: ticket <NN> <tiêu đề>"'));
   assert.equal(merged(), true);
   // Lô cũ: ticket 02 cắt sau khi 01 đã gộp, chưa commit: đầu nhánh của nó là commit gộp của 01, vẫn "chưa gộp".
   g.ticketBranch(0, '02');
@@ -570,34 +582,22 @@ test('nợ (b): từ lô thứ hai — nhánh đích đã có commit "merge: tic
   g.ok('git branch -D ticket/feat/01');
   g.ticketBranch(1);
   assert.equal(merged(), false);
-  g.ok(g.fill(lotCommand(/ merge --no-ff /)));
+  g.ok(g.fill('git -C "<worktree-lô>" merge -q --no-ff "ticket/<f>/<NN>" -m "merge: ticket <NN> <tiêu đề>"'));
   assert.equal(merged(), true);
 });
 
 test('nợ (c): gộp hỏng do hook (không xung đột) thì merge --abort, tính một lần trượt, đưa nguyên văn lỗi hook (chạy thật với hook chặn)', (t) => {
-  // Gộp của lô cũ (commit gộp) nằm ở mục "Lô cũ còn worktree theo ticket" của tệp chạy lại, lời chính trỏ tới nó.
-  assert.match(section(body(), 'Bước 5'), /mục "Lô cũ còn worktree theo ticket" của tệp chạy lại sau khi bị ngắt/);
-  assert.match(RESUME, /Gộp hỏng mà KHÔNG có xung đột/);
-  assert.match(RESUME, /MỘT lần trượt \(bước 6\) với lý do là NGUYÊN VĂN đầu ra lỗi của hook/);
-  assert.match(RESUME, /Không bỏ qua hook/);
+  // Gộp thêm ticket của lô cũ vẫn do lệnh nộp ticket làm (tự huỷ gộp, tự ghi trượt); tệp chạy lại nói rõ điều đó.
+  assert.match(RESUME, /Gộp thêm ticket của lô cũ vẫn bằng lệnh nộp ticket: lệnh tự huỷ gộp khi xung đột hay hook chặn/);
+  assert.match(RESUME, /không bỏ qua hook, không sửa hook để gộp cho qua/);
+  const s4 = section(body(), 'Bước 4');
+  assert.match(s4, /`hook` \(thoát 7\): gộp bị hook của repo chặn, đã huỷ gộp/);
+  assert.match(s4, /lý do là nguyên văn đầu ra lỗi của hook/);
   const s6 = section(body(), 'Bước 6');
   assert.match(s6, /gộp bị hook chặn/);
   assert.match(s6, /nguyên văn đầu ra lỗi của hook/);
-
-  const g = gitSandbox(t);
-  g.ticketBranch(1);
-  const hook = path.join(g.repo, '.git', 'hooks', 'pre-merge-commit');
-  fs.writeFileSync(hook, '#!/bin/sh\necho "HOOK-CHAN: thiếu tài liệu ghép" >&2\nexit 1\n', { mode: 0o755 });
-  const before = g.ok(`git -C "${g.lot}" rev-parse HEAD`);
-  const merge = g.sh(g.fill(lotCommand(/ merge --no-ff /)));
-  assert.notEqual(merge.status, 0, 'hook phải chặn commit gộp');
-  assert.match(merge.out, /HOOK-CHAN: thiếu tài liệu ghép/, 'đầu ra lệnh gộp chứa nguyên văn lỗi hook');
-  // Không có tệp xung đột: lệnh phân biệt của tài liệu trả rỗng.
-  assert.equal(g.ok(g.fill(lotCommand(/--diff-filter=U/))), '');
-  // Huỷ gộp bằng lệnh của tài liệu: nhánh lô về đúng đầu cũ, cây sạch.
-  g.ok(g.fill(lotCommand(/ merge --abort/)));
-  assert.equal(g.ok(`git -C "${g.lot}" rev-parse HEAD`), before);
-  assert.equal(g.ok(`git -C "${g.lot}" status --porcelain`), '');
+  // Hành vi thật của lệnh nộp ticket khi hook chặn (mã thoát 7, nhánh lô về đầu cũ, cây sạch) nằm ở lenh-begin-luong-nhieu-worktree.test.mjs.
+  assert.ok(t);
 });
 
 test('nợ (d): tổng kết cuối lô đọc kiem --json và mục kết quả để có số lần sửa và model', () => {

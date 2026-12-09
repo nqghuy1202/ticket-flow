@@ -52,14 +52,14 @@ test('skill có ràng buộc khai vùng chạm, nguồn tên vùng là bản đ�
 test('skill chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được', () => {
   const b = bulletOf('Chỉ tách khi chạy song song được');
   assert.ok(b, 'thiếu quy tắc chỉ tách khi chạy song song được');
-  assert.match(b, /chỉ tách một việc thành nhiều ticket khi các phần chạm vùng khác nhau và chạy cùng lúc được/);
+  assert.match(b, /chỉ tách một việc thành nhiều ticket khi hai phần khai vùng chạm rời nhau và chạy cùng lúc được/);
 });
 
-test('skill để các phần nối tiếp trên cùng một vùng chung một ticket, trong giới hạn maxCriteria', () => {
+test('skill để các phần nối tiếp trên cùng một vùng chung một ticket, vượt mức gợi ý maxCriteria chỉ bị cảnh báo', () => {
   const b = bulletOf('Nối tiếp trên cùng một vùng thì chung một ticket');
   assert.ok(b, 'thiếu quy tắc để chung ticket khi nối tiếp trên cùng vùng');
   assert.match(b, /nối tiếp trên cùng một vùng để chung một ticket/);
-  assert.match(b, /không vượt `maxCriteria`/);
+  assert.match(b, /vượt mức gợi ý `maxCriteria` \(chỉ bị cảnh báo\)/);
   assert.match(b, /bị chặn bởi phần trước/);
 });
 
@@ -97,7 +97,7 @@ test('danh sách thay đổi so với bản gốc ghi mẫu ticket cục bộ v�
   for (const part of ['bản đồ hệ thống', 'chạy cùng lúc được', 'chung một ticket', 'ticket kiểm giao diện trên trình duyệt ở cuối lô', '`repo.docUpdateTiming`']) {
     assert.ok(changes.includes(part), `danh sách thay đổi thiếu: ${part}`);
   }
-  assert.match(changes, /Giới hạn số tiêu chí không đổi/);
+  assert.match(changes, /Mức gợi ý số tiêu chí đổi ở lần sửa sau cùng/);
 });
 
 test('bộ kiểm skill chép ngoài và liên kết nội bộ vẫn xanh với skill đã sửa; phần gốc còn nguyên dòng ghi nguồn', async () => {

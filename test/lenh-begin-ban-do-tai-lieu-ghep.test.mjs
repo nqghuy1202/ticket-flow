@@ -107,7 +107,7 @@ function sandbox(t, prefix) {
 const MAP_UPDATE = [
   { label: 'bản đồ hiện hành ưu tiên bản cập nhật cạnh tệp ticket', tests: [/`<workDir>\/<f>\/ban-do-cap-nhat\.md` nếu đã có/, /không thì `<gốc>\/<repo\.systemMap>`/] },
   { label: 'phân loại bằng ban-do: thoát 0 là bản đồ do gói lập', tests: [/tf-lo\.mjs" ban-do "<bản-đồ>" --json/, /Thoát 0: bản đồ do gói lập/] },
-  { label: 'chỉ cập nhật khi nhánh lô vừa cắt (mục 4 đã chạy)', tests: [/CHỈ khi mục 4 đã chạy ở lần này/, /Lô đã có ticket gộp thì không dò lại/] },
+  { label: 'chỉ cập nhật khi nhánh lô vừa cắt (mục 4 đã chạy)', tests: [/CHỈ khi mục 4 đã đưa nhánh lô lên đầu nhánh đích ở lần này/, /Lô đã có ticket gộp thì không dò lại/] },
   { label: 'lấy tệp đổi từ commit ghi trong bản đồ tới đầu nhánh đích, không checkout nhánh đích', tests: [/git -C "<worktree-lô>" diff --name-only "<commit>" HEAD/, /không checkout nhánh đích/] },
   { label: 'hỏi công cụ vùng nào cần dò lại bằng ban-do-vung-cu', tests: [/Hỏi công cụ vùng nào cần dò lại/, /ban-do-vung-cu "<bản-đồ>" --tep "<tệp>,<tệp>…" --json/] },
   { label: 'dò lại đúng các vùng cần dò, không vùng nào khác', tests: [/Dò lại ĐÚNG các vùng ở `areas`, không vùng nào khác/] },
@@ -124,7 +124,7 @@ test('bước đầu của lệnh mô tả cập nhật bản đồ theo commit 
   assertDetects(m, MAP_UPDATE, [
     ['bản đồ hiện hành ưu tiên bản cập nhật cạnh tệp ticket', '`<workDir>/<f>/ban-do-cap-nhat.md` nếu đã có', '`<gốc>/<repo.systemMap>` nếu đã có'],
     ['phân loại bằng ban-do: thoát 0 là bản đồ do gói lập', 'Thoát 0: bản đồ do gói lập', 'Thoát 0: bản đồ riêng'],
-    ['chỉ cập nhật khi nhánh lô vừa cắt (mục 4 đã chạy)', 'CHỈ khi mục 4 đã chạy ở lần này', 'ở mọi lần'],
+    ['chỉ cập nhật khi nhánh lô vừa cắt (mục 4 đã chạy)', 'CHỈ khi mục 4 đã đưa nhánh lô lên đầu nhánh đích ở lần này', 'ở mọi lần'],
     ['lấy tệp đổi từ commit ghi trong bản đồ tới đầu nhánh đích, không checkout nhánh đích', 'diff --name-only "<commit>" HEAD', 'status'],
     ['hỏi công cụ vùng nào cần dò lại bằng ban-do-vung-cu', 'ban-do-vung-cu', 'ban-do'],
     ['dò lại đúng các vùng cần dò, không vùng nào khác', 'Dò lại ĐÚNG các vùng ở `areas`, không vùng nào khác', 'Dò lại toàn bộ các vùng'],
@@ -322,8 +322,8 @@ test('lệnh mô tả cả hai chế độ sửa tài liệu ghép: cùng commit
 test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi mọi ticket đã gộp và trước lượt kiểm đầy đủ cuối cùng; một commit trên nhánh lô, không bỏ qua hook', () => {
   const s5 = section(TEXT, 'Bước 5');
   // Mục 8 của lời chính chỉ giữ câu dẫn (điều kiện, tệp cần đọc, thời điểm); nội dung của bước nằm ở tệp tách.
-  const pointer = item(s5, 8);
-  assert.match(pointer, /^8\. Cập nhật tài liệu ghép cuối lô: khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
+  const pointer = item(s5, 6);
+  assert.match(pointer, /^6\. Cập nhật tài liệu ghép cuối lô: khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
   const step = section(SPLIT.taiLieuGhep, 'Cập nhật tài liệu ghép cuối lô');
   assert.match(step, /Cập nhật tài liệu ghép cuối lô: chỉ khi `repo\.docCoupling` bật và `repo\.docUpdateTiming` là `cuoi-lo`/);
   // Thứ tự trong chính bước (ở câu dẫn và ở tệp tách): sau khi mọi ticket đã gộp, rồi mới tới trước lượt kiểm cuối.
@@ -332,12 +332,12 @@ test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi
     const before = text.indexOf('TRƯỚC lượt kiểm đầy đủ cuối cùng');
     assert.ok(after !== -1 && before !== -1 && after < before, 'bước phải nói sau khi mọi ticket đã gộp rồi trước lượt kiểm đầy đủ cuối cùng');
   }
-  // Đợt cuối: không còn agent chạy, không còn ticket chờ gộp, frontier done; bước này chạy TRƯỚC lượt của đợt đó.
-  assert.match(step, /Đợt vừa gộp là đợt cuối khi frontier có cờ `done`[^\n]*không còn agent nào đang chạy và không còn ticket nào chờ gộp/);
-  assert.match(step, /làm bước này rồi mới chạy lượt kiểm đầy đủ của đợt/);
-  // Mục 5 (lượt kiểm đầy đủ) trỏ lại: làm mục 8 trước lượt này; mục 8 đứng sau mục gộp (2) và mục lượt kiểm (5) trong cùng bước.
-  assert.match(item(s5, 5), /đợt vừa gộp là đợt cuối thì làm mục 8 TRƯỚC khi chạy lượt này/);
-  assert.ok(s5.indexOf('\n2. Gộp:') < s5.indexOf('\n8. Cập nhật tài liệu ghép cuối lô'));
+  // Lượt cuối: frontier done, không còn agent chạy, không còn ticket chờ nộp; bước này chạy TRƯỚC lượt kiểm duy nhất của lô.
+  assert.match(step, /Mọi ticket đã gộp khi frontier có cờ `done`[^\n]*không còn agent nào đang chạy và không còn ticket nào chờ nộp/);
+  assert.match(step, /làm bước này rồi mới chạy lượt kiểm đầy đủ duy nhất của lô/);
+  // Mục 3 (lượt kiểm đầy đủ) và mục thời điểm trỏ lại: làm mục 6 trước lượt này; mục 6 đứng sau mục lượt kiểm (3)? không: trước lượt, sau review mục 2.
+  assert.match(section(TEXT, 'Thời điểm lượt kiểm đầy đủ'), /làm bước đó trước \(bước 5 mục 6\)/);
+  assert.ok(s5.indexOf('\n2. Review:') < s5.indexOf('\n6. Cập nhật tài liệu ghép cuối lô'));
   // Một cách duy nhất, nêu rõ: người điều phối tự làm trong worktree lô, một commit, hook không bị bỏ qua.
   assert.match(step, /người điều phối tự làm MỘT bước này, trong worktree lô, trên nhánh lô, thành MỘT commit/);
   assert.match(step, /Hook chạy bình thường, không bỏ qua/);
@@ -352,7 +352,7 @@ test('ở chế độ cuối lô, bước cập nhật tài liệu nằm sau khi
 const RERUN_CHECK = [
   { label: 'lượt kiểm xanh phải là của chính phiên này', tests: [/lượt kiểm đầy đủ xanh phải là của chính phiên này/, /phiên trước có thể đã bị ngắt giữa lúc gộp và lượt kiểm/] },
   { label: 'phiên này chưa có lượt xanh nào thì chạy một lượt trên nhánh lô trước khi coi lô xong', tests: [/Phiên này chưa có lượt kiểm đầy đủ xanh nào thì trước khi coi lô xong, chạy một lượt kiểm đầy đủ trên nhánh lô/, /kể cả khi không còn ticket nào để gộp/] },
-  { label: 'đỏ thì truy ticket gây lỗi và lô chưa xong', tests: [/đỏ thì truy ticket gây lỗi như bước 5 mục 6/, /lô chưa xong/] },
+  { label: 'đỏ thì truy ticket gây lỗi và lô chưa xong', tests: [/đỏ thì truy ticket gây lỗi như bước 5 mục 4/, /lô chưa xong/] },
   { label: 'không ghi số đo cho ticket nào', tests: [/Lượt này không ghi số đo cho ticket nào/] },
 ];
 
@@ -361,13 +361,13 @@ test('chạy lại lô đã có ticket dat mà phiên này chưa có lượt ki�
   assertDetects(done, RERUN_CHECK, [
     ['lượt kiểm xanh phải là của chính phiên này', 'của chính phiên này', 'của phiên nào cũng được'],
     ['phiên này chưa có lượt xanh nào thì chạy một lượt trên nhánh lô trước khi coi lô xong', 'kể cả khi không còn ticket nào để gộp', 'khi còn ticket để gộp'],
-    ['đỏ thì truy ticket gây lỗi và lô chưa xong', 'đỏ thì truy ticket gây lỗi như bước 5 mục 6', 'đỏ thì bỏ qua'],
+    ['đỏ thì truy ticket gây lỗi và lô chưa xong', 'đỏ thì truy ticket gây lỗi như bước 5 mục 4', 'đỏ thì bỏ qua'],
     ['không ghi số đo cho ticket nào', 'Lượt này không ghi số đo cho ticket nào', ''],
   ]);
   // Điều kiện cũ của mục 3 còn nguyên: lượt cuối xanh đứng trước "sang bước 8".
   assert.ok(done.indexOf('lượt kiểm đầy đủ cuối cùng xanh') < done.indexOf('sang bước 8'));
   // Bước 2 mục 4 trỏ sang điều kiện này khi lô đã có ticket dat.
-  assert.match(item(section(TEXT, 'Bước 2'), 4), /lô đã có ticket `dat` thì bước 3 mục 3 còn đòi một lượt kiểm đầy đủ xanh của chính phiên này/);
+  assert.match(item(section(TEXT, 'Bước 2'), 4), /Lô đã có ticket `dat` thì bước 3 mục 3 còn đòi một lượt kiểm đầy đủ xanh của chính phiên này/);
 });
 
 // ---------- Giữ nguyên cấu trúc: tên và thứ tự các mục Bước, giới hạn cứng ----------
@@ -381,5 +381,5 @@ test('các mục Bước 1..8 giữ nguyên tên và thứ tự; giới hạn c�
   // Bước tổng kết nhắc người dùng commit bản đồ và nêu commit tài liệu cuối lô.
   const s8 = section(TEXT, 'Bước 8');
   assert.match(s8, /sao nó đè lên `repo\.systemMap` rồi commit khi muốn/);
-  assert.match(s8, /nêu commit cập nhật tài liệu \(bước 5 mục 8\)/);
+  assert.match(s8, /nêu commit cập nhật tài liệu \(bước 5 mục 6\)/);
 });

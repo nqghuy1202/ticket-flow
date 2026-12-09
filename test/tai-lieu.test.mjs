@@ -231,16 +231,15 @@ test('trang hướng dẫn khớp /begin: tên nhánh, worktree, gộp --no-ff, 
     'merge --ff-only',
     'tf-lo.mjs" ghi',
   ]) assert.ok(begin.includes(s), `begin.md không còn "${s}": cập nhật test và tài liệu`);
-  // Một thư mục lô, ticket lần lượt: không còn worktree theo từng ticket, gộp tua nhanh thay cho gộp --no-ff của ticket.
-  for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', 'merge --ff-only ticket/<f>/<NN>', 'merge --no-ff lo/<f>', 'tf-lo ghi']) {
+  // Mỗi ticket một worktree riêng, nộp và gộp bằng lệnh nộp ticket.
+  for (const s of ['lo/<f>', 'ticket/<f>/<NN>', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo', '<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>', 'nop-ticket', 'merge --no-ff lo/<f>', 'tf-lo ghi']) {
     assert.ok(guide.includes(s), `trang hướng dẫn thiếu "${s}"`);
   }
-  assert.ok(!guide.includes('<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>`: nhánh'), 'bảng nhánh không còn hàng worktree ticket');
   assert.doesNotMatch(guide, /`parallel` của cấu hình, mặc định 3/);
   assert.match(guide, new RegExp(`\`maxFixAttempts\` lần sửa \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
   // Chạy lại sau khi ngắt: điều kiện "đã gộp" chỉ xét commit gộp của riêng lô, không dựa vào thông điệp.
   const resume = guide.slice(guide.indexOf('**Chạy lại sau khi bị ngắt.**'), guide.indexOf('**Tổng kết.**'));
-  assert.match(resume, /[Tt]rạng thái nhánh trong thư mục lô/);
+  assert.match(resume, /nhiều ticket dở ở nhiều worktree cùng lúc được nhận lại bằng chính lệnh nhận ticket/);
   assert.match(resume, /nhánh ticket nằm trọn trong nhánh lô/);
   assert.match(resume, /ít nhất một commit riêng/);
   assert.match(resume, /Không dựa vào thông điệp commit/);

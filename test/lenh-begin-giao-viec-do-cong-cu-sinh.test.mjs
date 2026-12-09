@@ -169,7 +169,7 @@ function fill(command, lot, extra = {}) {
 /** Các lệnh `giao-viec` ghi trong khối mã của văn bản lệnh chạy lô, kèm dạng của chúng. */
 function giaoViecCommands(text) {
   return fenced(text, 'sh')
-    .filter((c) => c.includes('tf-lo.mjs" giao-viec'))
+    .filter((c) => c.includes('tf-lo.mjs" giao-viec "')) // không lấy `giao-viec-lo` (review cả lô, test riêng ở lenh-begin-luong-nhieu-worktree.test.mjs)
     .map((c) => ({ command: c.trim(), form: /--dang (\S+)/.exec(c)?.[1] }));
 }
 
@@ -237,11 +237,11 @@ test('tham số thêm trong văn bản chạy thật: --trich-them có ở dạn
 // ---------- Tiêu chí 2: luật cho người điều phối ----------
 
 const RULES = [
-  { label: 'đưa nguyên đầu ra của công cụ cho agent', tests: [/chạy lệnh `giao-viec` của công cụ đọc lô rồi đưa NGUYÊN đầu ra cho agent/, /không sửa, không rút gọn, không thêm hay bớt câu/] },
+  { label: 'đưa nguyên đầu ra của công cụ cho agent', tests: [/lấy lời giao việc do công cụ sinh rồi đưa NGUYÊN đầu ra cho agent/, /không sửa, không rút gọn, không thêm hay bớt câu/] },
   { label: 'người điều phối không thêm sự kiện về code', tests: [/Không thêm sự kiện về code vào lời giao việc/, /Mọi sự kiện về code nằm trong tệp ticket/, /không viết thêm câu nào trước, giữa hay sau đầu ra/] },
   { label: 'thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', tests: [/Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc/] },
   { label: 'nêu các trường hợp ticket thiếu hay sai', tests: [/lệnh `giao-viec` thoát khác 0 vì chính tệp ticket/, /lệch với code thật/, /agent thực hiện báo ticket lệch code/, /mục "Đối chiếu sự kiện" của kết luận review/] },
-  { label: 'cách xử lý: không giao, ghi cần người kèm lý do, chuyển về nhánh lô giữ nhánh ticket, nói với người dùng', tests: [/không giao agent và không giao lượt kế tiếp/, /--trang-thai can-nguoi --ly-do/, /rời nhánh ticket như bước 3 mục 6 \(chuyển về nhánh lô, giữ nhánh ticket\)/, /nói với người dùng ticket nào sai ở đâu/] },
+  { label: 'cách xử lý: không giao, ghi cần người kèm lý do, giữ worktree và nhánh ticket, nói với người dùng', tests: [/không giao agent và không giao lượt kế tiếp/, /--trang-thai can-nguoi --ly-do/, /giữ worktree và nhánh ticket nếu đã có \(bước 3 mục 6\)/, /nói với người dùng ticket nào sai ở đâu/] },
   { label: 'ticket phụ thuộc chờ, không bi-chan; ticket khác chạy tiếp', tests: [/Ticket phụ thuộc vào nó chờ, không ghi `bi-chan`; ticket khác chạy tiếp/] },
   { label: 'phần trích bản đồ riêng của repo chỉ đi qua --trich-them', tests: [/chỉ đi qua `--trich-them`: chép NGUYÊN VĂN/, /Không có chỗ nào khác để thêm phần trích/, /Phần người điều phối thêm \(không do công cụ sinh từ ticket\)/] },
 ];
@@ -252,15 +252,15 @@ test('lệnh chạy lô cấm người điều phối thêm sự kiện về cod
     ['người điều phối không thêm sự kiện về code', 'Không thêm sự kiện về code vào lời giao việc', 'Thêm sự kiện về code vào lời giao việc'],
     ['thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', 'KHÔNG vá bằng lời giao việc', 'vá bằng lời giao việc'],
     ['nêu các trường hợp ticket thiếu hay sai', 'lệch với code thật', 'khác'],
-    ['cách xử lý: không giao, ghi cần người kèm lý do, chuyển về nhánh lô giữ nhánh ticket, nói với người dùng', '--trang-thai can-nguoi', '--trang-thai hong'],
+    ['cách xử lý: không giao, ghi cần người kèm lý do, giữ worktree và nhánh ticket, nói với người dùng', '--trang-thai can-nguoi', '--trang-thai hong'],
     ['ticket phụ thuộc chờ, không bi-chan; ticket khác chạy tiếp', 'không ghi `bi-chan`', 'ghi `bi-chan`'],
     ['phần trích bản đồ riêng của repo chỉ đi qua --trich-them', 'Không có chỗ nào khác để thêm phần trích', ''],
   ]);
 });
 
-test('cách xử lý ticket sai khớp các chỗ giao việc: bước 3 mục 5, bước 4 mục 3 và bước 6 mục 2 trỏ về mục lời giao việc do công cụ sinh', () => {
-  assert.match(item(section(BEGIN, 'Bước 3'), 5), /Ticket thiếu hay sai thì không giao, xử lý theo mục đó/);
-  assert.match(section(BEGIN, 'Bước 4'), /ticket sai \(không phải code sai\) thì đó là ticket thiếu hay sai: dừng ticket theo mục "Lời giao việc do công cụ sinh", không gửi sửa lại/);
+test('cách xử lý ticket sai khớp các chỗ giao việc: bước 3 mục 5, bước 5 mục 2 và bước 6 mục 2 trỏ về mục lời giao việc do công cụ sinh', () => {
+  assert.match(item(section(BEGIN, 'Bước 3'), 5), /Thoát 3: ticket lệch code[^\n]*Không giao; xử lý như ticket sai \(mục "Lời giao việc do công cụ sinh"\)/);
+  assert.match(section(BEGIN, 'Bước 5'), /ticket sai \(không phải code sai\) thì đó là ticket thiếu hay sai: dừng ticket theo mục "Lời giao việc do công cụ sinh", không gửi sửa lại/);
   assert.match(item(section(BEGIN, 'Bước 6'), 2), /không thêm nhận định hay sự kiện về code vào lý do/);
 });
 
@@ -316,12 +316,12 @@ test('bước trượt không bảo người điều phối viết thêm lời d
   // Hàm kiểm đỏ khi các câu cũ quay lại.
   const old = '- Xung đột hoặc kiểm đợt gộp đỏ: yêu cầu agent cập nhật nhánh ticket theo nhánh lô. Với kiểm đợt gộp, đưa kèm lệnh đỏ, phần lỗi của đầu ra và test đỏ đã đối chiếu với thay đổi của ticket.\n- Gộp bị hook chặn: yêu cầu agent sửa nguyên nhân';
   assert.equal(fixSelfWritten(old).length, 3);
-  assert.match(s6, /Kiểm đợt gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
+  assert.match(s6, /Lượt kiểm đầy đủ cuối lô đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
   assert.match(s6, /KHÔNG đưa vào lý do/);
   assert.match(s6, /Gộp bị hook chặn: `--ly-do-truot` là nguyên văn đầu ra lỗi của hook/);
   assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
-  // Phần người điều phối tự làm ở bước 5 mục 6 (đối chiếu để chọn ticket) vẫn còn.
-  assert.match(item(section(BEGIN, 'Bước 5'), 6), /1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket/);
+  // Phần người điều phối tự làm ở bước 5 mục 4 (đối chiếu để chọn ticket) vẫn còn.
+  assert.match(item(section(BEGIN, 'Bước 5'), 4), /1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket/);
 });
 
 test('lý do trượt nhiều dòng có dấu nháy đơn, đặt trong nháy đơn nối bằng \'\\\'\' như văn bản dặn, đi nguyên văn qua shell vào lời giao việc sửa lại', (t) => {
@@ -361,34 +361,30 @@ test('định dạng kết luận trong lệnh chạy lô trùng nguyên văn v�
   assert.ok(formatProblems(inBegin.replace(/^- Hiệu năng \/ Tải thừa dữ liệu:.*\n/m, ''), inReviewer).length > 0);
   assert.ok(formatProblems(`${inBegin}\n`, inReviewer).length > 0);
   // Lệnh nói định dạng này là định dạng duy nhất của agent review.
-  assert.match(item(section(BEGIN, 'Bước 4'), 2), /định dạng DUY NHẤT của agent review/);
+  assert.match(item(section(BEGIN, 'Bước 5'), 2), /định dạng DUY NHẤT của agent review/);
 });
 
 const REVIEW_TEST_RULE = [
   { label: 'không nhận và không chạy lệnh test đầy đủ', tests: [/không nhận và không chạy lệnh test đầy đủ/] },
   { label: 'chỉ chạy riêng test liên quan khi nghi một tiêu chí', tests: [/Chỉ khi nghi một tiêu chí/, /chạy riêng test liên quan/] },
-  { label: 'thử ca biên bằng git archive sang thư mục tạm', tests: [/git (-C <worktree> )?archive/, /thư mục tạm/] },
-  { label: 'không kéo theo thư mục phụ thuộc', tests: [/không kéo theo thư mục phụ thuộc/] },
-  { label: 'không bao giờ trên worktree thật', tests: [/không bao giờ (thử )?trên worktree thật/i] },
+  { label: 'chạy test liên quan ngay trong thư mục lô được giao', tests: [/chạy riêng test liên quan[^\n]*ngay trong thư mục lô/] },
+  { label: 'không dựng bản xuất tạm và không sao chép thư mục', tests: [/không dựng bản xuất tạm và không sao chép thư mục/] },
 ];
 
-const REVIEW_TEST_RULE_REVIEWER = [
-  REVIEW_TEST_RULE[0],
-  REVIEW_TEST_RULE[1],
-  { label: 'chạy test liên quan ngay trong thư mục lô', tests: [/chạy riêng test liên quan ngay trong thư mục lô/] },
-];
+// Cùng một bộ điểm cho cả hai tệp: tệp agent review và lời lệnh chạy lô nói giống nhau.
+const REVIEW_TEST_RULE_REVIEWER = REVIEW_TEST_RULE;
 
 test('quy tắc agent review chạy test nào trong lệnh chạy lô khớp tệp agent review (cùng các điểm, so trực tiếp hai tệp)', () => {
-  const s4 = section(BEGIN, 'Bước 4');
+  const s4 = section(BEGIN, 'Bước 5');
   assert.deepEqual(lacking(s4, REVIEW_TEST_RULE), [], 'lệnh chạy lô');
-  // Tệp agent review đã chuyển sang luồng một thư mục (chạy test ngay trong thư mục lô, không git archive);
-  // lời trong lệnh chạy lô còn nguyên văn cũ cho tới khi lệnh được sửa ở ticket riêng.
+  // Tệp agent review và lời lệnh chạy lô nói cùng một quy tắc: chạy test ngay trong thư mục được giao, không bản xuất tạm.
   assert.deepEqual(lacking(REVIEWER, REVIEW_TEST_RULE_REVIEWER), [], 'tệp agent review');
   assertDetects(s4, REVIEW_TEST_RULE, [
     ['không nhận và không chạy lệnh test đầy đủ', 'không nhận và không chạy lệnh test đầy đủ', 'chạy đủ bộ test'],
-    ['thử ca biên bằng git archive sang thư mục tạm', 'git archive', 'cp -r'],
-    ['không kéo theo thư mục phụ thuộc', 'không kéo theo thư mục phụ thuộc', 'kéo theo cả node_modules'],
+    ['chạy test liên quan ngay trong thư mục lô được giao', 'ngay trong thư mục lô', 'trên bản sao'],
+    ['không dựng bản xuất tạm và không sao chép thư mục', 'không dựng bản xuất tạm và không sao chép thư mục', 'dựng bản xuất tạm bằng git archive'],
   ]);
+  assert.doesNotMatch(s4, /git archive/, 'lời lệnh không còn bảo review dựng bản xuất bằng git archive');
   // Lệnh không còn bảo agent review chạy lại đủ bộ test hay đưa lệnh test đầy đủ cho nó.
   assert.doesNotMatch(s4, /chỉ đưa[^\n]*lệnh test/);
 });
@@ -440,8 +436,10 @@ test('lệnh chạy lô không còn danh sách hướng dẫn tự soạn lời 
   const s = section(BEGIN, HEADING);
   assert.match(s, /Người điều phối KHÔNG tự soạn lời giao việc/);
   // Ba chỗ giao việc đều dùng đầu ra của công cụ.
-  assert.match(item(section(BEGIN, 'Bước 3'), 5), /dạng `thuc-hien` do công cụ sinh, đưa nguyên đầu ra/);
-  assert.match(item(section(BEGIN, 'Bước 4'), 2), /dạng `review` do công cụ sinh, đưa nguyên đầu ra/);
+  assert.match(item(section(BEGIN, 'Bước 3'), 5), /in lời giao việc dạng `thuc-hien`/);
+  assert.match(item(section(BEGIN, 'Bước 3'), 5), /đưa NGUYÊN đầu ra \(lời giao việc, mục "Lời giao việc do công cụ sinh"\)/);
+  assert.match(item(section(BEGIN, 'Bước 5'), 2), /lời giao `review` do công cụ sinh/);
+  assert.match(item(section(BEGIN, 'Bước 5'), 2), /lời giao `giao-viec-lo`/);
   assert.match(item(section(BEGIN, 'Bước 6'), 2), /NGUYÊN đầu ra của lệnh `giao-viec` dạng `sua-lai`/);
   // Mọi chỗ trong văn bản nhắc "lời giao việc" cũ theo tên mục đều trỏ đúng mục còn tồn tại.
   for (const m of BEGIN.matchAll(/mục "(Lời giao việc[^"]*)"/g)) assert.equal(m[1], HEADING, `trỏ tới mục không còn: ${m[1]}`);
@@ -502,7 +500,7 @@ test('ý cũ về hook và kiểm (lenh-begin-cong-kiem-hai-tang.test.mjs): có 
   // Phần còn lại trong văn bản lệnh: dòng Test đã chạy dùng để ghi ticket được kiểm bằng gì.
   const s = section(BEGIN, HEADING);
   assert.match(s, /dòng `Test đã chạy: …`/);
-  assert.match(s, /ghi ticket được kiểm bằng gì \(bước 5 mục 4\)/);
+  assert.match(s, /ghi ticket được kiểm bằng gì \(bước 5 mục 1\)/);
 });
 
 test('ý cũ về cấu hình (lenh-begin-toc-do.test.mjs): cách tìm tài liệu ghép, cờ Astryx, bộ quy tắc giao diện khi repo.webUi bật và không nhắc khi tắt, hướng dẫn repo đích thắng', (t) => {
@@ -599,6 +597,6 @@ test('ý cũ về lời giao review (lenh-begin.test.mjs, lenh-begin-toc-do.test
   ];
   assert.deepEqual(lacking(out, POINTS), []);
   // Không có chỗ nào trong lệnh review nhận báo cáo của agent thực hiện: cả văn bản lệnh lẫn công cụ đều nói vậy.
-  assert.match(item(section(BEGIN, 'Bước 4'), 2), /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
+  assert.match(item(section(BEGIN, 'Bước 5'), 2), /KHÔNG đưa hội thoại hay báo cáo của agent thực hiện/);
   assert.equal(runForm('review', lot, { extra: '--bao-cao "BAO-CAO"' }).status, 2);
 });

@@ -126,7 +126,7 @@ const BATCH_MARKS = [
 
 const TICKET_MEASURES = [
   { label: 'chờ, tạm dừng và treo ghi riêng, không cộng vào thời gian làm và không nằm trong chặng nào', tests: [/ghi RIÊNG, KHÔNG cộng vào thời gian làm/, /không nằm trong chặng nào/, /mỗi giây chỉ được tính vào một loại/] },
-  { label: 'thời gian chờ gồm chờ review, chờ gộp vì lượt kiểm đang chạy hoặc nhánh lô đỏ, và khoảng treo', tests: [/Chờ review: từ lúc agent thực hiện/, /Chờ gộp: từ lúc review ĐẠT/, /đang có lượt kiểm đầy đủ chạy hoặc nhánh lô đang đỏ/, /Khoảng treo đã phát hiện/] },
+  { label: 'thời gian chờ gồm chờ review, chờ gộp vì nhánh lô đang bận, và khoảng treo', tests: [/Chờ review: từ lúc agent thực hiện/, /Chờ gộp: từ lúc review từng ticket ĐẠT/, /nhánh lô đang bận \(thư mục lô chưa sạch hay đang gộp ticket khác\)/, /Khoảng treo đã phát hiện/] },
   { label: 'khoảng chờ không tính vào chặng nào và không đếm hai lần', tests: [/không được tính vào chặng nào/, /không bị đếm hai lần/] },
   { label: 'chờ ghi bằng mo-cho và dong-cho, cộng dồn', tests: [/mo-cho "<lô>" --ticket <NN>/, /dong-cho "<lô>" --ticket <NN>/, /cộng dồn qua mọi lần làm lại/] },
   { label: 'sự cố treo ghi bằng ghi-treo kèm silentSeconds, không phải lần trượt', tests: [/ghi-treo "<lô>" --ticket <NN> --giay <silentSeconds>/, /không phải lần trượt/, /MỘT sự cố/] },
@@ -142,8 +142,8 @@ test('lệnh mô tả ghi bắt đầu phiên, mốc gộp ticket cuối và th�
     ['thời gian lượt kiểm đầy đủ không vào ticket nào', 'không vào thời gian làm của ticket nào', 'vào thời gian làm của ticket'],
   ]);
   // Bước 5 mục 4 và 5 và bước 1 nhắc đúng việc ghi mốc ở đúng chỗ.
-  assert.match(item(section(TEXT, 'Bước 5'), 4), /`gop-cuoi`/);
-  assert.match(item(section(TEXT, 'Bước 5'), 5), /`bat-dau-kiem`[^\n]*`ket-thuc-kiem --ket-qua <xanh\|do>`/);
+  assert.match(item(section(TEXT, 'Bước 5'), 1), /`gop-cuoi`/);
+  assert.match(item(section(TEXT, 'Bước 5'), 3), /`bat-dau-kiem`[^\n]*`ket-thuc-kiem --ket-qua <xanh\|do>`/);
   assert.match(item(section(TEXT, 'Bước 1'), 7), /bắt đầu phiên bằng công cụ đọc lô/);
   assert.match(item(section(TEXT, 'Bước 1'), 7), /`bat-dau-phien`/);
 });
@@ -151,7 +151,7 @@ test('lệnh mô tả ghi bắt đầu phiên, mốc gộp ticket cuối và th�
 test('lệnh mô tả ghi thời gian chờ, thời gian tạm dừng và sự cố treo của ticket, riêng khỏi thời gian làm', () => {
   assertDetects(MEASURE, TICKET_MEASURES, [
     ['chờ, tạm dừng và treo ghi riêng, không cộng vào thời gian làm và không nằm trong chặng nào', 'ghi RIÊNG, KHÔNG cộng vào thời gian làm', 'cộng vào thời gian làm'],
-    ['thời gian chờ gồm chờ review, chờ gộp vì lượt kiểm đang chạy hoặc nhánh lô đỏ, và khoảng treo', 'Khoảng treo đã phát hiện', 'Khoảng khác'],
+    ['thời gian chờ gồm chờ review, chờ gộp vì nhánh lô đang bận, và khoảng treo', 'Khoảng treo đã phát hiện', 'Khoảng khác'],
     ['khoảng chờ không tính vào chặng nào và không đếm hai lần', 'không bị đếm hai lần', 'có thể đếm hai lần'],
     ['chờ ghi bằng mo-cho và dong-cho, cộng dồn', 'dong-cho "<lô>" --ticket <NN>', 'dong-cho'],
     ['sự cố treo ghi bằng ghi-treo kèm silentSeconds, không phải lần trượt', '--giay <silentSeconds>', '--giay <giây>'],
@@ -332,7 +332,7 @@ const PAUSE = [
   { label: 'tổng tạm dừng cộng dồn do công cụ cộng, không truyền tham số', tests: [/Cộng dồn nếu tạm dừng nhiều lần; công cụ cộng/] },
   { label: 'khoảng tạm dừng không vào thời gian làm: đóng chặng đang mở rồi mở lại', tests: [/Khoảng đó KHÔNG vào thời gian làm/, /đóng chặng đang mở của từng ticket trong danh sách đó bằng `dong-chang`/, /mở lại các chặng đó bằng `mo-chang`/] },
   { label: 'chạy tiếp thì đặt lại hoạt động gần nhất của agent để không hỏi lại nhầm', tests: [/đặt lại thời điểm hoạt động gần nhất của mọi agent đang chạy bằng giờ lúc chạy tiếp/, /không bị đo thành im lặng/] },
-  { label: 'trong lúc tạm dừng không giao ticket mới, không tự dừng agent', tests: [/không giao ticket mới và không chạy vòng kiểm treo/, /agent đang chạy không bị gói tự dừng/] },
+  { label: 'trong lúc tạm dừng không giao ticket mới, không tự dừng agent', tests: [/không nhận ticket mới \(không chạy lệnh nhận ticket\) và không chạy vòng kiểm treo/, /agent đang chạy không bị gói tự dừng/] },
 ];
 
 test('lệnh mô tả cách xử lý khi người dùng tạm dừng và cho chạy tiếp, và khoảng đó không vào thời gian làm của ticket', () => {

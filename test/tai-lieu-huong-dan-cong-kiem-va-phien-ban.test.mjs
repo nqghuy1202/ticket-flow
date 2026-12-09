@@ -47,29 +47,29 @@ const FOUR_FIELDS = ['ticketTargetSeconds', 'silenceThresholdSeconds', 'repo.doc
 test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người điều phối không chạy test từng ticket, một lượt tại một thời điểm, đánh đổi', () => {
   const s = section(guide, 'Cổng kiểm hai tầng và đánh đổi của nó');
   assert.match(s, /\| Tầng 1: từng ticket \|/);
-  assert.match(s, /\| Tầng 2: cả đợt gộp \|/);
-  assert.match(s, /Có commit mới, không còn thay đổi chưa commit, review độc lập đạt/);
+  assert.match(s, /\| Tầng 2: cả lô \|/);
+  assert.match(s, /Có commit mới, không còn thay đổi chưa commit; review độc lập đạt/);
   assert.match(s, /Người điều phối không chạy test cho từng ticket/);
   assert.match(s, /`testCommand` rồi từng lệnh trong `repo\.hookChecks` không trùng với `testCommand`/);
-  assert.match(s, /Một lô chỉ có một lượt chạy tại một thời điểm/);
+  assert.match(s, /Lượt chạy qua hàng đợi lệnh nặng toàn máy/);
   assert.match(s, /`kiem-dot-gop`/);
-  assert.match(s, /hai bước/);
-  // Đánh đổi: lỗi liên ticket lộ ra muộn vài phút.
+  assert.match(s, /chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn/);
+  // Đánh đổi: lỗi liên ticket lộ ra muộn, ở cuối lô.
   assert.match(s, /\*\*Đánh đổi:\*\* lỗi liên ticket/);
-  assert.match(s, /lộ ra muộn hơn, thường vài phút/);
+  assert.match(s, /lộ ra muộn hơn, ở cuối lô/);
   // Agent thực hiện chỉ chạy test liên quan và commit một lần.
   assert.match(s, /chỉ chạy test liên quan.*commit đúng một lần mỗi lượt/);
   // Khớp lệnh begin và tệp agent thật.
   const begin = readBegin();
-  assert.match(begin, /Cổng của từng ticket chỉ còn ba điều: có commit mới, không còn thay đổi chưa commit, và review độc lập đạt/);
-  assert.match(begin, /một lô chỉ có một lượt chạy tại một thời điểm/);
+  assert.match(begin, /Cổng của từng ticket chỉ còn hai điều do lệnh nộp ticket kiểm: có commit mới và không còn thay đổi chưa commit; review là bước 5 mục 2/);
+  assert.match(begin, /Lượt chạy qua hàng đợi lệnh nặng của máy/);
   assert.match(read('agents/implementer.md'), /Không chạy cả bộ test của repo/);
 });
 
-test('hướng dẫn có mục vùng chạm: dòng khai, ticket chạy lần lượt nên vùng không xếp lịch, khoá held, cảnh báo thiếu vùng', () => {
+test('hướng dẫn có mục vùng chạm: dòng khai, ticket không đụng vùng chạy song song còn ticket trùng vùng chạy lần lượt, khoá held, cảnh báo thiếu vùng', () => {
   const s = section(guide, 'Vùng chạm và xếp lịch theo vùng');
   assert.match(s, /\*\*Vùng chạm:\*\*/);
-  assert.match(s, /Ticket chạy \*\*lần lượt\*\* trong một thư mục lô/);
+  assert.match(s, /Ticket chạy song song .* khi không đụng vùng nhau; ticket đụng vùng.* chạy lần lượt/);
   assert.match(s, /chọn phần trích của bản đồ hệ thống/);
   assert.match(s, /khoá `held`/);
   assert.match(s, /không hỏng, không `bi-chan`/);
@@ -159,7 +159,7 @@ test('hướng dẫn có mục số đo mới: tuỳ chọn có thật, không c
   assert.match(s, /phần tạm dừng rơi giữa một lượt kiểm đầy đủ: phần đó vẫn nằm trong số giây của lượt đó/);
   // begin.md cũng nói cùng một điều: chặng test luôn 0 (công cụ ghi), lượt kiểm đầy đủ không chia vào ticket nào.
   const begin = readBegin();
-  assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian các lượt kiểm đầy đủ sau gộp[^]*KHÔNG chia vào ticket nào/);
+  assert.match(begin, /Chặng test không có mốc[^\n]*công cụ ghi 0\. Thời gian lượt kiểm đầy đủ cuối lô[^]*KHÔNG chia vào ticket nào/);
   assert.doesNotMatch(begin, /chia đều cho các ticket của đợt|được chia đều như trên/);
 });
 
@@ -239,23 +239,23 @@ test('hướng dẫn có mục chạy nhiều phiên cùng lúc với ba ý: gi�
   assert.match(items[1], /cùng một máy/);
   assert.match(items[1], /Lần đo ngày 2026-12-01: ba lô chạy cùng lúc/);
   assert.match(items[1], /giữ số lô chạy cùng lúc thấp/);
-  assert.match(items[2], /^3\. \*\*Gói chưa xếp hàng bộ kiểm giữa các phiên\.\*\*/);
-  assert.match(items[2], /chỉ áp trong MỘT lô/);
+  assert.match(items[2], /^3\. \*\*Hàng đợi chỉ phủ lệnh chạy qua công cụ của gói\.\*\*/);
+  assert.match(items[2], /hook của repo đích và phiên không dùng gói nằm ngoài hàng đợi/);
   // Khớp lệnh begin: dòng nhắc giữ máy thức ở đầu lô.
   assert.match(readBegin(), /hãy giữ máy thức \(đừng để máy ngủ\)/);
   // README nhắc đúng ba ý.
   const r = section(readme, 'Chạy lô nhanh hơn');
-  assert.match(r, /nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; gói chưa xếp hàng bộ kiểm giữa các phiên/);
+  assert.match(r, /nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; lượt kiểm đầy đủ và typecheck của agent xếp hàng chung toàn máy/);
 });
 
 test('phần giới thiệu của gói (README) nói đúng hành vi mới: cổng kiểm hai tầng, vùng chạm, bản đồ, danh mục kiểm, số đo', () => {
   const r = section(readme, 'Chạy lô nhanh hơn');
-  for (const re of [/\*\*Cổng kiểm hai tầng:\*\*/, /lượt kiểm đầy đủ trên nhánh lô sau mỗi đợt gộp/, /lỗi liên ticket lộ ra muộn hơn vài phút/, /\*\*Vùng chạm:\*\*/, /\*\*Bản đồ hệ thống:\*\*/, /\*\*Danh mục kiểm của agent review:\*\*/, /không agent nào bị dừng vì vượt/, /phát hiện treo/]) {
+  for (const re of [/\*\*Cổng kiểm hai tầng:\*\*/, /lượt kiểm đầy đủ trên nhánh lô khi mọi ticket đã gộp/, /lỗi liên ticket lộ ra ở cuối lô/, /\*\*Vùng chạm:\*\*/, /\*\*Bản đồ hệ thống:\*\*/, /\*\*Danh mục kiểm của agent review:\*\*/, /không agent nào bị dừng vì vượt/, /phát hiện treo/]) {
     assert.match(r, re);
   }
   // Hàng lệnh begin và review trong bảng quy trình đã đổi theo hành vi mới.
   const begin = readme.split('\n').find((l) => l.startsWith('| 5 | `/ticket-flow:begin`'));
-  assert.match(begin, /lượt kiểm đầy đủ sau mỗi đợt gộp/);
+  assert.match(begin, /một lượt kiểm đầy đủ ở cuối lô/);
   assert.doesNotMatch(begin, /test và review chạy cùng lúc/);
   assert.match(readme.split('\n').find((l) => l.startsWith('| 6 | `/ticket-flow:review`')), /số đo cả lô/);
 });

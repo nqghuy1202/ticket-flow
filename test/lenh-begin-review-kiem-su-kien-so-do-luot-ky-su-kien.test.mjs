@@ -90,10 +90,10 @@ function factCheckProblems(begin) {
   const problems = [];
   const sub = subsection(section(begin, HEADING), 'Kiểm sự kiện của ticket trước khi giao');
   if (commandsOf(sub, 'kiem-su-kien').length !== 1) problems.push('mục kiểm sự kiện không có đúng một lệnh kiem-su-kien');
-  if (!/Ngay trước khi giao agent thực hiện/.test(sub)) problems.push('không nói kiểm ngay trước khi giao agent thực hiện');
+  if (!/Lệnh nhận ticket[^\n]*đã tự kiểm sự kiện của ticket với code ở đầu nhánh lô trước khi tạo worktree/.test(sub)) problems.push('không nói lệnh nhận ticket kiểm ngay trước khi giao agent thực hiện');
   if (!/Thoát 1: ticket lệch code[^\n]*Xử lý như ticket thiếu hay sai[^\n]*không giao/.test(sub)) problems.push('không nói thoát 1 xử lý như ticket sai, không giao');
-  const step = begin.split('\n').find((l) => /^ {3}3\. Kiểm sự kiện của ticket/.test(l)) ?? '';
-  if (!/`kiem-su-kien`[^\n]*xử lý như ticket sai, không giao[^\n]*Mở chặng thực hiện/.test(step)) problems.push('bước 3 mục 5 không gọi kiểm sự kiện trước khi mở chặng và giao');
+  const step = begin.split('\n').find((l) => /^5\. Với ticket trong `frontier`/.test(l)) ?? '';
+  if (!/lệnh làm hết việc dựng chỗ làm việc của ticket \(kiểm sự kiện, tạo worktree/.test(step)) problems.push('bước 3 mục 5 không gọi kiểm sự kiện trước khi mở chặng và giao');
   const wrong = begin.split('\n').find((l) => l.startsWith('- Thấy ticket thiếu hay sai') || l.includes('Ticket thiếu hay sai là một trong')) ?? '';
   if (!/`kiem-su-kien` thoát 1/.test(wrong)) problems.push('danh sách ticket sai không có kiem-su-kien thoát 1');
   return problems;
@@ -109,9 +109,9 @@ test('hàm kiểm sự kiện đỏ khi lời lệnh bị phá từng ý', () =>
     return BEGIN.split(from).join(to);
   };
   assert.match(factCheckProblems(cut('Thoát 1: ticket lệch code', 'Thoát 1: ticket đúng')).join('|'), /thoát 1/);
-  assert.match(factCheckProblems(cut('Ngay trước khi giao agent thực hiện', 'Sau khi giao')).join('|'), /ngay trước khi giao/);
+  assert.match(factCheckProblems(cut('đã tự kiểm sự kiện của ticket với code ở đầu nhánh lô trước khi tạo worktree', 'không kiểm gì')).join('|'), /ngay trước khi giao/);
   assert.match(factCheckProblems(cut('lệnh `kiem-su-kien` thoát 1; ', '')).join('|'), /danh sách ticket sai/);
-  assert.match(factCheckProblems(cut('3. Kiểm sự kiện của ticket (`kiem-su-kien`', '3. Mở ticket (`kiem`')).join('|'), /bước 3 mục 5/);
+  assert.match(factCheckProblems(cut('lệnh làm hết việc dựng chỗ làm việc của ticket (kiểm sự kiện, tạo worktree', 'lệnh tạo worktree (tạo worktree')).join('|'), /bước 3 mục 5/);
 });
 
 test('lệnh kiem-su-kien trong lời lệnh tồn tại (--help thoát 0), thoát 0 khi ticket khớp code và thoát 1 khi lệch', (t) => {
@@ -135,8 +135,8 @@ test('lời lệnh nói gọi ghi-luot đúng một lần mỗi lượt thực h
   assert.match(sub, /`--commit` và `--giay-hook`: lấy từ báo cáo của agent/);
   assert.match(sub, /không điền 0 và không đoán/);
   const b4 = section(BEGIN, 'Bước 4');
-  assert.match(b4, /đóng chặng thực hiện hoặc sửa lại bằng `dong-chang`[^\n]*ghi số đo của lượt bằng `ghi-luot`/);
-  assert.match(b4, /ghi số đo của lượt review bằng `ghi-luot`/);
+  assert.match(b4, /ghi số đo của lượt bằng `ghi-luot`[^\n]*chặng thực hiện hay sửa lại do lệnh nộp ticket đóng/);
+  assert.match(section(BEGIN, 'Bước 5'), /ghi số đo của lượt review bằng `ghi-luot`/);
 });
 
 test('hàm kiểm số đo lượt đỏ khi lời lệnh bỏ mốc gọi hay nguồn số', () => {
@@ -146,7 +146,7 @@ test('hàm kiểm số đo lượt đỏ khi lời lệnh bỏ mốc gọi hay n
     [/`--commit` và `--giay-hook`: lấy từ báo cáo của agent/, 'nguồn báo cáo'],
     [/ghi số đo của lượt review bằng `ghi-luot`/, 'lượt review'],
   ];
-  const text = `${section(BEGIN, HEADING)}\n${section(BEGIN, 'Bước 4')}`;
+  const text = `${section(BEGIN, HEADING)}\n${section(BEGIN, 'Bước 5')}`;
   for (const [re, label] of needs) {
     assert.ok(re.test(text), `lời thật thiếu ${label}`);
     const broken = text.replace(re, 'x');

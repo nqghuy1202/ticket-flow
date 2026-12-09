@@ -4,17 +4,22 @@
 //   node bin/tf-lo.mjs <lệnh-con> <thư-mục-lô | tệp-ticket | tệp-bản-đồ> [tuỳ chọn] [--json]
 //
 // Mã thoát: 0 = được (lô hợp lệ / đã ghi); 1 = lô hay bản đồ có lỗi; 2 = gọi sai (lệnh-con lạ, thiếu/không đọc được
-// thư mục hay tệp, tuỳ chọn sai, trạng thái sai).
-// Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo` và `gop-cuoi` (đúng tệp mốc trong thư mục lô),
+// thư mục hay tệp, tuỳ chọn sai, trạng thái sai); 3 = riêng của `nhan-ticket`: sự kiện của ticket lệch code (đã ghi cần người);
+// 4, 5, 6, 7 = riêng của `nop-ticket`: thiếu commit, còn thay đổi chưa commit, xung đột, hook chặn gộp (mỗi kết quả tự ghi một lần trượt, trừ khi --chi-kiem).
+// `nop-ticket` ghi nhánh lô (gộp) và tệp số đo.
+// Các lệnh-con ghi đĩa: `ghi` (đúng tệp ticket được chỉ), `bat-dau-lo`, `gop-cuoi`, `lo-xanh`, `bat-dau-review-lo` và `ket-thuc-review-lo` (đúng tệp mốc trong thư mục lô),
 // `mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-luot`, `ghi-truot`, `phat-hien-ket` và `ghi-tai-lieu` (đúng tệp số đo trong thư mục lô),
-// `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
+// `nhan-ticket` (worktree và nhánh của ticket, tệp ticket, tệp số đo), `bat-dau-kiem` (tệp số đo) và `ket-thuc-kiem` (tệp mốc rồi tệp số đo), `bat-dau-phien` (tệp mốc và tệp số đo), `ghi-thu` và `thu-xong` (đúng tệp báo cáo thử trong thư mục lô);
 // các lệnh-con khác chỉ đọc.
 // Thêm lệnh-con: thêm một mục vào COMMANDS (khai `options` riêng nếu cần), không phải sửa phần khác.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
+import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
+import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
+import { currentBranch, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount } from '../lib/deps/ticket-submit.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -56,6 +61,9 @@ import {
   aggregateTurns,
   formatTurnsSummary,
   buildAssignment,
+  agentTickets,
+  batchReviewMode,
+  buildBatchReviewAssignment,
   fixTicketLimit,
   formatFixLimit,
   formatReport,
@@ -91,10 +99,13 @@ import {
   silentAgents,
   staleAreas,
   readBatch,
+  finishBatchReview,
+  startBatchReview,
   updateMarks,
   tickCriteria,
   validateResult,
   writeResult,
+  normalizeTimelinePhase,
 } from '../lib/tickets/index.mjs';
 import {
   FACT_STATES,
@@ -125,6 +136,12 @@ function loadBatchFiles(dir) {
     .map((e) => e.name)
     .sort()
     .map((name) => ({ name, content: fs.readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+/** Ticket cho agent của lô (bỏ ticket cần người), sắp theo số: { number, file, text }. */
+function readAgentTickets(dir) {
+  const parsed = loadBatchFiles(dir).map(({ name, content }) => ({ ...parseTicket(name, content).ticket, file: name, text: content }));
+  return agentTickets(parsed).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.file.localeCompare(b.file));
 }
 
 const isInside = (root, target) => target === root || target.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
@@ -207,6 +224,18 @@ function resolveMaxCriteria(dir, values) {
 /** Tuỳ chọn cho lệnh-con đọc lô: nguồn của giới hạn số tiêu chí. */
 const LIMIT_OPTIONS = { 'tieu-chi-toi-da': { type: 'string' }, repo: { type: 'string' } };
 
+/**
+ * Đích thời gian của lô (giây): `--dich` thắng; không có thì `batchTargetSeconds` trong cấu hình của repo
+ * (`--repo`, hoặc repo chứa thư mục lô); không có cấu hình thì mặc định.
+ * @returns {{ targetSeconds: number, source: string }}
+ */
+function resolveBatchTarget(dir, values) {
+  if (values.dich !== undefined) return { targetSeconds: parsePositiveInt('dich', values.dich), source: '--dich' };
+  const config = readRepoConfig(dir, values, 'batchTargetSeconds');
+  if (config === null) return { targetSeconds: DEFAULTS.batchTargetSeconds, source: 'mặc định' };
+  return { targetSeconds: config.batchTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
+
 /** Ticket ở dạng gọn cho đầu ra JSON. */
 const brief = (t) => ({ number: t.number, file: t.file, title: t.title, status: t.status });
 
@@ -218,9 +247,9 @@ const phaseMarks = (name) => `ghi mốc chặng bằng lệnh-con mo-chang và d
  * Truyền một tham số này thì lệnh thoát 2, nêu tên tham số và lời chỉ đó, không ghi gì (xem `main`).
  * Các tham số này không có trong cách dùng.
  */
-const PARALLEL_REMOVED = 'lô chạy trong một thư mục, giao từng ticket một nên không còn số song song';
+const PARALLEL_REMOVED = 'lô chạy trong một thư mục, không còn thư mục riêng cho từng ticket chạy song song';
 const REMOVED_OPTIONS = {
-  frontier: { 'song-song': PARALLEL_REMOVED },
+  frontier: { 'song-song': 'số chỗ song song lấy từ trường parallel của cấu hình, không truyền ở dòng lệnh' },
   'giao-viec': { 'chay-song-song': PARALLEL_REMOVED },
   ghi: {
     'tg-thuc-hien': phaseMarks('thuc-hien'),
@@ -574,7 +603,8 @@ const COMMANDS = {
     usage: 'kiem <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
       'Đọc lô ticket và báo lỗi lô (thiếu tiêu chí, quá nhiều tiêu chí, chặn tới số không có, vòng phụ thuộc, trùng số, trạng thái sai). ' +
-      'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn giới hạn thì báo lỗi kèm số tiêu chí và giới hạn (ticket ở trạng thái khác không xét). ' +
+      'Ticket sẵn sàng cho agent có nhiều tiêu chí hơn mức gợi ý thì chỉ cảnh báo kèm số tiêu chí và mức gợi ý (không đổi mã thoát). ' +
+      'Ticket loại logic ở trạng thái sẵn sàng hoặc cần người mà thiếu hay rỗng mục "Ví dụ đã chốt" là lỗi lô (mã thieu-vi-du; dòng "không có quy tắc có đơn vị" là hợp lệ). ' +
       'Ticket khai "**Loại việc:**" (thêm mới, chuyển đổi, logic, rà toàn bộ, tài liệu) mà thiếu mục bắt buộc của loại đó, hoặc khai loại lạ, cũng là lỗi lô ' +
       '(mỗi trường hợp một mã riêng, xem BATCH_ERROR_CODES); ticket không khai loại việc là ticket cũ, không kiểm thêm; JSON có "kind" của từng ticket. ' +
       'Ticket sửa sinh từ vòng thử khai "**Sinh từ vòng thử:** có" và "**Mã lỗi gốc:** <mã>" (JSON có "fromTestRound", "originError"); ' +
@@ -696,6 +726,7 @@ const COMMANDS = {
           ticketPath,
           ticketText,
           areas: ticket.areas,
+          couplingDocs: ticket.couplingDocs,
           specPath: fs.existsSync(specPath) ? specPath : null,
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],
@@ -715,12 +746,78 @@ const COMMANDS = {
       return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, text }, text };
     },
   },
+  'giao-viec-lo': {
+    usage:
+      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc, không gọi git. In lời giao review CẢ LÔ: nguyên văn mọi ticket cho agent của lô (bỏ mục "## Kết quả"; ticket cần người không có trong lời giao), ' +
+      'chỉ dẫn xem thay đổi bằng diff ba chấm giữa nhánh đích và nhánh lô, yêu cầu ghi số ticket ở mỗi dòng tiêu chí và mỗi dòng lỗi phải sửa, ' +
+      'và lời dặn không chạy test trong thư mục lô (lượt kiểm đầy đủ đang chạy ở đó). --worktree là đường dẫn tuyệt đối của thư mục lô (worktree của nhánh lô). ' +
+      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao.',
+    options: {
+      worktree: { type: 'string' },
+      'nhanh-lo': { type: 'string' },
+      'nhanh-dich': { type: 'string' },
+      'ly-do-truot': { type: 'string' },
+      'trich-them': { type: 'string' },
+      repo: { type: 'string' },
+    },
+    run({ target: dir, values }) {
+      for (const option of ['ly-do-truot', 'trich-them']) {
+        if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho review cả lô.`);
+      }
+      for (const [option, label] of [['worktree', 'worktree'], ['nhanh-lo', 'nhánh lô'], ['nhanh-dich', 'nhánh đích']]) {
+        if (values[option] === undefined || values[option].trim() === '') throw new UsageError(`Thiếu --${option} (${label}).`);
+      }
+      if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
+      const tickets = readAgentTickets(dir);
+      if (tickets.length === 0) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'lô không có ticket cho agent' }, text: 'Lô không có ticket cho agent: không có gì để review, không in lời giao.' };
+      }
+      const { config, source } = loadAssignmentConfig(dir, values);
+      const specPath = path.resolve(dir, '..', 'spec.md');
+      const text = buildBatchReviewAssignment({
+        tickets,
+        batchDir: path.resolve(dir),
+        specPath: fs.existsSync(specPath) ? specPath : null,
+        worktree: values.worktree,
+        lotBranch: values['nhanh-lo'],
+        targetBranch: values['nhanh-dich'],
+        config,
+        configSource: source,
+      });
+      return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), text }, text };
+    },
+  },
+  'cach-review': {
+    usage: 'cach-review <thư-mục-lô> [--repo <thư-mục-repo>] [--json]',
+    description:
+      'Chỉ đọc. Trả lời lô dùng cách review nào: số ticket cho agent (không tính ticket cần người) không quá ngưỡng `batchReviewThreshold` của cấu hình ' +
+      '(--repo, hoặc repo chứa thư mục lô; không có cấu hình thì mặc định) là "ca-lo" (review cả lô), lớn hơn là "tung-ticket" (review từng ticket). ' +
+      'JSON: "mode", "agentTickets" (số), "humanTickets" (số), "threshold". Lô không có ticket cho agent thì báo lỗi và thoát 1.',
+    options: { repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const agents = readAgentTickets(dir);
+      if (agents.length === 0) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'lô không có ticket cho agent' }, text: 'Lô không có ticket cho agent: không có gì để review.' };
+      }
+      const total = loadBatchFiles(dir).length;
+      const threshold = readRepoConfig(dir, values, 'batchReviewThreshold')?.batchReviewThreshold ?? DEFAULTS.batchReviewThreshold;
+      const mode = batchReviewMode(agents.length, threshold);
+      const label = mode === 'ca-lo' ? 'cả lô' : 'từng ticket';
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, mode, agentTickets: agents.length, humanTickets: total - agents.length, threshold },
+        text: `Cách review: ${label} (${agents.length} ticket cho agent, ngưỡng ${threshold}).`,
+      };
+    },
+  },
   frontier: {
     usage: 'frontier <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, vùng chạm: giao từng ticket một, nên tối đa một ticket khi chưa có ticket nào đang chạy và không ticket nào khi đã có; không nhận ticket đụng ' +
-      'ticket đang chạy), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
-      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. --song-song đã bỏ (thoát 2). ' +
+      'Chỉ đọc. In ticket chạy được ngay (theo phụ thuộc, trạng thái, vùng chạm: tối đa số chỗ song song `parallel` của cấu hình trừ số ticket đang chạy; không nhận ticket đụng ' +
+      'ticket đang chạy hay ticket đã nhận trước trong lượt), ticket bị giữ vì đụng vùng (khoá "held" trong JSON: ticket, ticket nó đụng, ' +
+      'vùng chung), ticket nên ghi bi-chan kèm lý do, ticket đang chờ, lô đã xong chưa và tổng kết theo trạng thái. --song-song đã bỏ (thoát 2): số chỗ lấy từ trường parallel của cấu hình. ' +
       'Ticket kiểm mắt (trạng thái can-nguoi) khai "**Chờ vòng tự thử:** có" chưa tới lượt người khi báo cáo thử ' +
       `(${REPORT_FILE}, xem lệnh-con ghi-thu và thu-xong) chưa ghi vòng thử xong: nó nằm ở khoá "awaitingSelfTest", "humanTurn" là false. ` +
       'Sau khi ghi xong nó nằm ở khoá "human" (ticket cần người) và "humanTurn" là true khi lô hết việc của agent; "selfTestDone" cho biết đã ghi xong chưa ' +
@@ -740,7 +837,8 @@ const COMMANDS = {
       }
       // Báo cáo thử hỏng không làm hỏng frontier: coi như vòng thử chưa xong và nói rõ.
       const { report, error: reportError } = readReportFile(dir);
-      const state = batchState(batch.tickets, { selfTestDone: selfTestDone(report) });
+      const parallel = readRepoConfig(dir, values, 'parallel')?.parallel ?? DEFAULTS.parallel;
+      const state = batchState(batch.tickets, { parallel, selfTestDone: selfTestDone(report) });
       return {
         exitCode: 0,
         json: {
@@ -766,7 +864,7 @@ const COMMANDS = {
     },
   },
   'tong-hop': {
-    usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--repo <thư-mục-repo>] [--json]',
+    usage: 'tong-hop <thư-mục-lô> [--tieu-chi-toi-da N] [--dich <giây>] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc. Tổng hợp số đo của lô từ mục kết quả các ticket đã xong (đạt hoặc hỏng): thời gian trung bình và trung vị ' +
       'mỗi ticket (giây; chỉ tính năm chặng, không gồm chờ, tạm dừng, gián đoạn), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại, ' +
@@ -775,15 +873,17 @@ const COMMANDS = {
       `Phần cả lô có thêm tổng gián đoạn và số lần lô bị ngắt (đọc từ các khoảng gián đoạn trong tệp số đo ${TIMELINE_FILE}; lô không có tệp đó hiện "không có", không phải 0; tệp hỏng thì nêu lỗi ở khoá "timelineError" và bỏ qua gián đoạn). ` +
       `Thêm phần tổng hợp cả lô (khoá "batch" trong JSON): tổng thời gian lô theo đồng hồ (từ mốc trong ${MARKS_FILE}, xem lệnh-con moc-lo), ` +
       'tổng thời gian làm, chờ và tạm dừng (cộng trên ticket đã xong có giá trị; ticket thiếu liệt kê riêng), tổng thời gian các lượt kiểm đầy đủ ' +
-      '(không cộng vào ticket nào), số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
+      '(không cộng vào ticket nào), số lần và tổng giây chờ hàng đợi lệnh nặng toàn máy (khoá "queueWaitCount", "queueWaitSeconds"; ghi bởi xep-hang --lo), ' +
+      'số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
       'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
       'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
       '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
-    options: LIMIT_OPTIONS,
+    options: { ...LIMIT_OPTIONS, dich: { type: 'string' } },
     run({ target: dir, values }) {
       const files = loadBatchFiles(dir);
       const { maxCriteria } = resolveMaxCriteria(dir, values);
+      const { targetSeconds } = resolveBatchTarget(dir, values);
       const batch = readBatch(files, { maxCriteria });
       if (!batch.ok) {
         return {
@@ -796,7 +896,7 @@ const COMMANDS = {
       const summary = aggregateMetrics(entries);
       const { marks, error: marksError } = readMarksFile(dir);
       const { timeline, error: timelineError } = readTimelineForSummary(dir);
-      const batchSummary = aggregateBatch(entries, marks, timeline);
+      const batchSummary = aggregateBatch(entries, marks, timeline, targetSeconds);
       const turns = aggregateTurns(entries);
       return {
         exitCode: 0,
@@ -1109,6 +1209,52 @@ const COMMANDS = {
       return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc gộp ticket cuối ${at} (${file}).` };
     },
   },
+  'lo-xanh': {
+    usage: 'lo-xanh <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc lô xanh (lượt kiểm đầy đủ cuối xanh và review đã đạt) vào tệp mốc ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
+      'Gọi lại thì mốc sau thay mốc trước. Giờ sai, mốc sớm hơn mốc bắt đầu lô hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const updated = updateMarks(readMarksForWrite(dir), { greenAt: at });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, marks: updated.marks }, text: `Đã ghi mốc lô xanh ${at} (${file}).` };
+    },
+  },
+  'bat-dau-review-lo': {
+    usage: 'bat-dau-review-lo <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc bắt đầu một lượt review cả lô vào tệp mốc ${MARKS_FILE} (ở mức lô, không thuộc ticket nào). Giờ như lệnh-con bat-dau-lo. ` +
+      'Lượt trước chưa kết thúc, giờ sai hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const started = startBatchReview(readMarksForWrite(dir), at);
+      if (!started.ok) throw new UsageError(started.errors.join('; '));
+      const file = writeMarksFile(dir, started.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, at }, text: `Đã ghi mốc bắt đầu lượt review cả lô ${at} (${file}).` };
+    },
+  },
+  'ket-thuc-review-lo': {
+    usage: 'ket-thuc-review-lo <thư-mục-lô> [--gio <epoch giây>] [--json]',
+    description:
+      `Ghi mốc kết thúc lượt review cả lô đang mở: công cụ tự tính độ dài lượt và nối vào danh sách lượt review trong ${MARKS_FILE}. Giờ như lệnh-con bat-dau-lo. ` +
+      'Chưa bắt đầu lượt nào, giờ sớm hơn mốc bắt đầu lượt hay tệp mốc hỏng thì thoát 2, không ghi.',
+    options: { gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const at = resolveAt(values);
+      const finished = finishBatchReview(readMarksForWrite(dir), at);
+      if (!finished.ok) throw new UsageError(finished.errors.join('; '));
+      const file = writeMarksFile(dir, finished.marks);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, seconds: finished.seconds, marks: finished.marks },
+        text: `Đã ghi lượt review cả lô ${finished.seconds} giây (${file}).`,
+      };
+    },
+  },
   'bat-dau-kiem': {
     usage: 'bat-dau-kiem <thư-mục-lô> [--gio <epoch giây>] [--json]',
     description:
@@ -1363,6 +1509,190 @@ const COMMANDS = {
       return { exitCode: outcome.ok ? 0 : 1, json: { ok: outcome.ok, dir, results: outcome.results }, text: lines.join('\n') };
     },
   },
+  'nhan-ticket': {
+    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--gio <epoch giây>] [--json]',
+    description:
+      'Ghi tệp ticket, tệp số đo và tạo worktree, nhánh git. Nhận một ticket thay chuỗi lệnh rời của người điều phối, làm lần lượt: kiểm tên tính năng (thư mục cha của <thư-mục-lô>) và số ticket ' +
+      'theo mẫu ký tự cho phép (ngoài mẫu thì thoát 2, không chạy lệnh git nào); kiểm ticket có trong lô và ở trạng thái sẵn sàng hay đang chạy; kiểm nhánh lô lo/<tính-năng> có thật; ' +
+      'kiểm sự kiện của ticket với code ở thư mục lô (lệch thì ghi cần người kèm dòng lệch, không tạo gì, không mở chặng, không in lời giao việc, thoát 3); ' +
+      'tạo worktree riêng ở <thư-mục-cha-của-thư-mục-lô>/<NN> trên nhánh ticket/<tính-năng>/<NN> cắt từ đầu nhánh lô (đã có thì nhận lại; có nhánh mà chưa có worktree thì tạo worktree trên nhánh sẵn có), ' +
+      'đường dẫn phải nằm trong <thư-mục-cha-repo>/<tên-repo>-worktrees (không thì thoát 2); dựng phụ thuộc cho worktree đó (như dung-thu-muc-lo; lỗi thì in lỗi, giữ worktree, thoát 1); ' +
+      'ghi trạng thái đang chạy; mở chặng thực hiện (không mở lại khi đang mở); in lời giao việc dạng thực hiện trỏ vào worktree của ticket (như giao-viec). ' +
+      'Chạy lại cho ticket đã nhận không tạo gì thêm và thoát 0. Mọi lệnh git truyền tham số dạng danh sách, không qua shell. ' +
+      'Giờ như lệnh-con mo-chang. JSON: "ok", "action" (tao-moi, gan-nhanh-co hay da-co), "worktree", "branch", "text" (lời giao việc).',
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      const stop = (exitCode, message, extra = {}) => ({ exitCode, json: { ok: false, error: message, ...extra }, text: message });
+      for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
+      const feature = path.basename(path.dirname(path.resolve(dir)));
+      const nameProblem = checkTicketNames(feature, values.ticket);
+      if (nameProblem) throw new UsageError(nameProblem);
+      const number = Number(values.ticket);
+      for (const [option, label] of [['checkout-chinh', 'checkout chính'], ['thu-muc-lo', 'thư mục lô']]) {
+        if (!fs.existsSync(values[option]) || !fs.statSync(values[option]).isDirectory()) throw new UsageError(`--${option} không phải thư mục (${label}): ${values[option]}`);
+      }
+      const main = path.resolve(values['checkout-chinh']);
+      const lotDir = path.resolve(values['thu-muc-lo']);
+      const at = resolveAt(values);
+      const location = ticketLocation({ mainRoot: main, lotDir, feature, number: formatTicketNumber(number) });
+      if (location.error) throw new UsageError(location.error);
+
+      const entry = loadBatchFiles(dir)
+        .map(({ name, content }) => ({ name, content, ticket: parseTicket(name, content).ticket }))
+        .find((e) => e.ticket.number === number);
+      if (!entry) return stop(1, `ticket không có trong lô: ${formatTicketNumber(number)}`);
+      if (entry.ticket.status !== 'ready-for-agent' && entry.ticket.status !== 'dang-chay') {
+        return stop(1, `ticket ${formatTicketNumber(number)} ở trạng thái ${entry.ticket.status ?? entry.ticket.statusRaw}, chỉ nhận được ticket sẵn sàng (ready-for-agent) hay đang chạy (dang-chay). Không tạo gì.`);
+      }
+      const lotBranch = branchExists(lotDir, location.lotBranch);
+      if (!lotBranch.ok) return stop(1, lotBranch.error);
+      if (!lotBranch.exists) return stop(1, `nhánh lô không tồn tại: ${location.lotBranch}. Không tạo gì.`);
+
+      const ticketFile = path.join(path.resolve(dir), entry.name);
+      // Sự kiện kiểm với code ở đầu nhánh lô (chỗ ticket được cắt ra), trước khi tạo gì.
+      const facts = checkFacts(entry.ticket, (name) => readInRepo(lotDir, name));
+      if (!facts.ok) {
+        const lines = formatFactsCheck(facts);
+        fs.writeFileSync(ticketFile, writeResult(entry.content, { status: 'can-nguoi', reason: `Sự kiện của ticket lệch code: ${lines.split('\n').join('; ')}` }));
+        const text = `Ticket ${formatTicketNumber(number)} lệch code, đã ghi cần người (không tạo worktree, không mở chặng, không giao):\n${lines}`;
+        return { exitCode: 3, json: { ok: false, needsHuman: true, mismatches: facts.mismatches, reason: facts.reason ?? null, text }, text };
+      }
+
+      const ensured = ensureTicketWorktree({ lotDir, location });
+      if (!ensured.ok) return stop(1, ensured.error);
+      const depDirs = readRepoConfig(lotDir, {}, 'depDirs')?.depDirs ?? DEFAULTS.depDirs;
+      const linked = linkDependencies({ mainRoot: main, worktree: location.worktree, depDirs });
+      if (linked.fatal || !linked.ok) {
+        const lines = linked.fatal ? [`Lỗi: ${linked.fatal}`] : linked.results.filter((r) => r.status === DEP_STATUS.error).map((r) => `LỖI: ${r.message}`);
+        return stop(1, `Dựng phụ thuộc cho worktree ${location.worktree} lỗi (giữ worktree):\n${lines.join('\n')}`, { worktree: location.worktree });
+      }
+
+      if (entry.ticket.status !== 'dang-chay') fs.writeFileSync(ticketFile, writeResult(entry.content, { status: 'dang-chay', branch: location.branch }));
+      const timeline = readTimelineFile(dir);
+      const spans = timeline?.tickets?.[number]?.phases?.[normalizeTimelinePhase('thuc-hien')] ?? [];
+      if (spans.length === 0 || spans[spans.length - 1].end !== undefined) {
+        const opened = openPhase(timeline, { ticket: number, phase: 'thuc-hien', at }, batchTicketNumbers(dir));
+        if (!opened.ok) throw new UsageError(opened.errors.join('; '));
+        writeTimelineFile(dir, opened.timeline);
+      }
+
+      const assignment = COMMANDS['giao-viec'].run({
+        target: ticketFile,
+        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main },
+      });
+      return {
+        exitCode: 0,
+        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, text: assignment.text },
+        text: assignment.text,
+      };
+    },
+  },
+  'nop-ticket': {
+    usage: 'nop-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--chi-kiem] [--gio <epoch giây>] [--json]',
+    description:
+      'Nộp một ticket khi agent báo xong, thay chuỗi lệnh rời: đóng chặng thực hiện hay sửa lại đang mở, kiểm nhánh ticket có commit mới so với nhánh lô và worktree của ticket sạch ' +
+      '(không còn thay đổi chưa commit hay tệp chưa theo dõi), rồi gộp nhánh ticket vào nhánh lô ở <worktree-của-nhánh-lô> (tua nhanh khi được, nhánh lô đã đi tiếp thì gộp thường). ' +
+      'Kết quả là đúng một trong: da-gop (thoát 0, in điểm gộp, ghi mốc gộp: một khoảng chặng gộp của ticket), thieu-commit (thoát 4), con-thay-doi (thoát 5), xung-dot (thoát 6), hook (thoát 7: gộp bị hook của repo chặn). ' +
+      'Bốn kết quả không phải da-gop tự ghi MỘT lần trượt đúng loại (thieu-commit cho hai ca đầu, xung-dot kèm danh sách tệp xung đột, hook kèm đầu ra của hook); xung đột và hook thì huỷ gộp, thư mục lô sạch và nhánh lô ở đầu cũ. ' +
+      'Nộp lặp ticket đã gộp (nhánh ticket nằm trong nhánh lô và đã có mốc gộp) báo đã gộp từ trước, không gộp lại, không ghi gì, thoát 0. Không có chặng đang mở thì vẫn kiểm và gộp. ' +
+      'Thư mục lô không sạch hay không đứng ở nhánh lô, tên tính năng hay số ticket ngoài mẫu, ticket không có trong lô hay chưa có worktree thì thoát 2, không gộp, không ghi lần trượt. ' +
+      '--chi-kiem: chỉ kiểm commit và cây sạch (cho lô review từng ticket), trả thieu-commit hay con-thay-doi như trên (cùng mã thoát) hoặc du-dieu-kien (thoát 0), không gộp, không đổi nhánh lô, không ghi gì vào tệp số đo. ' +
+      'Giờ như lệnh-con mo-chang. JSON: "ok", "result", "ticket", "commit" (điểm gộp), "fastForward", "files" (xung đột), "output" (hook).',
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'chi-kiem': { type: 'boolean', default: false }, gio: { type: 'string' } },
+    run({ target: dir, values }) {
+      for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
+      const feature = path.basename(path.dirname(path.resolve(dir)));
+      const nameProblem = checkTicketNames(feature, values.ticket);
+      if (nameProblem) throw new UsageError(nameProblem);
+      const number = Number(values.ticket);
+      const name = formatTicketNumber(number);
+      for (const [option, label] of [['checkout-chinh', 'checkout chính'], ['thu-muc-lo', 'thư mục lô']]) {
+        if (!fs.existsSync(values[option]) || !fs.statSync(values[option]).isDirectory()) throw new UsageError(`--${option} không phải thư mục (${label}): ${values[option]}`);
+      }
+      const lotDir = path.resolve(values['thu-muc-lo']);
+      const location = ticketLocation({ mainRoot: path.resolve(values['checkout-chinh']), lotDir, feature, number: name });
+      if (location.error) throw new UsageError(location.error);
+      const known = batchTicketNumbers(dir);
+      if (!known.includes(number)) throw new UsageError(`ticket không có trong lô: ${name}`);
+      const onlyCheck = values['chi-kiem'] === true;
+      const orFail = (r) => {
+        if (!r.ok) throw new UsageError(r.error);
+        return r;
+      };
+      if (!orFail(branchExists(lotDir, location.lotBranch)).exists) throw new UsageError(`nhánh lô không tồn tại: ${location.lotBranch}`);
+      if (!fs.existsSync(location.worktree)) throw new UsageError(`ticket ${name} chưa có worktree ${location.worktree} (nhận ticket trước)`);
+      const ticketBranch = orFail(currentBranch(location.worktree)).branch;
+      if (ticketBranch !== location.branch) throw new UsageError(`worktree ${location.worktree} đang ở ${ticketBranch ?? 'HEAD tách rời'}, không phải nhánh ${location.branch}`);
+      if (!onlyCheck) {
+        const lotAt = orFail(currentBranch(lotDir)).branch;
+        if (lotAt !== location.lotBranch) throw new UsageError(`thư mục lô ${lotDir} đang ở ${lotAt ?? 'HEAD tách rời'}, không phải nhánh lô ${location.lotBranch}; không gộp`);
+        const lotDirty = orFail(dirtyLines(lotDir)).lines;
+        if (lotDirty.length > 0) throw new UsageError(`thư mục lô ${lotDir} không sạch (${lotDirty.length} thay đổi), không gộp: ${lotDirty.slice(0, 5).join('; ')}`);
+      }
+
+      const answer = (exitCode, result, text, extra = {}) => ({ exitCode, json: { ok: exitCode === 0, result, ticket: number, ...extra, text }, text });
+      const oneLine = (s) => {
+        const flat = s.replace(/[\p{Cc}\s]+/gu, ' ').trim();
+        return [...flat].length > MAX_FAILURE_REASON ? `${[...flat].slice(0, MAX_FAILURE_REASON - 1).join('')}…` : flat;
+      };
+      const at = resolveAt(values);
+      let timeline = readTimelineFile(dir);
+      const mergeSpans = timeline?.tickets?.[number]?.phases?.merge ?? [];
+      const inLot = orFail(isAncestor(lotDir, location.branch, location.lotBranch)).yes;
+      if (inLot && mergeSpans.some((s) => s.end !== undefined)) {
+        return answer(0, 'da-gop-truoc', `Ticket ${name} đã gộp từ trước (nhánh ${location.branch} nằm trong ${location.lotBranch}); không gộp lại, không ghi thêm gì.`, { alreadyMerged: true });
+      }
+
+      const apply = (change) => {
+        const updated = change(timeline);
+        if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+        timeline = updated.timeline;
+      };
+      const rejected = (exitCode, result, kind, reason, text, extra = {}) => {
+        if (!onlyCheck) {
+          apply((existing) => addFailure(existing, { ticket: number, kind, reason: oneLine(reason) }, known));
+          writeTimelineFile(dir, timeline);
+        }
+        return answer(exitCode, result, text, { onlyCheck, ...extra });
+      };
+      if (!onlyCheck) {
+        // Đóng chặng đang mở (thực hiện hay sửa lại); không có chặng mở thì bỏ qua, không phải lỗi.
+        for (const phase of ['implement', 'fix']) {
+          const spans = timeline?.tickets?.[number]?.phases?.[phase] ?? [];
+          if (spans.length > 0 && spans[spans.length - 1].end === undefined) apply((existing) => closePhase(existing, { ticket: number, phase, at }, known));
+        }
+      }
+
+      if (orFail(newCommitCount(lotDir, location.lotBranch, location.branch)).count === 0) {
+        return rejected(4, 'thieu-commit', 'no-commit', `nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}`,
+          `Ticket ${name} thiếu commit: nhánh ${location.branch} chưa có commit mới so với ${location.lotBranch}. Không gộp.`);
+      }
+      const dirty = orFail(dirtyLines(location.worktree)).lines;
+      if (dirty.length > 0) {
+        const list = dirty.map((l) => l.slice(3)).join(', ');
+        return rejected(5, 'con-thay-doi', 'no-commit', `worktree còn thay đổi chưa commit: ${list}`,
+          `Ticket ${name} còn thay đổi chưa commit hay tệp chưa theo dõi trong ${location.worktree}: ${list}. Không gộp.`);
+      }
+      if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).`, { onlyCheck: true });
+
+      const merged = mergeTicketBranch(lotDir, location.branch);
+      if (!merged.ok && merged.kind === 'error') throw new UsageError(merged.error);
+      if (!merged.ok && merged.kind === 'conflict') {
+        const list = merged.files.join(', ');
+        return rejected(6, 'xung-dot', 'conflict', `xung đột ở: ${list}`,
+          `Ticket ${name} xung đột khi gộp vào ${location.lotBranch}, đã huỷ gộp (nhánh lô giữ đầu cũ, thư mục lô sạch). Tệp xung đột: ${list}`, { files: merged.files });
+      }
+      if (!merged.ok) {
+        return rejected(7, 'hook', 'hook', `gộp bị hook của repo chặn: ${merged.output}`,
+          `Ticket ${name}: gộp vào ${location.lotBranch} bị hook của repo chặn, đã huỷ gộp. Đầu ra của hook:\n${merged.output}`, { output: merged.output });
+      }
+      apply((existing) => openPhase(existing, { ticket: number, phase: 'merge', at }, known));
+      apply((existing) => closePhase(existing, { ticket: number, phase: 'merge', at }, known));
+      writeTimelineFile(dir, timeline);
+      const how = merged.fastForward ? 'tua nhanh' : 'gộp thường (có commit gộp)';
+      return answer(0, 'da-gop', `Đã gộp ticket ${name} vào ${location.lotBranch} (${how}). Điểm gộp: ${merged.commit}`, { commit: merged.commit, fastForward: merged.fastForward });
+    },
+  },
   treo: {
     usage:
       'treo <thư-mục-lô> --bay-gio <epoch giây> --agent "<tên>=<hoạt-động-gần-nhất>[,<đã-hỏi-lúc>]"... [--nguong S] [--repo <thư-mục-repo>] [--json]',
@@ -1597,6 +1927,19 @@ const COMMANDS = {
       };
     },
   },
+  'xep-hang': {
+    queue: true,
+    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
+    description:
+      'Ghi thư mục khoá toàn máy. Chạy một lệnh nặng qua hàng đợi chung của cả máy: mọi session dùng chung một thư mục khoá ' +
+      '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì heavySlots trong cấu hình, mặc định 1; trường này tách khỏi parallel là số ticket chạy cùng lúc); ' +
+      'lệnh khác chờ tới lượt. Chạy đúng lệnh sau "--", không qua shell, tham số nguyên văn; chuyển nguyên đầu ra và mã thoát (bị ngắt bằng tín hiệu thì 128 + số tín hiệu); ' +
+      `in ra stderr số giây đã chờ; có --lo thì nối số giây đó vào danh sách chờ hàng đợi trong ${MARKS_FILE} của thư mục lô (tong-hop cộng ở khoá "batch.queueWaitSeconds"; không ghi được thì chỉ báo lỗi, lệnh vẫn chạy); ` +
+      'luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
+      'Không truyền lệnh hay --so-cho sai thì thoát 2; thư mục khoá không dùng được thì báo lỗi nêu đường dẫn, thoát 1, không chạy lệnh; ' +
+      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh.',
+    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' } },
+  },
 };
 
 function usage() {
@@ -1611,6 +1954,40 @@ function fail(message) {
   process.exitCode = 2;
 }
 
+/** Lệnh-con `xep-hang`: không có thư mục lô; chạy lâu và chuyển đầu ra của lệnh được truyền sau `--`. */
+async function runQueue(rest) {
+  const sep = rest.indexOf('--');
+  if (sep < 0 || sep === rest.length - 1) return fail('Cần truyền lệnh cần chạy sau dấu phân cách "--".');
+  let values;
+  let slots;
+  let timeoutSeconds;
+  let lotDir = null;
+  try {
+    const parsed = parseArgs({ args: rest.slice(0, sep), options: { ...COMMON_OPTIONS, ...COMMANDS['xep-hang'].options }, allowPositionals: true, strict: true });
+    if (parsed.positionals.length > 0) throw new UsageError(`Tham số thừa trước "--": ${parsed.positionals.join(' ')}`);
+    values = parsed.values;
+    if (values.help) {
+      process.stdout.write(`${usage()}\n`);
+      return;
+    }
+    slots = values['so-cho'] !== undefined ? parsePositiveInt('so-cho', values['so-cho']) : (readRepoConfig(process.cwd(), values, 'heavySlots')?.heavySlots ?? DEFAULTS.heavySlots);
+    timeoutSeconds = values['cho-toi-da'] !== undefined ? parseSeconds('cho-toi-da', values['cho-toi-da']) : null;
+    if (values.lo !== undefined) {
+      lotDir = path.resolve(values.lo);
+      if (!(fs.existsSync(lotDir) && fs.statSync(lotDir).isDirectory())) throw new UsageError(`--lo không phải thư mục: ${values.lo}`);
+    }
+  } catch (err) {
+    return fail(err.message);
+  }
+  const onWaited = lotDir === null ? null : (seconds) => {
+    const updated = updateMarks(readMarksForWrite(lotDir), { addQueueWaits: [seconds] });
+    if (!updated.ok) throw new Error(updated.errors.join('; '));
+    writeMarksFile(lotDir, updated.marks);
+  };
+  const dir = values['thu-muc-khoa'] !== undefined ? path.resolve(values['thu-muc-khoa']) : defaultLockDir();
+  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited });
+}
+
 function main(argv) {
   const [name, ...rest] = argv;
   if (!name) return fail('Thiếu lệnh-con.');
@@ -1620,6 +1997,7 @@ function main(argv) {
   }
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
   if (!command) return fail(`Lệnh-con không có: ${name}`);
+  if (command.queue) return runQueue(rest);
 
   // Tham số đã bỏ vẫn được nhận ở bước đọc tham số để báo đúng tên và lệnh thay thế (không có trong cách dùng); đọc xong thì thoát 2.
   const removedNames = Object.keys(command.removed ?? {});

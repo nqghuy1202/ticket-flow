@@ -56,13 +56,13 @@ test('frontier: giao từng ticket một; in ticket chạy được, đang chạ
 
   const text = run(['frontier', dir]);
   assert.equal(text.code, 0, text.stderr);
-  assert.match(text.stdout, /Giao từng ticket một \| đang chạy: 1 \| còn chỗ: 0/);
+  assert.match(text.stdout, /Số chỗ song song: 1 \| đang chạy: 1 \| còn chỗ: 0/);
   assert.match(text.stdout, /Chạy được ngay \(0\):\n {2}\(không có\)/);
   assert.match(text.stdout, /Lô chưa xong\./);
   assert.match(text.stdout, /Tổng kết: ready-for-agent 4 \| dang-chay 1/);
 });
 
-test('frontier: cấu hình cũ còn trường parallel vẫn đọc được và bị bỏ qua; luôn giao một ticket', (t) => {
+test('frontier: cấu hình có parallel 3 thì giao ba ticket', (t) => {
   const files = { '01-a.md': ticket('01'), '02-b.md': ticket('02'), '03-c.md': ticket('03') };
   const repo = makeDir(t, {
     '.git/HEAD': 'ref: refs/heads/main\n',
@@ -71,7 +71,7 @@ test('frontier: cấu hình cũ còn trường parallel vẫn đọc được v�
   });
   const dir = path.join(repo, '.scratch', 'lo');
   const out = json(['frontier', dir]);
-  assert.deepEqual(nums(out.frontier), [1]);
+  assert.deepEqual(nums(out.frontier), [1, 2, 3]);
   assert.deepEqual(nums(out.runnable), [1, 2, 3]);
 });
 
