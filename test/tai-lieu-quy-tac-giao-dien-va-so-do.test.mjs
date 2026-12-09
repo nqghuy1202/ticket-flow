@@ -250,8 +250,8 @@ test('trang hướng dẫn mô tả không kiểm nhánh đích trước khi gia
   // Cổng của ticket: commit mới và cây sạch, không có test; test của cả lô là lượt kiểm đầy đủ cuối lô trên nhánh lô.
   assert.match(s, /\*\*Cổng kiểm của từng ticket\*\* \(khi agent báo xong\)/);
   assert.match(s, /Người điều phối không chạy lệnh test cho từng ticket ở cổng này/);
-  assert.match(s, /MỘT lượt kiểm đầy đủ trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng/);
-  assert.match(s, /Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/);
+  assert.match(s, /lượt kiểm đầy đủ nền trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng/);
+  assert.match(s, /Lô chỉ xong khi trạng thái cuối của nhánh lô đã qua một lượt kiểm đầy đủ xanh/);
   // Cách cũ không còn: test cùng lúc với review, bỏ kết luận review khi test đỏ, bỏ lượt test sau gộp.
   assert.doesNotMatch(s, /Cùng lúc với bước 2/);
   assert.doesNotMatch(s, /\*\*tự chạy\*\* lệnh test/);
@@ -279,11 +279,11 @@ test('danh sách kiểm trước lô đầu đã đổi hai mục: bỏ test xan
   assert.match(added[0], /\/ticket-flow:setup/);
   // Lý do bỏ được nói ngay đầu mục: lệnh thực hiện đã tự kiểm nhánh đích.
   const intro = s.slice(0, s.indexOf('- [ ] '));
-  assert.match(intro, /không có mục "lệnh test xanh trên nhánh đích" vì `\/ticket-flow:begin` đã tự kiểm/);
+  assert.match(intro, /không có mục "lệnh test xanh trên nhánh đích" vì `\/ticket-flow:begin` không kiểm nhánh đích trước khi giao/);
   assert.match(intro, /`repo\.hookChecks`/);
-  assert.match(intro, /đỏ thì dừng lô/);
-  // Các mục khác của danh sách còn nguyên: số mục không đổi so với trước (mười), vì đổi một bỏ một thêm.
-  assert.equal(items.length, 10);
+  assert.match(intro, /đỏ cũng thì báo lỗi có sẵn và dừng lô/);
+  // Mười mục của bản 0.7.0 còn nguyên, bản 0.8.0 thêm hai mục (kế hoạch và vùng ảnh hưởng; lệnh kiểm khi nộp).
+  assert.equal(items.length, 12);
 });
 
 test('mọi liên kết nội bộ trong README và trang hướng dẫn trỏ tới tệp có thật, kể cả các liên kết mới', async () => {

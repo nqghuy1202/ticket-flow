@@ -48,7 +48,7 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   const s = section(guide, 'Cổng kiểm hai tầng và đánh đổi của nó');
   assert.match(s, /\| Tầng 1: từng ticket \|/);
   assert.match(s, /\| Tầng 2: cả lô \|/);
-  assert.match(s, /Có commit mới, không còn thay đổi chưa commit; review độc lập đạt/);
+  assert.match(s, /Có commit mới, không còn thay đổi chưa commit; kiểm khi nộp .*review độc lập đạt/);
   assert.match(s, /Người điều phối không chạy test cho từng ticket/);
   assert.match(s, /`testCommand` rồi từng lệnh trong `repo\.hookChecks` không trùng với `testCommand`/);
   assert.match(s, /Lượt chạy qua hàng đợi lệnh nặng toàn máy/);
@@ -56,7 +56,7 @@ test('hướng dẫn có mục cổng kiểm hai tầng: hai tầng, người đ
   assert.match(s, /chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn/);
   // Đánh đổi: lỗi liên ticket lộ ra muộn, ở cuối lô.
   assert.match(s, /\*\*Đánh đổi:\*\* lỗi liên ticket/);
-  assert.match(s, /lộ ra muộn hơn, ở cuối lô/);
+  assert.match(s, /với `cuoi-lo` nó lộ muộn, ở cuối lô/);
   // Agent thực hiện chỉ chạy test liên quan và commit một lần.
   assert.match(s, /chỉ chạy test liên quan.*commit đúng một lần mỗi lượt/);
   // Khớp lệnh begin và tệp agent thật.
@@ -195,7 +195,7 @@ test('hướng dẫn nêu đủ bốn trường cấu hình mới với mặc đ
     assert.equal(cells[2], typeof want === 'number' ? String(want) : `\`${want}\``, `${field}: mặc định trong bảng lệch`);
   }
   // Giá trị mặc định thật như tài liệu giả định; cả hai giá trị hợp lệ của docUpdateTiming đều được nêu.
-  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [600, 600, 'cung-commit', null]);
+  assert.deepEqual([DEFAULTS.ticketTargetSeconds, DEFAULTS.silenceThresholdSeconds, DEFAULTS.repo.docUpdateTiming, DEFAULTS.repo.systemMap], [180, 600, 'cung-commit', null]);
   for (const v of DOC_UPDATE_TIMINGS) assert.ok(s.includes(`\`${v}\``), `mục thiếu giá trị ${v}`);
   // Mức suy luận mặc định mới của chặng thực hiện khớp cấu hình và tệp agent.
   assert.equal(DEFAULTS.stages.implementer.effort, 'medium');
@@ -250,12 +250,12 @@ test('hướng dẫn có mục chạy nhiều phiên cùng lúc với ba ý: gi�
 
 test('phần giới thiệu của gói (README) nói đúng hành vi mới: cổng kiểm hai tầng, vùng chạm, bản đồ, danh mục kiểm, số đo', () => {
   const r = section(readme, 'Chạy lô nhanh hơn');
-  for (const re of [/\*\*Cổng kiểm hai tầng:\*\*/, /lượt kiểm đầy đủ trên nhánh lô khi mọi ticket đã gộp/, /lỗi liên ticket lộ ra ở cuối lô/, /\*\*Vùng chạm:\*\*/, /\*\*Bản đồ hệ thống:\*\*/, /\*\*Danh mục kiểm của agent review:\*\*/, /không agent nào bị dừng vì vượt/, /phát hiện treo/]) {
+  for (const re of [/\*\*Cổng kiểm hai tầng:\*\*/, /lượt kiểm đầy đủ trên nhánh lô theo `fullCheckTiming`/, /lỗi liên ticket lộ ra ở lượt kiểm đầy đủ/, /\*\*Vùng chạm:\*\*/, /\*\*Bản đồ hệ thống:\*\*/, /\*\*Danh mục kiểm của agent review:\*\*/, /không agent nào bị dừng vì vượt/, /phát hiện treo/]) {
     assert.match(r, re);
   }
   // Hàng lệnh begin và review trong bảng quy trình đã đổi theo hành vi mới.
   const begin = readme.split('\n').find((l) => l.startsWith('| 5 | `/ticket-flow:begin`'));
-  assert.match(begin, /một lượt kiểm đầy đủ ở cuối lô/);
+  assert.match(begin, /kiểm đầy đủ chạy nền sau gộp/);
   assert.doesNotMatch(begin, /test và review chạy cùng lúc/);
   assert.match(readme.split('\n').find((l) => l.startsWith('| 6 | `/ticket-flow:review`')), /số đo cả lô/);
 });

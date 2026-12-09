@@ -100,7 +100,7 @@ test('hướng dẫn có mục phát hiện kẹt: ba câu trả lời, lần th
   assert.match(s, /`tf-lo ghi`[^\n]*can-nguoi/);
 });
 
-test('hướng dẫn có mục bốn số đo mới của lượt agent: lệnh ghi-luot, bốn tuỳ chọn, chưa có không bịa, trung vị và tổng, mục tiêu 600 giây', () => {
+test('hướng dẫn có mục bốn số đo mới của lượt agent: lệnh ghi-luot, bốn tuỳ chọn, chưa có không bịa, trung vị và tổng, đích lô 600 giây và mục tiêu ticket 180 giây', () => {
   const s = section(guide, 'Số đo của lượt agent');
   assert.ok(s.includes('tf-lo ghi-luot '));
   for (const opt of ['--goi-cong-cu', '--token', '--commit', '--giay-hook']) {
@@ -113,10 +113,12 @@ test('hướng dẫn có mục bốn số đo mới của lượt agent: lệnh 
   assert.match(s, /đúng một lần cho mỗi lượt/);
   assert.match(s, /trung vị và tổng/);
   for (const key of ['toolCalls', 'tokens', 'commits', 'hookSeconds']) assert.ok(s.includes(`\`${key}\``), `mục thiếu khoá ${key}`);
-  // Mục tiêu 600 giây, đúng giá trị mặc định thật.
+  // Đích lô 600 giây và mục tiêu ticket 180 giây (từ bản 0.8.0), đúng giá trị mặc định thật.
   const t = section(guide, 'Số đo và mục tiêu 600 giây');
-  assert.equal(DEFAULTS.ticketTargetSeconds, 600);
+  assert.equal(DEFAULTS.batchTargetSeconds, 600);
+  assert.equal(DEFAULTS.ticketTargetSeconds, 180);
   assert.match(t, /600 giây/);
+  assert.match(t, /`ticketTargetSeconds`, mặc định 180/);
   assert.match(t, /10 phút/);
   assert.match(t, /7365 giây/);
 });
@@ -126,7 +128,7 @@ test('bảng cấu hình nêu các trường và mặc định đúng như mặc
     const cells = configRow(field);
     assert.equal(cells[2], renderDefault(getPath(DEFAULTS, field)), `${field}: mặc định trong bảng lệch mặc định thật`);
   }
-  assert.deepEqual([DEFAULTS.depDirs, DEFAULTS.typecheckCommand, DEFAULTS.fullCheckCommands, DEFAULTS.ticketTargetSeconds, DEFAULTS.maxCriteria], [['node_modules'], '', [], 600, 3]);
+  assert.deepEqual([DEFAULTS.depDirs, DEFAULTS.typecheckCommand, DEFAULTS.fullCheckCommands, DEFAULTS.ticketTargetSeconds, DEFAULTS.maxCriteria], [['node_modules'], '', [], 180, 3]);
 });
 
 test('hướng dẫn và README không còn nói mục tiêu 5 đến 7 phút, ngưỡng 300 đến 420 giây hay tham số số song song của begin', () => {
@@ -257,14 +259,14 @@ test('mọi lệnh công cụ, tuỳ chọn và trường cấu hình nêu trong
 
 // ---------- Tiêu chí 3: phiên bản ----------
 
-test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.7.0, bộ kiểm bản kê xanh', async () => {
+test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.8.0, bộ kiểm bản kê xanh', async () => {
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
-  assert.equal(manifest.version, '0.7.0');
-  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.7\.0 /m);
+  assert.equal(manifest.version, '0.8.0');
+  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.8\.0 /m);
   for (const file of ctx.files.filter((f) => f.endsWith('.json'))) {
     const json = JSON.parse(read(file));
-    if (typeof json?.version === 'string') assert.equal(json.version, '0.7.0', `${file}: phiên bản lệch`);
-    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.7.0', `${file}: phiên bản của plugin lệch`);
+    if (typeof json?.version === 'string') assert.equal(json.version, '0.8.0', `${file}: phiên bản lệch`);
+    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.8.0', `${file}: phiên bản của plugin lệch`);
   }
   assert.doesNotMatch(readme, /Phiên bản hiện tại:\*\* 0\.[56]/);
   const problems = (await checkPackage(PACKAGE_ROOT)).filter((p) => p.rule === 'ban-ke-plugin');
