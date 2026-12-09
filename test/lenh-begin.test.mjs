@@ -535,8 +535,8 @@ test('nợ (b): chạy lại sau khi ngắt — ticket dang-chay đã nằm tr�
   assert.match(RESUME, /merge-base --is-ancestor/);
   assert.doesNotMatch(`${item}\n${RESUME}`, /--grep/);
   assert.match(RESUME, /"<đích>\.\.lo\/<f>"/, 'lô cũ chỉ xét commit gộp của riêng lô này');
-  // Lô cũ chạy một thư mục vẫn được nhận.
-  assert.match(RESUME, /## Lô cũ chạy một thư mục, lần lượt/);
+  // Lô của bản 0.6.0 (nhánh ticket đứng trong thư mục lô) vẫn được nhận.
+  assert.match(RESUME, /## Lô cũ của bản 0\.6\.0/);
 
   // Luồng nhiều worktree (gộp tua nhanh), chạy đúng các lệnh của tệp chạy lại.
   const f = gitSandbox(t);

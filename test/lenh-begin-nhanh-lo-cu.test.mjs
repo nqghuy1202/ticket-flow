@@ -251,19 +251,17 @@ test('lệnh dừng và báo rõ khi nhánh lô chưa có gộp mà không tiế
 
 // ---------- Tiêu chí 4: tài liệu và câu mở đầu của trang vào ----------
 
-test('tài liệu hướng dẫn nêu việc nhánh lô được đưa lên đầu nhánh đích khi chạy lại sau lần kiểm đỏ, khớp lệnh begin', () => {
+test('tài liệu hướng dẫn nêu việc nhánh lô được đưa lên đầu nhánh đích mà không kiểm nhánh đích trước khi giao, khớp lệnh begin', () => {
   const s = section(guide, '5. `/ticket-flow:begin` làm gì');
-  const para = s.split('\n').find((l) => l.startsWith('**Kiểm nhánh đích trước khi giao.**'));
-  assert.ok(para, 'thiếu đoạn "Kiểm nhánh đích trước khi giao"');
+  const para = s.split('\n').find((l) => l.startsWith('**Không kiểm nhánh đích trước khi giao.**'));
+  assert.ok(para, 'thiếu đoạn "Không kiểm nhánh đích trước khi giao"');
   assert.match(para, /\*\*đưa nhánh lô lên đầu nhánh đích\*\*/);
   assert.match(para, /tiến thẳng/);
   assert.match(para, /nhánh đích không bị đụng/);
-  assert.match(para, /Sửa nhánh đích rồi chạy lại `\/ticket-flow:begin`.*được đưa lên đầu nhánh đích đã sửa rồi mới kiểm lại/);
-  assert.match(para, /không phải xoá nhánh lô hay worktree lô/);
   assert.match(para, /không tiến thẳng được.*dừng và báo rõ.*không tự xoá, cắt lại hay reset nhánh lô/);
   assert.match(para, /đã có ticket gộp thì giữ nguyên nhánh lô/);
-  // Không còn câu cũ nói chạy lại chỉ "kiểm lại" mà không nói cơ chế.
-  assert.doesNotMatch(para, /nhánh lô chưa có ticket gộp nên lần sau kiểm lại\./);
+  // Lô bắt đầu làm ngay: không còn lượt kiểm nhánh đích ở đầu lô.
+  assert.doesNotMatch(para, /dừng lô: không giao ticket nào/);
   // Lệnh thật trong tài liệu khớp lệnh begin: cùng một cách tiến thẳng.
   assert.ok(TEXT.includes('merge --ff-only'), 'begin.md không còn tiến thẳng: cập nhật tài liệu');
   assert.match(para, /`git merge --ff-only`/);
@@ -274,7 +272,7 @@ test('câu mở đầu của trang vào nói cổng kiểm hai tầng (không c�
   assert.ok(opening, 'README thiếu câu mở đầu nhắc cổng kiểm');
   assert.doesNotMatch(opening, /test rồi review/);
   assert.doesNotMatch(opening, /test và review độc lập chạy cùng lúc/);
-  assert.match(opening, /cổng kiểm hai tầng \(từng ticket qua review độc lập; cả đợt gộp qua một lượt kiểm đầy đủ trên nhánh lô\)/);
+  assert.match(opening, /cổng kiểm hai tầng \(từng ticket qua commit và review độc lập; cả lô qua một lượt kiểm đầy đủ ở cuối lô\)/);
   for (const f of ctx.files.filter((x) => /^(README|docs\/.+)\.md$/.test(x) || x === 'README.md')) {
     assert.doesNotMatch(ctx.read(f), /test rồi review/, `${f} còn câu "test rồi review"`);
   }

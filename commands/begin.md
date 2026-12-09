@@ -202,7 +202,7 @@ Lệnh thoát 2 vì sự kiện quá dài, nhiều dòng hay rỗng thì rút l�
 
 ## Thời điểm lượt kiểm đầy đủ
 
-Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp. Không có lượt kiểm nhánh đích trước khi giao ticket (bước 2 mục 4) và không có lượt kiểm sau mỗi đợt gộp. Trường `fullCheckTiming` của cấu hình không còn tác dụng: lượt kiểm đầy đủ luôn chạy một lần cuối lô, và người điều phối không đọc trường đó.
+Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp. Không có lượt kiểm nhánh đích trước khi giao ticket (bước 2 mục 4) và không có lượt kiểm giữa lô. Trường `fullCheckTiming` của cấu hình không còn tác dụng: lượt kiểm đầy đủ luôn chạy một lần cuối lô, và người điều phối không đọc trường đó.
 
 - Lệnh của một lượt kiểm đầy đủ: `fullCheckCommands` của cấu hình nếu không trống; trống thì `testCommand` rồi từng lệnh trong `repo.hookChecks` không trùng với `testCommand`. Mọi chỗ dưới đây nói "lệnh của lượt kiểm đầy đủ" là danh sách này; danh sách trống thì lô không có lệnh nào để kiểm.
 - Lượt chạy qua hàng đợi lệnh nặng của máy (bước 5 mục 3), để nhiều lô hay nhiều phiên cùng chạy không giẫm lên nhau.

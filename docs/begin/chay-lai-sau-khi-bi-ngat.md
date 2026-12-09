@@ -21,9 +21,9 @@ Trạng thái nằm trên nhánh git trong thư mục lô, không nằm trong b�
 4. Lệnh nhận ticket thoát 3 (ticket lệch code so với đầu nhánh lô hiện tại) thì xử lý như ticket sai (mục "Lời giao việc do công cụ sinh").
 5. Ticket đã báo xong ở phiên trước mà chưa nộp (worktree sạch và nhánh có commit mới): sau khi nhận lại và agent xác nhận không còn việc, nộp bằng lệnh nộp ticket (bước 4); lệnh kiểm commit mới và cây sạch nên không nộp nhầm ticket chưa commit.
 
-## Lô cũ chạy một thư mục, lần lượt
+## Lô cũ của bản 0.6.0
 
-Lô chạy bằng bản trước (một thư mục lô, nhánh ticket đứng ngay trong thư mục lô) vẫn được nhận, không bắt chuyển sang luồng mới:
+Lô chạy bằng bản 0.6.0 (nhánh ticket đứng ngay trong thư mục lô, không có worktree riêng cho từng ticket) vẫn được nhận, không bắt chuyển sang luồng mới:
 
 - Thư mục lô đang ở nhánh `ticket/<f>/<NN>` (`git -C "<worktree-lô>" branch --show-current`): đó là nhánh ticket dở của bản cũ, thay đổi chưa commit còn nguyên. Cất việc dở bằng `git -C "<worktree-lô>" stash push --include-untracked -m "ticket/<f>/<NN>"` (chỉ khi `git -C "<worktree-lô>" status --porcelain` có dòng), rồi `git -C "<worktree-lô>" checkout "lo/<f>"` để thư mục lô về nhánh lô, sạch.
 - Đang ở nhánh lô mà có cất `stash` tên `ticket/<f>/<NN>` (`git -C "<worktree-lô>" stash list`): nhận lại ticket bằng lệnh nhận ticket (tạo worktree riêng trên nhánh ticket sẵn có), rồi lấy lại việc dở trong worktree đó bằng `git -C "<worktree>" stash pop`.

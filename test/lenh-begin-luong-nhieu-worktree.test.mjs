@@ -429,7 +429,7 @@ test('bốn tệp tách được cập nhật cho nhiều worktree và vẫn đ�
   // Chạy lại sau khi bị ngắt: nhận lại ticket bằng lệnh nhận ticket, kiểm đã gộp chưa bằng điểm gộp ở nhánh lô, nhiều worktree.
   assert.match(SPLIT.chayLai, /nhan-ticket|lệnh nhận ticket/);
   assert.match(SPLIT.chayLai, /git -C "<worktree-lô>" worktree list/);
-  assert.match(SPLIT.chayLai, /## Lô cũ chạy một thư mục, lần lượt/, 'lô cũ chạy một thư mục vẫn được nhận, trong mục riêng');
+  assert.match(SPLIT.chayLai, /## Lô cũ của bản 0\.6\.0/, 'lô của bản 0.6.0 vẫn được nhận, trong mục riêng');
   // Phát hiện treo và tạm dừng: không nhận ticket mới khi tạm dừng, agent đang chạy không bị gói tự dừng.
   assert.match(SPLIT.treoTamDung, /không nhận ticket mới \(không chạy lệnh nhận ticket\)/);
   assert.match(SPLIT.treoTamDung, /agent đang chạy không bị gói tự dừng/);

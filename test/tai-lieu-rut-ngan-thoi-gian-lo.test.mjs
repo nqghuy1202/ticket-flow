@@ -24,14 +24,14 @@ const ctx = createContext(PACKAGE_ROOT);
 const read = (f) => ctx.read(f);
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.6.0';
+const EXPECTED_VERSION = '0.7.0';
 const HELP = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
 
 const H = {
   timeline: 'Tệp số đo của lô và các lệnh ghi mốc',
   session: 'Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt',
   reasons: 'Lý do trượt và chỗ xem lý do',
-  timing: 'Thời điểm lượt kiểm đầy đủ',
+  timing: 'Một lượt kiểm đầy đủ cuối lô',
   split: 'Lời lệnh chạy lô: lời chính và bốn tệp tình huống',
   upgrade: 'Nâng cấp lên 0.5.0',
 };
@@ -156,8 +156,8 @@ test('hướng dẫn có đủ sáu mục mới và đầu trang trỏ tới ch�
   const head = guide.split('\n').slice(0, 24).join('\n');
   for (const h of [H.timeline, H.session, H.reasons, H.timing, H.split, H.upgrade]) assert.ok(head.includes(`"${h}"`), `đầu trang không trỏ tới mục "${h}"`);
   const r = section(readme, 'Rút ngắn thời gian lô');
-  for (const re of [/\*\*Tệp số đo của lô:\*\*/, /\*\*Bắt đầu phiên và gián đoạn:\*\*/, /\*\*Lý do trượt:\*\*/, /\*\*Thời điểm lượt kiểm đầy đủ:\*\*/, /\*\*Lời lệnh chạy lô gọn:\*\*/, /\*\*Nâng cấp:\*\*/]) assert.match(r, re);
-  assert.ok(r.includes(`\`fullCheckTiming\` (\`${DEFAULTS.fullCheckTiming}\`)`), 'README nêu mặc định thật của fullCheckTiming');
+  for (const re of [/\*\*Tệp số đo của lô:\*\*/, /\*\*Bắt đầu phiên và gián đoạn:\*\*/, /\*\*Lý do trượt:\*\*/, /\*\*Lượt kiểm đầy đủ:\*\*/, /\*\*Lời lệnh chạy lô gọn:\*\*/, /\*\*Nâng cấp:\*\*/]) assert.match(r, re);
+  assert.ok(r.includes('`fullCheckTiming` còn đọc được nhưng không còn tác dụng'), 'README nói fullCheckTiming không còn tác dụng');
   assert.ok(r.includes('[hướng dẫn](docs/huong-dan.md)'));
 });
 
@@ -204,16 +204,15 @@ test('mục lý do trượt nêu quy tắc lý do, luật khớp số lần sử
   assert.ok(s.includes('không có lý do'));
 });
 
-test('mục thời điểm lượt kiểm đầy đủ nêu hai giá trị thật, mặc định và ba cái giá của cuoi-lo như lệnh setup và begin', () => {
+test('mục một lượt kiểm đầy đủ cuối lô nêu giá trị cũ vẫn đọc được nhưng không còn tác dụng, cái giá và cách xử lý lượt đỏ như lệnh setup và begin', () => {
   const s = section(guide, H.timing);
   assert.deepEqual([...FULL_CHECK_TIMINGS], ['moi-dot', 'cuoi-lo']);
   assert.equal(DEFAULTS.fullCheckTiming, 'moi-dot');
   for (const v of FULL_CHECK_TIMINGS) assert.ok(s.includes(`\`${v}\``));
-  assert.match(s, /`fullCheckTiming`/);
-  // Cái giá giữa ticket của lô: hướng dẫn nói "nhánh của ticket" (một thư mục lô từ 0.6.0). Lệnh setup không còn hỏi trường này.
-  const costs = [/dò qua mọi điểm gộp/, /(worktree|nhánh) của ticket giữ tới cuối lô/, /chỉ lộ ở cuối/];
+  assert.match(s, /`fullCheckTiming`\*\* không còn tác dụng/);
+  // Cái giá: lỗi chỉ lộ ở cuối lô, nhánh và worktree của ticket giữ tới cuối lô; lượt đỏ tách lỗi có sẵn ở đầu nhánh đích.
+  const costs = [/chỉ lộ ở cuối lô/, /nhánh và worktree của ticket giữ tới cuối lô/, /chạy bộ kiểm ở đầu nhánh đích trước/];
   for (const re of costs) assert.match(s, re);
-  assert.match(s, /nhánh của ticket giữ tới cuối lô/);
   assert.match(s, /`\/ticket-flow:setup`/);
   assert.match(s, /vòng tự thử/);
   // Dòng cấu hình của bảng ở mục 1 có mặc định thật.
@@ -391,7 +390,7 @@ test('mục nâng cấp nêu ba lưu ý: số đo ticket bị ngắt thấp hơn
   assert.match(up, /tệp số đo/);
   assert.match(up, /lô đã chạy bằng bản cũ vẫn đọc và tổng hợp được/);
   assert.match(up, /không có lý do/);
-  assert.match(up, /`fullCheckTiming`[^\n]*`moi-dot`/);
+  assert.match(up, /`fullCheckTiming` không còn tác dụng/);
   assert.match(section(guide, H.session), /số đo của ticket bị ngắt có thể thấp hơn thực tế/);
 });
 
@@ -409,12 +408,8 @@ test('lô dạng cũ vẫn đọc và tổng hợp được: ticket có mục k�
 
 // ---------- Cấu hình fullCheckTiming ----------
 
-test('ví dụ cấu hình fullCheckTiming trong hướng dẫn hợp lệ; giá trị lạ bị từ chối kèm tên trường; cấu hình cũ thiếu trường nhận moi-dot', (t) => {
-  const s = section(guide, H.timing);
-  const [json] = fenced(s, 'json');
-  assert.ok(json, 'mục có ví dụ cấu hình JSON');
-  const example = JSON.parse(json);
-  assert.equal(example.fullCheckTiming, 'cuoi-lo');
+test('cấu hình fullCheckTiming cũ vẫn hợp lệ (đọc được, không còn tác dụng); giá trị lạ bị từ chối kèm tên trường; cấu hình cũ thiếu trường nhận moi-dot', (t) => {
+  const example = { fullCheckTiming: 'cuoi-lo' };
   const shown = (config) => {
     const { repo } = makeRepo(t, { config });
     return tfConfig(`show --json --repo "${repo}"`);
@@ -446,7 +441,7 @@ function declaredVersions() {
   return found;
 }
 
-test('số phiên bản của gói là 0.6.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.7.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');

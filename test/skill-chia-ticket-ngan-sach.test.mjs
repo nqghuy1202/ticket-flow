@@ -46,7 +46,7 @@ test('câu mặc định của giới hạn số tiêu chí khớp mặc định
 
 test('mục ghi thay đổi có dòng mô tả dạng dòng sự kiện và việc bỏ ngân sách; bộ kiểm skill chép ngoài vẫn xanh', async () => {
   const changes = section.slice(section.indexOf('Thay đổi so với bản gốc')).split('\n\n')[0];
-  assert.match(changes, /bỏ ngân sách 10 phút theo ticket/);
+  assert.match(changes, /bỏ mức thời gian cố định cho từng ticket/);
   assert.match(changes, /dạng dòng của mục "Sự kiện đã kiểm"/);
   assert.match(changes, /mặc định của mức gợi ý số tiêu chí/);
   const files = Object.fromEntries(ctx.files.filter((f) => f.startsWith('skills/to-tickets/')).map((f) => [f, ctx.read(f)]));

@@ -113,7 +113,7 @@ function gitSandbox(t) {
 
 const MODE_POINTS = [
   { label: 'chỉ còn một lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp', tests: [/Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp/] },
-  { label: 'không kiểm nhánh đích trước khi giao ticket và không kiểm sau mỗi đợt gộp', tests: [/Không có lượt kiểm nhánh đích trước khi giao ticket \(bước 2 mục 4\) và không có lượt kiểm sau mỗi đợt gộp/] },
+  { label: 'không kiểm nhánh đích trước khi giao ticket và không kiểm giữa lô', tests: [/Không có lượt kiểm nhánh đích trước khi giao ticket \(bước 2 mục 4\) và không có lượt kiểm giữa lô/] },
   { label: 'fullCheckTiming không còn tác dụng', tests: [/`fullCheckTiming` của cấu hình không còn tác dụng/] },
   { label: 'lượt chạy qua hàng đợi lệnh nặng của máy', tests: [/Lượt chạy qua hàng đợi lệnh nặng của máy/] },
   { label: 'một lượt khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', tests: [/Lúc chạy: frontier có cờ `done`/, /không còn ticket nào chờ nộp/, /làm bước đó trước \(bước 5 mục 6\)/] },
@@ -126,7 +126,7 @@ test('mục thời điểm: chỉ một lượt kiểm đầy đủ cuối lô q
   const s = section(TEXT, MODE_SECTION);
   assertDetects(s, MODE_POINTS, [
     ['chỉ còn một lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp', 'Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô', 'Có hai lượt kiểm đầy đủ'],
-    ['không kiểm nhánh đích trước khi giao ticket và không kiểm sau mỗi đợt gộp', 'Không có lượt kiểm nhánh đích trước khi giao ticket', 'Có lượt kiểm nhánh đích trước khi giao ticket'],
+    ['không kiểm nhánh đích trước khi giao ticket và không kiểm giữa lô', 'Không có lượt kiểm nhánh đích trước khi giao ticket', 'Có lượt kiểm nhánh đích trước khi giao ticket'],
     ['fullCheckTiming không còn tác dụng', 'không còn tác dụng', 'chọn lúc chạy'],
     ['lượt chạy qua hàng đợi lệnh nặng của máy', 'qua hàng đợi lệnh nặng của máy', 'trực tiếp'],
     ['một lượt khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', 'không còn ticket nào chờ nộp', 'còn ticket chờ'],

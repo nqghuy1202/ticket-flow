@@ -86,7 +86,7 @@ Gom thành một lượt hỏi ngắn, mỗi câu có đề xuất sẵn. Chỉ 
 
     Cả ba luôn được trình trong bản cấu hình ở bước 4 để người dùng duyệt.
 
-Mỗi quyết định khác với `config` đề xuất thành một tham số `--set khoá=giá-trị`, vd `--set targetBranch=develop`, `--set 'testCommand=npm run test:unit'`, `--set testCommand=""`, `--set repo.webUi=true`, `--set maxCriteria=4`, `--set repo.docUpdateTiming=cuoi-lo`, `--set repo.systemMap=docs/architecture.md`, `--set ticketTargetSeconds=300`, `--set batchTargetSeconds=900`, `--set batchReviewThreshold=5`, `--set parallel=3`, `--set repo.lightCommitGate=true`, `--set testEnv.target=http://localhost:3000`, `--set 'testEnv.login=người dùng tự đăng nhập'`, `--set testEnv.allowWrite=false`, `--set maxFixTickets=3`. Người dùng sửa tay mọi giá trị được qua cùng cách này, hoặc sửa thẳng `.claude/ticket-flow.json`.
+Mỗi quyết định khác với `config` đề xuất thành một tham số `--set khoá=giá-trị`, vd `--set targetBranch=develop`, `--set 'testCommand=npm run test:unit'`, `--set testCommand=""`, `--set repo.webUi=true`, `--set maxCriteria=4`, `--set repo.docUpdateTiming=cuoi-lo`, `--set repo.systemMap=docs/architecture.md`, `--set ticketTargetSeconds=900`, `--set batchTargetSeconds=900`, `--set batchReviewThreshold=5`, `--set parallel=3`, `--set repo.lightCommitGate=true`, `--set testEnv.target=http://localhost:3000`, `--set 'testEnv.login=người dùng tự đăng nhập'`, `--set testEnv.allowWrite=false`, `--set maxFixTickets=3`. Người dùng sửa tay mọi giá trị được qua cùng cách này, hoặc sửa thẳng `.claude/ticket-flow.json`.
 
 ### Bản đồ hệ thống
 

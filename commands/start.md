@@ -63,7 +63,7 @@ Khi grill xong, chọn đường và nói rõ cho người dùng, kèm lý do:
 
 Khi grill đã chốt hết nhánh, ghi vào hội thoại các ràng buộc dưới đây, lấy theo cấu hình, để `/ticket-flow:to-spec` và `/ticket-flow:to-tickets` dùng:
 
-1. Ticket là lát cắt dọc tự kiểm được, chia theo chức năng: mỗi chức năng một ticket đi xuyên các tầng cần thiết, chỉ tách khi hai phần khai vùng chạm rời nhau; làm xong thì tự kiểm được, khai rõ ticket nào chặn nó. Không có ngân sách thời gian cho từng ticket.
+1. Ticket là lát cắt dọc tự kiểm được, chia theo chức năng: mỗi chức năng một ticket đi xuyên các tầng cần thiết, chỉ tách khi hai phần khai vùng chạm rời nhau; làm xong thì tự kiểm được, khai rõ ticket nào chặn nó. Không đặt mức thời gian cho từng ticket.
 2. Chỉ đặt `ready-for-agent` khi ticket có ít nhất một tiêu chí `- [ ]` kiểm được bằng lệnh test của repo (`testCommand`). Không có lệnh test hoặc không có tiêu chí như vậy thì đặt `can-nguoi` và ghi lý do.
 3. Ticket còn cần người quyết (nghiệp vụ, chọn hướng, duyệt nội dung) thì đặt `can-nguoi`, ghi rõ cần quyết điều gì; không bao giờ đặt `ready-for-agent`.
 4. Tiêu chí không dựa vào mạng, dịch vụ ngoài hay thời gian thực; cần thời điểm hay dữ liệu ngoài thì test nhận chúng làm đầu vào cố định.

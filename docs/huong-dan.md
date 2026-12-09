@@ -8,16 +8,18 @@ Quy trình gồm sáu bước, mỗi bước một lệnh:
 2. `/ticket-flow:start <làm gì> | <thế nào> | <kết quả mong muốn>`: tóm tắt, kiểm điều kiện, grill.
 3. `/ticket-flow:to-spec`: viết spec, bạn duyệt.
 4. `/ticket-flow:to-tickets`: chia ticket, bạn duyệt.
-5. `/ticket-flow:begin [thư mục lô]`: giao agent lần lượt trong một thư mục lô, cổng kiểm, gộp vào nhánh lô.
+5. `/ticket-flow:begin [thư mục lô]`: nhận ticket vào worktree riêng và giao agent chạy song song theo số chỗ, nộp và gộp vào nhánh lô, review, một lượt kiểm đầy đủ cuối lô.
 6. `/ticket-flow:review [thư mục lô | số ticket]`: đọc kết quả, chỉ đọc.
 
 Ngoài ra skill `/ticket-flow:grilling` gọi riêng được khi chỉ muốn hỏi vặn một kế hoạch mà chưa cần spec.
 
 Từ bản 0.4 gói có thêm phần "chính xác và tự thử": loại việc cùng các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, mục môi trường thử và giới hạn ticket sửa trong cấu hình, vòng tự thử cuối lô cùng báo cáo thử, và ba loại ticket cần người. Mỗi phần có mục riêng bên dưới (từ mục "Loại việc và các mục mới của ticket" tới mục "Ba loại ticket cần người"). Yêu cầu Node và những việc gói không làm (không dựng môi trường thử, không đổi hook commit) ở mục "Yêu cầu và những việc gói không làm".
 
-Từ bản 0.5 gói có thêm phần "rút ngắn thời gian lô": số đo nằm trên đĩa do công cụ ghi (mục "Tệp số đo của lô và các lệnh ghi mốc"), lô bị ngắt thì chạy lại được mà không mất số đo (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt"), mỗi lần trượt có lý do (mục "Lý do trượt và chỗ xem lý do"), chọn được lúc chạy lượt kiểm đầy đủ (mục "Thời điểm lượt kiểm đầy đủ"), và lời lệnh chạy lô tách thành lời chính cùng bốn tệp tình huống (mục "Lời lệnh chạy lô: lời chính và bốn tệp tình huống"). Đang dùng bản cũ thì đọc mục "Nâng cấp lên 0.5.0" trước khi nâng bản.
+Từ bản 0.5 gói có thêm phần "rút ngắn thời gian lô": số đo nằm trên đĩa do công cụ ghi (mục "Tệp số đo của lô và các lệnh ghi mốc"), lô bị ngắt thì chạy lại được mà không mất số đo (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt"), mỗi lần trượt có lý do (mục "Lý do trượt và chỗ xem lý do"), lượt kiểm đầy đủ (từ bản 0.7 chỉ còn một lượt ở cuối lô, mục "Một lượt kiểm đầy đủ cuối lô"), và lời lệnh chạy lô tách thành lời chính cùng bốn tệp tình huống (mục "Lời lệnh chạy lô: lời chính và bốn tệp tình huống"). Đang dùng bản cũ thì đọc mục "Nâng cấp lên 0.5.0" trước khi nâng bản.
 
-Từ bản 0.6 gói đặt đích mỗi ticket khoảng 600 giây (10 phút) và đổi cách chạy lô để tới đó: cả lô chạy trong một thư mục, ticket lần lượt (mục "Chạy lô trong một thư mục, tuần tự"), hook nhẹ còn kiểm nặng một lần cuối lô, ticket cắt theo ngân sách 10 phút, sổ sự kiện của repo và kiểm sự kiện trước khi giao (mục "Sổ sự kiện của repo và kiểm sự kiện trước khi giao"), phát hiện kẹt (mục "Phát hiện kẹt"), và bốn số đo mới của mỗi ticket (mục "Số đo của lượt agent"). Đang dùng bản cũ thì đọc mục "Nâng cấp lên 0.6.0": có việc phải làm ở repo đích và cách nghiệm thu bằng một lô thật.
+Từ bản 0.6 gói có hook nhẹ còn kiểm nặng một lần ở cuối, sổ sự kiện của repo và kiểm sự kiện trước khi giao (mục "Sổ sự kiện của repo và kiểm sự kiện trước khi giao"), phát hiện kẹt (mục "Phát hiện kẹt"), và bốn số đo mới của mỗi ticket (mục "Số đo của lượt agent"). Đang dùng bản cũ thì đọc mục "Nâng cấp lên 0.6.0": có việc phải làm ở repo đích và cách nghiệm thu bằng một lô thật.
+
+Từ bản 0.7 gói đặt đích cho cả lô: một lô cỡ hai chức năng xong trong khoảng 600 giây (10 phút) tính từ lúc gọi lệnh chạy lô tới lúc nhánh lô qua review và lượt kiểm đầy đủ xanh (đích chỉ để soi, không agent nào bị dừng vì vượt). Để tới đó gói đổi: chặng suy nghĩ có đường nhanh và đường đầy đủ (mục "Đường nhanh và đường đầy đủ của chặng suy nghĩ"), ticket chia theo chức năng (mục "Chia ticket theo chức năng"), các ticket không đụng vùng chạy song song, mỗi ticket một worktree (mục "Chạy song song, mỗi ticket một worktree"), hai cách review (mục "Hai cách review"), một lượt kiểm đầy đủ cuối lô (mục "Một lượt kiểm đầy đủ cuối lô"), hàng đợi lệnh nặng toàn máy (mục "Hàng đợi lệnh nặng toàn máy"), năm trường cấu hình mới (mục "Năm trường cấu hình mới") và cổng commit nhẹ ở repo đích (mục "Cổng commit nhẹ ở repo đích"). Đang dùng bản 0.6.0 thì đọc mục "Chuyển từ 0.6.0 lên 0.7.0".
 
 ## 1. Thiết lập một dự án
 
@@ -40,7 +42,7 @@ Các trường của `.claude/ticket-flow.json`:
 | `workDir` | Thư mục làm việc chứa spec và ticket, tương đối với gốc repo. | `.scratch` |
 | `maxFixAttempts` | Số lần sửa tối đa của một ticket trượt cổng kiểm. | 2 |
 | `stages.implementer`, `stages.reviewer` | Model và mức suy luận của hai agent (bảng ở README). Chặng suy nghĩ chạy theo model của phiên. | xem README |
-| `maxCriteria` | Số tiêu chí `- [ ]` tối đa của một ticket sẵn sàng cho agent. Lớn hơn thì lô báo lỗi và không chạy; ticket cỡ đó nên tách nhỏ. | 3 |
+| `maxCriteria` | Số tiêu chí `- [ ]` tối đa của một ticket sẵn sàng cho agent. Mức gợi ý: lớn hơn thì `tf-lo kiem` chỉ in cảnh báo, không báo lỗi và không chặn lô. | 3 |
 | `depDirs` | Danh sách thư mục phụ thuộc cần liên kết vào thư mục lô (đường dẫn tương đối, không thoát ra ngoài repo); khai thêm thư mục phụ thuộc lồng trong dịch vụ con (vd `api/node_modules`) để test của dịch vụ con không đỏ vì thiếu gói. | `["node_modules"]` |
 | `typecheckCommand` | Lệnh typecheck; agent thực hiện chạy đúng một lần ngay trước commit. Trống thì bỏ bước này. | trống |
 | `fullCheckCommands` | Danh sách lệnh của lượt kiểm đầy đủ (lint, typecheck, test); trống thì dùng lệnh test cộng lệnh kiểm của hook. Hook đã làm nhẹ thì khai đủ ba lệnh ở đây (mục "Nâng cấp lên 0.6.0"). | `[]` |
@@ -53,12 +55,16 @@ Các trường của `.claude/ticket-flow.json`:
 | `testEnv.allowWrite` | Cho phép bước ghi dữ liệu trong kịch bản thử chạy hay không. Tắt thì kịch bản có bước ghi được ghi là chưa thử. | `false` |
 | `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, tính bằng giây (số nguyên dương). Chỉ để soi, không agent nào bị dừng vì vượt. | 600 |
 | `silenceThresholdSeconds` | Ngưỡng im lặng của agent, tính bằng giây (số nguyên dương); quá ngưỡng thì người điều phối hỏi lại. | 600 |
-| `fullCheckTiming` | Lúc chạy lượt kiểm đầy đủ: `moi-dot` (sau mỗi đợt gộp, hành vi hiện nay) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp; khi đỏ phải dò qua mọi điểm gộp, nhánh của ticket giữ tới cuối lô, lỗi của ticket đầu lô chỉ lộ ở cuối). | `moi-dot` |
+| `fullCheckTiming` | Không còn tác dụng từ bản 0.7: lượt kiểm đầy đủ luôn chạy một lần khi mọi ticket đã gộp. Giá trị cũ (`moi-dot`, `cuoi-lo`) vẫn đọc được, không báo lỗi. | `moi-dot` |
+| `batchTargetSeconds` | Đích thời gian của cả lô, giây (số nguyên dương). Chỉ để soi; lệnh xem kết quả so thời gian lô với số này. | 600 |
+| `batchReviewThreshold` | Ngưỡng review cả lô, tính bằng số ticket cho agent (số nguyên dương): không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket (mục "Hai cách review"). | 3 |
+| `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc và số lệnh nặng chạy cùng lúc của cả máy qua hàng đợi (mục "Hàng đợi lệnh nặng toàn máy"). | 1 |
+| `repo.lightCommitGate` | `true` khi hook commit của repo đích chạy nhẹ trên nhánh ticket (không chạy test và typecheck): lời giao việc dặn agent tự chạy test liên quan và typecheck một lần trước commit (mục "Cổng commit nhẹ ở repo đích"). | `false` |
 | `repo.docUpdateTiming` | Lúc sửa tài liệu ghép: `cung-commit` (cùng commit với code) hoặc `cuoi-lo` (gom về bước cuối lô). | `cung-commit` |
 | `repo.systemMap` | Đường dẫn tương đối tới tệp bản đồ hệ thống của repo, hoặc `null` nếu không có. | `null` |
-| `repo.hookChecks` | Danh sách lệnh kiểm mà hook commit chạy, dò từ nội dung hook (vd `["npm run lint", "npm test"]`). Lệnh begin chạy chúng trên nhánh đích trước khi giao và trong lượt kiểm đầy đủ khi `fullCheckCommands` trống (agent không chạy riêng chúng; hook chạy ở lần commit của agent). Hook đã bỏ phần chạy lệnh, hay chạy bằng một tập lệnh riêng, thì để trống. | `[]` |
+| `repo.hookChecks` | Danh sách lệnh kiểm mà hook commit chạy, dò từ nội dung hook (vd `["npm run lint", "npm test"]`). Lệnh begin chạy chúng trong lượt kiểm đầy đủ cuối lô khi `fullCheckCommands` trống (agent không chạy riêng chúng; hook chạy ở lần commit của agent). Hook đã bỏ phần chạy lệnh, hay chạy bằng một tập lệnh riêng, thì để trống. | `[]` |
 
-Trường `parallel` (số agent song song) đã bỏ: lô chạy lần lượt trong một thư mục nên nó không còn tác dụng và không còn được hỏi. Cấu hình cũ còn ghi `parallel` vẫn đọc được, không báo lỗi, giá trị bị bỏ qua. Cấu hình mới có `ticketTargetSeconds` là 600 và `maxCriteria` là 3; cấu hình cũ giữ giá trị đã ghi (vd 420 và 5).
+Cấu hình cũ thiếu các trường mới vẫn đọc được và nhận mặc định; `/ticket-flow:setup` hỏi lại để bạn duyệt. Cấu hình mới có `ticketTargetSeconds` là 600 và `maxCriteria` là 3; cấu hình cũ giữ giá trị đã ghi.
 
 ## 2. Chặng suy nghĩ: start, to-spec, to-tickets
 
@@ -68,6 +74,19 @@ Khi grill xong, gõ `/ticket-flow:to-spec` để viết spec, duyệt, rồi `/t
 
 - spec: `<workDir>/<tính-năng>/spec.md`
 - ticket: `<workDir>/<tính-năng>/issues/<NN>-<slug>.md`, đánh số từ `01` theo thứ tự phụ thuộc. Thư mục `issues` này là **thư mục lô** mà `/ticket-flow:begin` và `/ticket-flow:review` nhận làm tham số.
+
+### Đường nhanh và đường đầy đủ của chặng suy nghĩ
+
+Sau grill, `/ticket-flow:start` chọn một trong hai đường và nêu lý do để bạn đổi được khi không đồng ý:
+
+- **Đường nhanh:** việc chỉ chạm một vùng và không còn điều gì cần bạn quyết. Lệnh viết thẳng MỘT ticket (đủ mọi mục của ticket, mang cả phần bối cảnh và quyết định mà bình thường nằm ở spec) rồi dừng chờ bạn duyệt một lần; không có bước spec và bước chia ticket riêng. Lô không có tệp `spec.md` vẫn kiểm, giao việc (lời giao việc ghi "lô không có spec"), chạy và xem kết quả được.
+- **Đường đầy đủ:** việc lớn hơn đi như trước: `/ticket-flow:to-spec` rồi `/ticket-flow:to-tickets`.
+
+Cả hai đường dùng luật grill mới: mỗi quy tắc có đơn vị, mốc hay biên phải có một ví dụ số do bạn xác nhận. Ticket loại `logic` ghi các ví dụ đó ở mục `## Ví dụ đã chốt` (mỗi dòng một ví dụ đầu vào và kết quả; ticket không có quy tắc như vậy ghi rõ "không có quy tắc có đơn vị"); công cụ kiểm lô báo lỗi khi ticket `logic` thiếu mục này.
+
+### Chia ticket theo chức năng
+
+Mỗi chức năng một ticket đi xuyên các tầng cần thiết (dữ liệu, logic, giao diện, tài liệu). Chỉ tách thành hai ticket khi hai phần khai vùng chạm rời nhau, vì khi đó việc tách đổi lấy chạy song song chứ không chỉ thêm chi phí cố định (mỗi ticket thêm một agent đọc lại code từ đầu và một lượt hook). Ticket ghi sẵn tệp và ký hiệu cần sửa (mục `## Sự kiện đã kiểm`), tài liệu ghép phải sửa khi repo bật ghép tài liệu (mục `## Tài liệu ghép phải sửa`, được phép ghi đường dẫn; tệp tài liệu dùng chung nằm trong vùng chạm) và lệnh test của vùng (dòng `**Lệnh test của vùng:**`) để agent bớt dò. Số tiêu chí vượt `maxCriteria` chỉ sinh cảnh báo.
 
 ## 3. Định dạng tệp ticket và các trạng thái
 
@@ -117,7 +136,7 @@ Sau khi chạy, `/ticket-flow:begin` đổi dòng trạng thái, tích tiêu ch�
 - Chờ và tạm dừng (giây): chờ 30, tạm dừng 0
 - Gián đoạn (giây): 1600, 1 lần
 - Sự cố treo: 1 lần, tổng 620 giây
-- Được kiểm bằng: review độc lập ĐẠT; test liên quan agent đã chạy; lượt kiểm đầy đủ chạy sau đợt gộp
+- Được kiểm bằng: review độc lập ĐẠT; test liên quan agent đã chạy; lượt kiểm đầy đủ sẽ chạy cuối lô
 ```
 
 Ticket `hong` hay `bi-chan` có thêm dòng `- Lý do: …`. Từ dòng `Thời gian (giây)` trở xuống là số đo của ticket (xem mục "Số đo và mục tiêu 600 giây", mục "Số đo của lượt agent", mục "Số đo mới của lô" và mục "Tệp số đo của lô và các lệnh ghi mốc"); dòng `Các lần trượt` ghi loại kèm lý do của từng lần (mục "Lý do trượt và chỗ xem lý do"), dòng `Gián đoạn` chỉ có khi lớn hơn 0; ticket không có số đo thì không có các dòng đó, và ticket có tổng thời gian làm vượt mục tiêu còn có dòng `Vượt mục tiêu (giây)`. Dòng `Kết quả test` ghi test liên quan agent đã chạy, không phải lượt kiểm đầy đủ (lượt đó chạy trên nhánh lô, xem mục "Cổng kiểm hai tầng và đánh đổi của nó").
@@ -133,19 +152,19 @@ Muốn sửa ticket sau khi lô chạy thì sửa phần mô tả, tiêu chí; �
 3. Ticket còn cần người quyết (nghiệp vụ, chọn hướng, duyệt nội dung) đặt `can-nguoi`, ghi rõ cần quyết điều gì.
 4. Tiêu chí không dựa vào mạng, dịch vụ ngoài hay thời gian thực; cần thời điểm hay dữ liệu ngoài thì test nhận chúng làm đầu vào cố định.
 5. Spec và ticket không ghi đường dẫn tệp hay đoạn code, để không chóng lỗi thời. Ngoại lệ duy nhất: mục `## Sự kiện đã kiểm` được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ.
-6. Repo có ghép code với tài liệu (`repo.docCoupling`): mỗi ticket có câu nhắc agent cập nhật tài liệu ghép với tệp code đã sửa trong cùng commit. Riêng khi `repo.docUpdateTiming` là `cuoi-lo`, agent không sửa tài liệu ghép mà chỉ liệt kê trong báo cáo; người điều phối sửa một lần ở cuối lô.
+6. Repo có ghép code với tài liệu (`repo.docCoupling`): mỗi ticket có mục `## Tài liệu ghép phải sửa` và câu nhắc agent cập nhật tài liệu ghép với tệp code đã sửa trong cùng commit. Riêng khi `repo.docUpdateTiming` là `cuoi-lo`, agent không sửa tài liệu ghép mà chỉ liệt kê trong báo cáo; người điều phối sửa một lần ở cuối lô.
 7. Repo có hook commit (`repo.commitHook`): ticket nhắc agent không sửa hook và không bỏ qua hook.
 8. Ticket không được yêu cầu chạy lệnh ghi dữ liệu thật (xem mục An toàn).
-9. Ticket `ready-for-agent` có tối đa `maxCriteria` tiêu chí (mặc định 3); lớn hơn thì tách, mỗi ticket vẫn là một lát cắt dọc kiểm được.
+9. Ticket `ready-for-agent` nên có tối đa `maxCriteria` tiêu chí (mặc định 3): đó là mức gợi ý, vượt thì công cụ chỉ cảnh báo. Mỗi chức năng là một ticket xuyên các tầng; chỉ tách khi hai phần khai vùng chạm rời nhau.
 10. Repo có giao diện web (`repo.webUi` bật): mỗi ticket đổi phần hiển thị có một câu nhắc làm theo bộ quy tắc giao diện (xem mục "Bộ quy tắc giao diện"). Ticket không đổi phần hiển thị thì không có câu này.
 11. Ticket thêm thư viện giao diện vào repo (bộ component, hệ thiết kế, gói CSS hay biểu tượng) là quyết định của người: đặt `can-nguoi`, ghi cần quyết thư viện nào. Dùng lại thư viện đã có trong repo thì không thuộc ràng buộc này.
-12. Ticket `ready-for-agent` khai vùng chạm bằng dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` (xem mục "Vùng chạm và xếp lịch theo vùng"). Ticket chạy lần lượt nên vùng chạm không còn dùng để xếp lịch song song; nó chọn phần trích bản đồ giao cho agent. Các phần nối tiếp trên cùng một vùng chung một ticket miễn không vượt ngân sách 10 phút (điều 18).
+12. Ticket `ready-for-agent` khai vùng chạm bằng dòng `**Vùng chạm:** <tên vùng, cách nhau dấu phẩy>` (xem mục "Vùng chạm và xếp lịch theo vùng"). Vùng chạm dùng để xếp lịch song song (ticket cùng vùng chạy lần lượt) và chọn phần trích bản đồ giao cho agent. Các phần nối tiếp trên cùng một vùng chung một ticket (điều 18).
 13. Repo có giao diện web (`repo.webUi` bật) và lô có ticket đổi phần hiển thị: có thêm một ticket kiểm giao diện trên trình duyệt ở cuối lô, bị chặn bởi mọi ticket đổi phần hiển thị. Agent thực hiện từng ticket không mở trình duyệt. Ticket này không có tiêu chí kiểm được bằng lệnh test thì là `can-nguoi`.
 14. Mỗi ticket viết mới khai `**Loại việc:**` và có mục theo loại, kèm mục `## Sự kiện đã kiểm` (trừ loại `tài liệu`): xem mục "Loại việc và các mục mới của ticket".
 15. Ticket có hành vi nhìn thấy được có mục `## Kịch bản thử`; ticket sửa lỗi ghi các bước gây lỗi cũ trong đó (mục "Vòng tự thử cuối lô và báo cáo thử").
 16. Tiêu chí hành vi không viết dạng "chuỗi X có trong tệp Y": phải kiểm bằng cách chạy code thật (mục "Luật test chứng minh hành vi"). Tiêu chí bố cục không test được gom vào một ticket kiểm mắt ở cuối lô. Tệp tài liệu dùng chung mà ticket chắc chắn sửa được khai thành vùng chạm, kể cả khi repo không bật ghép code với tài liệu.
 17. Việc soạn bản review bảo mật và soạn hướng dẫn vận hành chia thành ticket cho agent; ticket cần người chỉ gồm ba loại (mục "Ba loại ticket cần người").
-18. Ngân sách 10 phút: mỗi ticket nên vừa trong khoảng 10 phút làm việc của một agent. Hướng dẫn ước lượng (không phải trần cứng, công cụ không chặn): khoảng 3 tiêu chí trở xuống và khoảng 6 tệp code chạm trở xuống; ticket chuyển đổi giao diện nhiều tệp thì tách theo khối. Ước lượng vượt thì tách tiếp; không chia được thì ghi lý do trong ticket.
+18. Chia theo chức năng, không chia theo tầng: mỗi chức năng một ticket đi xuyên các tầng; chỉ tách khi hai phần khai vùng chạm rời nhau và chạy cùng lúc được. Gói không đặt mức thời gian hay số tệp cho từng ticket.
 19. Mục `## Sự kiện đã kiểm` ghi mỗi sự kiện theo tệp và tên ký hiệu, không ghi số dòng, đúng dạng mà lệnh kiểm sự kiện đọc được (mục "Sổ sự kiện của repo và kiểm sự kiện trước khi giao").
 
 ## 5. `/ticket-flow:begin` làm gì
@@ -154,57 +173,54 @@ Muốn sửa ticket sau khi lô chạy thì sửa phần mô tả, tiêu chí; �
 /ticket-flow:begin .scratch/xuat-csv/issues
 ```
 
-Một tham số, tuỳ chọn: thư mục lô (bỏ trống thì lấy lô có tệp ticket sửa gần nhất). Không còn tham số số song song: các ticket chạy lần lượt (mục "Chạy lô trong một thư mục, tuần tự"); công cụ báo `--song-song` đã bỏ khi nhận nó. Phiên của bạn là người điều phối: nó không tự viết code của ticket.
+Một tham số, tuỳ chọn: thư mục lô (bỏ trống thì lấy lô có tệp ticket sửa gần nhất). Số ticket chạy cùng lúc lấy từ `parallel` của cấu hình (mục "Chạy song song, mỗi ticket một worktree"). Phiên của bạn là người điều phối: nó không tự viết code của ticket.
 
-**Kiểm trước khi chạy.** Thư mục phải là repo git, có cấu hình, nhánh đích phải tồn tại, lô không có lỗi (thiếu tiêu chí, chặn tới số không có, vòng phụ thuộc). Thiếu một trong các điều này thì dừng, không chạy ticket nào. Lô có ticket `ready-for-agent` vượt `maxCriteria` tiêu chí cũng là lỗi lô. Lệnh test và `repo.hookChecks` đều trống thì hỏi bạn có đi tiếp chỉ với review không (không có lượt kiểm đầy đủ). Rồi nhắc giữ máy thức và ghi mốc bắt đầu lô.
+**Kiểm trước khi chạy.** Thư mục phải là repo git, có cấu hình, nhánh đích phải tồn tại, lô không có lỗi (thiếu tiêu chí, chặn tới số không có, vòng phụ thuộc, ticket loại `logic` thiếu `## Ví dụ đã chốt`). Thiếu một trong các điều này thì dừng, không chạy ticket nào. Lô có ticket vượt `maxCriteria` tiêu chí chỉ bị cảnh báo. Lệnh test và `repo.hookChecks` đều trống thì hỏi bạn có đi tiếp chỉ với review không (không có lượt kiểm đầy đủ). Rồi nhắc giữ máy thức và ghi mốc bắt đầu lô.
 
 **Nhánh và thư mục lô.** Với tính năng `<f>` (tên thư mục cha của `issues`), `<thư-mục-cha>` là thư mục chứa repo và `<tên-repo>` là tên thư mục repo:
 
 | Thứ | Tên | Cắt từ |
 |---|---|---|
 | Nhánh lô | `lo/<f>` | nhánh đích, một lần (chạy lại thì dùng tiếp) |
-| Thư mục lô (nơi agent làm, review và gộp) | `<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo` | worktree của nhánh lô |
-| Nhánh ticket | `ticket/<f>/<NN>` | đầu nhánh lô lúc giao, nên thấy code của các ticket đã gộp |
+| Thư mục lô (nơi gộp, kiểm đầy đủ và review cả lô) | `<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo` | worktree của nhánh lô |
+| Nhánh ticket | `ticket/<f>/<NN>` | đầu nhánh lô lúc nhận, nên thấy code của các ticket đã gộp |
+| Worktree của ticket (nơi agent làm) | `<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>` | worktree của nhánh ticket |
 
-Thư mục lô nằm ngoài repo, nên việc dở trong checkout chính của bạn không bị đụng. Không có worktree theo từng ticket: một lúc chỉ một ticket đứng trong thư mục lô. Thư mục phụ thuộc (vd `node_modules`) của thư mục lô là liên kết tới bản của checkout chính, do `tf-lo dung-thu-muc-lo` dựng; agent không cài và không chép nó (mục "Chạy lô trong một thư mục, tuần tự").
+Mọi worktree nằm ngoài repo, nên việc dở trong checkout chính của bạn không bị đụng. Thư mục phụ thuộc (vd `node_modules`) của mỗi worktree là liên kết tới bản của checkout chính; agent không cài và không chép nó (mục "Chạy song song, mỗi ticket một worktree").
 
-**Kiểm nhánh đích trước khi giao.** Ngay sau khi nhánh lô vừa được cắt (chưa có ticket nào gộp vào), lệnh làm trong thư mục lô, không checkout nhánh đích. Trước hết **đưa nhánh lô lên đầu nhánh đích** bằng một lần tiến thẳng (`git merge --ff-only` trong thư mục lô): chỉ nhánh lô đổi, nhánh đích không bị đụng, không tạo commit gộp. Rồi chạy các lệnh của lượt kiểm đầy đủ (`fullCheckCommands`; trống thì `testCommand`, rồi từng lệnh trong `repo.hookChecks`). Có lệnh đỏ thì **dừng lô**: không giao ticket nào, không ghi gì vào tệp ticket, và báo lệnh nào đỏ kèm phần lỗi; lỗi này có sẵn trên nhánh đích, không do lô. Sửa nhánh đích rồi chạy lại `/ticket-flow:begin`: nhánh lô chưa có ticket gộp nên lần sau được đưa lên đầu nhánh đích đã sửa rồi mới kiểm lại, bạn không phải xoá nhánh lô hay worktree lô. Nếu nhánh lô chưa có ticket gộp mà không tiến thẳng được lên nhánh đích (nhánh lô có commit riêng), lệnh dừng và báo rõ; nó không tự xoá, cắt lại hay reset nhánh lô, bạn tự xử lý nhánh lô rồi chạy lại. Cả hai danh sách trống thì không có gì để kiểm và lệnh nói rõ điều đó. Chạy lại một lô đã có ticket gộp thì giữ nguyên nhánh lô, bỏ qua bước này và nói vì sao; lượt kiểm đầy đủ sau mỗi đợt gộp vẫn chạy như thường.
+**Không kiểm nhánh đích trước khi giao.** Lô bắt đầu làm ngay. Chỉ có một bước nhẹ: khi nhánh lô vừa được cắt (chưa có ticket nào gộp vào), lệnh **đưa nhánh lô lên đầu nhánh đích** bằng một lần tiến thẳng (`git merge --ff-only` trong thư mục lô): chỉ nhánh lô đổi, nhánh đích không bị đụng, không tạo commit gộp. Nhánh lô chưa có ticket gộp mà không tiến thẳng được (nhánh lô có commit riêng) thì lệnh dừng và báo rõ; nó không tự xoá, cắt lại hay reset nhánh lô. Chạy lại một lô đã có ticket gộp thì giữ nguyên nhánh lô, bỏ qua bước này và nói vì sao. Lỗi có sẵn trên nhánh đích, nếu có, chỉ được tách ở cuối lô (mục "Một lượt kiểm đầy đủ cuối lô").
 
 **Vòng điều phối.** Lặp tới khi lô xong:
 
-1. Hỏi frontier (công cụ dòng lệnh `tf-lo` của gói): ticket `ready-for-agent` mà mọi ticket chặn nó đã `dat`. Frontier giao từng ticket một: không có ticket nào khi đã có ticket đang chạy.
+1. Hỏi frontier (công cụ dòng lệnh `tf-lo` của gói): ticket `ready-for-agent` mà mọi ticket chặn nó đã `dat`. Frontier chỉ liệt kê tối đa `parallel` trừ số ticket đang chạy, và giữ ticket đụng vùng với ticket đang chạy (khoá `held`, nêu ticket nó trùng).
 2. Ticket nào bị chặn bởi ticket hỏng thì ghi `bi-chan` kèm lý do. Ticket không phụ thuộc ticket hỏng vẫn chạy tiếp; một ticket hỏng không làm dừng cả lô.
-3. Với ticket được chọn: chuyển thư mục lô sang nhánh ticket (cắt từ đầu nhánh lô), ghi `dang-chay`, chạy `tf-lo kiem-su-kien` (lệch code thì dừng ticket, mục "Sổ sự kiện của repo và kiểm sự kiện trước khi giao"), rồi giao agent `ticket-flow:implementer` một lời giao việc tự đủ do công cụ `giao-viec` sinh (agent không thấy hội thoại của bạn; mục "Lời giao việc do công cụ sinh"). Nhánh lô đang đỏ (lượt kiểm đầy đủ gần nhất đỏ) thì chưa giao ticket mới cho tới khi nó xanh lại.
+3. Với mỗi ticket trong frontier: một lệnh `tf-lo nhan-ticket` (kiểm sự kiện, dựng worktree và nhánh ticket, dựng phụ thuộc, ghi `dang-chay`, mở chặng, in lời giao việc; lệch code thì thoát 3 và dừng ticket, mục "Sổ sự kiện của repo và kiểm sự kiện trước khi giao"), rồi giao agent `ticket-flow:implementer` chạy nền trong worktree của ticket với nguyên đầu ra làm lời giao việc tự đủ (agent không thấy hội thoại của bạn; mục "Lời giao việc do công cụ sinh"). Nhận ticket kế ngay, không đợi agent này. Nhánh lô đang đỏ (lượt kiểm đầy đủ cuối lô đỏ) thì chưa nhận ticket mới cho tới khi nó xanh lại.
 4. Mỗi lần agent trả về, ghi số đo của lượt bằng `tf-lo ghi-luot` (mục "Số đo của lượt agent") và, khi báo cáo có lỗi hook hay lỗi test hoặc là báo cáo gửi lại, ghi dấu bằng `tf-lo phat-hien-ket` (mục "Phát hiện kẹt"). Ticket xong thì đưa điều agent đã phải tự dò vào sổ sự kiện.
 5. Trong lúc còn agent chạy, kiểm treo theo chu kỳ (mục "Phát hiện treo và tạm dừng").
-6. Hết việc của agent và lượt kiểm đầy đủ cuối xanh thì làm vòng tự thử cuối lô trước khi tổng kết (mục "Vòng tự thử cuối lô và báo cáo thử"). Vòng thử viết thêm ticket sửa thì quay lại bước 1 để chạy chúng như mọi ticket.
+6. Hết việc của agent, lượt kiểm đầy đủ cuối lô xanh và review đạt thì ghi mốc lô xanh (`tf-lo lo-xanh`: thời gian lô tính tới mốc này và so với `batchTargetSeconds`), rồi làm vòng tự thử cuối lô trước khi tổng kết (mục "Vòng tự thử cuối lô và báo cáo thử"). Vòng thử viết thêm ticket sửa thì quay lại bước 1 để chạy chúng như mọi ticket.
 
-Lời giao việc (do công cụ sinh từ tệp ticket và cấu hình, người điều phối không soạn hay thêm câu nào) mang theo các giá trị cấu hình: lệnh test, lệnh typecheck, ngôn ngữ, nguyên danh sách `repo.hookChecks` (để agent biết hook chạy gì, nhưng agent không chạy riêng các lệnh đó), các sự kiện đã được hai ticket xác nhận ở sổ sự kiện (bỏ mục khi không có), `repo.docCouplingRule` (trống thì dặn agent tự tìm theo cách repo khai), cờ `repo.astryx`, phần trích bản đồ hệ thống của các vùng ticket khai (kèm lệnh test của vùng), và khi `repo.webUi` bật thì đường dẫn bộ quy tắc giao diện kèm lời dặn làm theo (`repo.webUi` tắt thì lời giao việc không nhắc bộ quy tắc). Tài liệu ghép được dặn sửa cùng commit khi `repo.docUpdateTiming` là `cung-commit`; khi là `cuoi-lo` thì lời giao việc thay lời dặn đó: agent không sửa tài liệu ghép mà liệt kê trong báo cáo (mục "Bốn trường cấu hình mới và nâng cấp từ bản trước").
+Lời giao việc (do công cụ sinh từ tệp ticket và cấu hình, người điều phối không soạn hay thêm câu nào; lô không có spec thì ghi "lô không có spec") mang theo các giá trị cấu hình: lệnh test, lệnh typecheck (dặn chạy qua hàng đợi lệnh nặng), lời dặn cổng commit nhẹ khi `repo.lightCommitGate` bật (mục "Cổng commit nhẹ ở repo đích"), tài liệu ghép phải sửa và lệnh test của vùng khi ticket ghi, ngôn ngữ, nguyên danh sách `repo.hookChecks` (để agent biết hook chạy gì, nhưng agent không chạy riêng các lệnh đó), các sự kiện đã được hai ticket xác nhận ở sổ sự kiện (bỏ mục khi không có), `repo.docCouplingRule` (trống thì dặn agent tự tìm theo cách repo khai), cờ `repo.astryx`, phần trích bản đồ hệ thống của các vùng ticket khai (kèm lệnh test của vùng), và khi `repo.webUi` bật thì đường dẫn bộ quy tắc giao diện kèm lời dặn làm theo (`repo.webUi` tắt thì lời giao việc không nhắc bộ quy tắc). Tài liệu ghép được dặn sửa cùng commit khi `repo.docUpdateTiming` là `cung-commit`; khi là `cuoi-lo` thì lời giao việc thay lời dặn đó: agent không sửa tài liệu ghép mà liệt kê trong báo cáo (mục "Bốn trường cấu hình mới và nâng cấp từ bản trước").
 
 **Hai agent soát thêm gì.** Ngoài việc làm đúng từng tiêu chí:
 
-- Agent thực hiện chạy test gọn: chỉ test của phần đang chạm (lệnh test của vùng trong phần trích bản đồ, hoặc các tệp test nó thêm hay sửa), không chạy lint, không chạy cả bộ test và không chạy riêng các lệnh của hook; khi repo có `typecheckCommand` thì chạy typecheck đúng một lần ngay trước commit; rồi commit đúng một lần mỗi lượt để hook chạy ở lần commit đó. Nó gọi lệnh commit và lệnh test với thời hạn 600000 ms để lệnh không bị đẩy xuống nền, và không viết vòng chờ bằng `sleep` hay `pgrep`. Nó làm trong thư mục lô trên nhánh ticket đã chuyển sẵn, không kéo nhánh lô vào nhánh ticket. Nó tự soát bốn mặt trước khi commit (logic và ca biên, bảo mật, pattern sẵn có, hiệu năng) và ghi mỗi mặt một dòng trong báo cáo. Nó sửa tại chỗ, không mở trình duyệt, không dựng máy chủ chạy thử; ticket đổi phần hiển thị thì làm theo bộ quy tắc giao diện bằng cách đọc code và ghi đã áp mã GD nào, còn kiểm trên trình duyệt dồn về ticket cuối lô.
-- Agent review đọc tệp ticket gốc, đối chiếu mọi con số, tên và sự kiện trong ticket với code (mục "Đối chiếu sự kiện" của kết luận), chấm cùng bốn mặt, soát danh mục kiểm bắt buộc (mục "Danh mục kiểm của agent review"), và khi thay đổi chạm phần hiển thị thì chấm thêm từng mã GD-1 đến GD-5 (đạt hoặc vi phạm). Nó làm trong cùng thư mục lô, chỉ đọc (không sửa tệp, không đổi nhánh), và nghi một tiêu chí thì chạy riêng test liên quan ngay trong thư mục đó; nó không chạy lại đủ bộ test vì lượt kiểm đầy đủ chạy trên nhánh lô sau khi gộp. Nó chỉ kết luận `TRƯỢT` khi có lỗi cụ thể kèm vị trí hay cách tái hiện (lỗi giao diện ghi kèm mã GD); nhận xét chung hay sở thích thì vào "Ghi chú không chặn".
+- Agent thực hiện chạy test gọn: chỉ test của phần đang chạm (lệnh test của vùng trong phần trích bản đồ, hoặc các tệp test nó thêm hay sửa), không chạy lint, không chạy cả bộ test và không chạy riêng các lệnh của hook; khi repo có `typecheckCommand` thì chạy typecheck đúng một lần ngay trước commit; rồi commit đúng một lần mỗi lượt để hook chạy ở lần commit đó. Nó gọi lệnh commit và lệnh test với thời hạn 600000 ms để lệnh không bị đẩy xuống nền, và không viết vòng chờ bằng `sleep` hay `pgrep`. Nó làm trong worktree riêng của ticket trên nhánh ticket đã dựng sẵn, không kéo nhánh lô vào nhánh ticket (việc đó, khi cần, là của người điều phối). Nó tự soát bốn mặt trước khi commit (logic và ca biên, bảo mật, pattern sẵn có, hiệu năng) và ghi mỗi mặt một dòng trong báo cáo. Nó sửa tại chỗ, không mở trình duyệt, không dựng máy chủ chạy thử; ticket đổi phần hiển thị thì làm theo bộ quy tắc giao diện bằng cách đọc code và ghi đã áp mã GD nào, còn kiểm trên trình duyệt dồn về ticket cuối lô.
+- Agent review đọc tệp ticket gốc, đối chiếu mọi con số, tên và sự kiện trong ticket với code (mục "Đối chiếu sự kiện" của kết luận), chấm cùng bốn mặt, soát danh mục kiểm bắt buộc (mục "Danh mục kiểm của agent review"), và khi thay đổi chạm phần hiển thị thì chấm thêm từng mã GD-1 đến GD-5 (đạt hoặc vi phạm). Nó chỉ đọc (không sửa tệp, không đổi nhánh), và nghi một tiêu chí thì chạy riêng test liên quan trong worktree của ticket (review cả lô không chạy test trong thư mục lô); nó không chạy lại đủ bộ test vì lượt kiểm đầy đủ chạy trên nhánh lô khi mọi ticket đã gộp. Nó chỉ kết luận `TRƯỢT` khi có lỗi cụ thể kèm vị trí hay cách tái hiện (lỗi giao diện ghi kèm mã GD); nhận xét chung hay sở thích thì vào "Ghi chú không chặn".
 
-**Cổng kiểm của từng ticket** (khi agent báo xong), chỉ còn ba điều:
+**Cổng kiểm của từng ticket** (khi agent báo xong), do `tf-lo nop-ticket` kiểm: phải có commit mới trên nhánh ticket và không còn thay đổi chưa commit. Review độc lập theo một trong hai cách (mục "Hai cách review"): agent `ticket-flow:reviewer` chỉ đọc, không thấy hội thoại hay báo cáo của agent thực hiện, đối chiếu từng tiêu chí, trả `KẾT LUẬN: ĐẠT` hoặc `TRƯỢT` kèm lỗi phải sửa.
 
-1. Phải có commit mới trên nhánh ticket.
-2. Không còn thay đổi chưa commit.
-3. Review độc lập đạt: giao agent `ticket-flow:reviewer`, chỉ đọc, không thấy hội thoại hay báo cáo của agent thực hiện, xem thay đổi bằng diff ba chấm `lo/<f>...ticket/<f>/<NN>`, đối chiếu từng tiêu chí, trả `KẾT LUẬN: ĐẠT` hoặc `TRƯỢT` kèm lỗi phải sửa.
+Người điều phối không chạy lệnh test cho từng ticket ở cổng này. Việc chạy test của cả lô là lượt kiểm đầy đủ cuối lô (tầng thứ hai, mục "Cổng kiểm hai tầng và đánh đổi của nó").
 
-Người điều phối không chạy lệnh test cho từng ticket ở cổng này. Việc chạy test của cả đợt là lượt kiểm đầy đủ ở tầng thứ hai (dưới đây).
+**Đạt thì nộp và gộp, rồi một lượt kiểm cuối lô.** `tf-lo nop-ticket` gộp nhánh ticket vào nhánh lô (tua nhanh khi được, không thì gộp thường), rồi người điều phối ghi kết quả `dat` vào tệp ticket bằng `tf-lo ghi` ngay (trạng thái, số lần sửa, kết quả test liên quan agent đã chạy, nhận xét review kèm ghi chú không chặn, ticket được kiểm bằng gì, model, nhánh, số đo) và tích mọi tiêu chí. Khi mọi ticket đã gộp, người điều phối chạy MỘT lượt kiểm đầy đủ trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng (mục "Một lượt kiểm đầy đủ cuối lô"). Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh và review đạt; worktree và nhánh của ticket chỉ dọn sau khi lượt kiểm phủ chúng xanh.
 
-**Đạt thì gộp tua nhanh, rồi kiểm đầy đủ.** Trong thư mục lô: chuyển về nhánh lô rồi `git merge --ff-only ticket/<f>/<NN>` (gộp tua nhanh: không có commit gộp, không xung đột vì ticket chạy lần lượt), rồi ghi kết quả `dat` vào tệp ticket bằng `tf-lo ghi` ngay (trạng thái, số lần sửa, kết quả test liên quan agent đã chạy, nhận xét review kèm ghi chú không chặn, ticket được kiểm bằng gì, model, nhánh, số đo) và tích mọi tiêu chí. Sau mỗi đợt gộp, người điều phối chạy MỘT lượt kiểm đầy đủ trên nhánh lô, trong thư mục lô: các lệnh của `fullCheckCommands` (lint, typecheck, test) khi khai, trống thì `testCommand` rồi từng lệnh trong `repo.hookChecks` không trùng với `testCommand`. Một lô chỉ có một lượt kiểm đầy đủ chạy tại một thời điểm: thư mục lô chỉ có một ticket nên lượt chạy xong rồi mới nhận ticket kế. Lượt xanh thì xoá nhánh ticket của đợt (xoá trong thư mục lô, vì nhánh ticket gộp vào `lo/<f>` chứ không vào nhánh của checkout chính). Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh. Đó là chế độ mặc định `moi-dot`; đặt `fullCheckTiming` là `cuoi-lo` thì chỉ chạy một lượt khi mọi ticket đã gộp (mục "Thời điểm lượt kiểm đầy đủ").
+**Lượt kiểm đầy đủ đỏ.** Nhánh lô đỏ cho tới khi một lượt sau đó xanh: không nhận ticket mới và không gộp thêm ticket (trừ bản sửa của ticket gây lỗi). Người điều phối truy ticket gây lỗi: đối chiếu tệp và test đỏ với thay đổi của từng ticket; không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích (đỏ cũng thì báo lỗi có sẵn và dừng lô), xanh thì dò theo điểm gộp. Ticket gây lỗi vào luồng sửa lại với loại trượt `kiem-dot-gop`; sửa xong, nộp lại, chỉ review lại phần sửa và lượt kiểm đầy đủ chạy lại. Hết lượt sửa thì ticket `hong` và phần của nó được đảo khỏi nhánh lô.
 
-**Lượt kiểm đầy đủ đỏ.** Nhánh lô đỏ cho tới khi một lượt sau đó xanh: không chuyển sang nhánh ticket mới và không gộp thêm ticket (trừ bản sửa của ticket gây lỗi), agent đang chạy vẫn chạy tiếp. Người điều phối truy ticket gây lỗi trong đợt bằng hai bước: đối chiếu tệp và test đỏ với thay đổi của từng ticket trong đợt; không chỉ ra được thì kiểm lại ở từng điểm gộp theo thứ tự gộp, dừng ở điểm đầu tiên đỏ. Ticket gây lỗi vào luồng sửa lại với loại trượt `kiem-dot-gop`; sửa xong, qua cổng kiểm, nó được gộp lại và lượt kiểm đầy đủ chạy lại. Hết lượt sửa thì ticket `hong` và phần của nó được đảo khỏi nhánh lô.
+**Trượt thì sửa.** Trượt là: thiếu commit hay còn thay đổi chưa commit, review `TRƯỢT`, xung đột khi gộp, gộp bị hook chặn, test liên quan đỏ phát hiện ngoài lượt kiểm đầy đủ, hoặc lượt kiểm đầy đủ đỏ mà ticket bị chỉ ra là gây lỗi. Người điều phối gửi lý do cụ thể lại cho chính agent đó, trong worktree của ticket (lỗi review ghi cho đúng ticket gây ra, nguyên văn đầu ra lỗi gộp hay lỗi hook, hoặc lệnh đỏ cùng phần lỗi của lượt kiểm) để nó tạo commit mới, rồi nộp lại. Xung đột khi gộp: công cụ huỷ gộp và ghi lần trượt `xung-dot`; người điều phối đưa nhánh lô vào nhánh ticket trong worktree của ticket trước khi gửi sửa lại, đó là việc của người điều phối, không phải của agent. Mỗi lần trượt được ghi lại với đúng một loại lý do (xem mục "Số đo và mục tiêu 600 giây"). Tối đa `maxFixAttempts` lần sửa (mặc định 2); hết lượt thì ghi `hong` kèm lý do, **giữ** nhánh và worktree của ticket để bạn xem.
 
-**Trượt thì sửa.** Trượt là: thiếu commit, review `TRƯỢT`, xung đột khi gộp, gộp bị hook chặn, test liên quan đỏ phát hiện ngoài lượt kiểm đầy đủ, hoặc lượt kiểm đầy đủ đỏ mà ticket bị chỉ ra là gây lỗi. Người điều phối gửi lý do cụ thể lại cho chính agent đó (lỗi review, nguyên văn đầu ra lỗi gộp, nguyên văn lỗi hook, hoặc lệnh đỏ cùng phần lỗi của lượt kiểm) để nó tạo commit mới, rồi qua lại cổng kiểm. Gộp tua nhanh hỏng (nhánh lô đã đi tiếp so với nhánh ticket) tính là một lần trượt loại `xung-dot`, không gộp ép. Việc đưa nhánh ticket lên theo nhánh lô trước khi gửi sửa lại là của người điều phối, không phải của agent. Mỗi lần trượt được ghi lại với đúng một loại lý do (xem mục "Số đo và mục tiêu 600 giây"). Tối đa `maxFixAttempts` lần sửa (mặc định 2); hết lượt thì ghi `hong` kèm lý do, **giữ** nhánh ticket để bạn xem, và thư mục lô quay về nhánh lô.
+**Số đo.** Với mỗi ticket, người điều phối ghi mốc thời gian từng chặng (thực hiện, review, gộp, sửa lại), thời gian chờ, thời gian tạm dừng, sự cố treo và loại lý do của từng lần trượt bằng các lệnh ghi mốc của `tf-lo` (`mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot`); `tf-lo ghi` tự lấy số đo từ tệp số đo ở lần ghi cuối (`dat` hoặc `hong`). Số đo của cả lô (mốc bắt đầu, mốc ticket cuối gộp xong, mốc lô xanh, thời gian các lượt kiểm đầy đủ và lượt review cả lô) ghi bằng `tf-lo bat-dau-lo`, `gop-cuoi`, `lo-xanh`, `bat-dau-kiem`, `ket-thuc-kiem`, `bat-dau-review-lo`, `ket-thuc-review-lo`. Công cụ tự lấy giờ ở mọi lệnh ghi mốc, người điều phối không xem đồng hồ (mục "Tệp số đo của lô và các lệnh ghi mốc"). Bốn số đo của lượt agent (số lần commit, thời gian hook, lượt gọi công cụ, token) ghi bằng `tf-lo ghi-luot` (mục "Số đo của lượt agent"). Cách đọc ở mục "Số đo và mục tiêu 600 giây" và mục "Số đo mới của lô".
 
-**Số đo.** Với mỗi ticket, người điều phối ghi mốc thời gian từng chặng (thực hiện, review, gộp, sửa lại), thời gian chờ, thời gian tạm dừng, sự cố treo và loại lý do của từng lần trượt bằng các lệnh ghi mốc của `tf-lo` (`mo-chang`, `dong-chang`, `mo-cho`, `dong-cho`, `tam-dung`, `chay-tiep`, `ghi-treo`, `ghi-truot`); `tf-lo ghi` tự lấy số đo từ tệp số đo ở lần ghi cuối (`dat` hoặc `hong`). Số đo của cả lô (mốc bắt đầu, mốc ticket cuối gộp xong, thời gian các lượt kiểm đầy đủ) ghi bằng `tf-lo bat-dau-lo`, `gop-cuoi`, `bat-dau-kiem`, `ket-thuc-kiem`. Công cụ tự lấy giờ ở mọi lệnh ghi mốc, người điều phối không xem đồng hồ (mục "Tệp số đo của lô và các lệnh ghi mốc"). Bốn số đo của lượt agent (số lần commit, thời gian hook, lượt gọi công cụ, token) ghi bằng `tf-lo ghi-luot` (mục "Số đo của lượt agent"). Cách đọc ở mục "Số đo và mục tiêu 600 giây" và mục "Số đo mới của lô".
+**Chạy lại sau khi bị ngắt.** Gõ lại `/ticket-flow:begin` với cùng thư mục lô; lệnh bắt đầu bằng `tf-lo bat-dau-phien` để đóng mốc còn mở của phiên trước và ghi khoảng bị ngắt (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt"). Ticket `dat` không chạy lại; nhánh lô và thư mục lô được dùng tiếp, và nhiều ticket dở ở nhiều worktree cùng lúc được nhận lại bằng chính lệnh nhận ticket (nhận lại không tạo gì thêm, việc dở trong worktree được giữ). Ticket còn `dang-chay` thì được coi là đã gộp (bị ngắt sau khi gộp, trước khi ghi kết quả) chỉ khi nhánh ticket nằm trọn trong nhánh lô và có ít nhất một commit riêng; điều kiện chi tiết (kể cả lô cũ gộp bằng commit gộp) ở [tệp tình huống chạy lại sau khi bị ngắt](begin/chay-lai-sau-khi-bi-ngat.md). Không dựa vào thông điệp commit: từ lô thứ hai, nhánh đích đã chứa các commit "merge: ticket <NN> …" của lô cũ, và nhánh ticket vừa cắt chưa có commit nào cũng nằm trong nhánh lô. Đã gộp thì ghi `dat`, không giao lại và không chạy test riêng cho ticket (số đo của nó là phần đã ghi trong tệp số đo ở phiên trước; không có sự kiện nào thì báo cáo ghi "chưa có", không bịa), rồi để nó vào lượt kiểm đầy đủ cuối lô. Lô đã có ticket `dat` từ phiên trước thì phiên này vẫn phải có một lượt kiểm đầy đủ xanh của chính nó trước khi coi lô xong, vì phiên trước có thể bị ngắt giữa lúc gộp và lượt kiểm; chưa gộp thì nhận lại worktree của ticket dở và giao agent mới làm tiếp.
 
-**Chạy lại sau khi bị ngắt.** Gõ lại `/ticket-flow:begin` với cùng thư mục lô; lệnh bắt đầu bằng `tf-lo bat-dau-phien` để đóng mốc còn mở của phiên trước và ghi khoảng bị ngắt (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt"). Ticket `dat` không chạy lại; nhánh lô và thư mục lô được dùng tiếp. Trạng thái nhánh trong thư mục lô thay cho danh sách worktree: ticket nào đã nằm trong nhánh lô, nhánh ticket nào còn dở. Ticket còn `dang-chay` thì được coi là đã gộp (bị ngắt sau khi gộp tua nhanh, trước khi ghi kết quả) chỉ khi nhánh ticket nằm trọn trong nhánh lô và có ít nhất một commit riêng; điều kiện chi tiết (kể cả lô cũ gộp bằng commit gộp) ở [tệp tình huống chạy lại sau khi bị ngắt](begin/chay-lai-sau-khi-bi-ngat.md). Không dựa vào thông điệp commit: từ lô thứ hai, nhánh đích đã chứa các commit "merge: ticket <NN> …" của lô cũ, và nhánh ticket vừa cắt chưa có commit nào cũng nằm trong nhánh lô. Đã gộp thì ghi `dat`, không giao lại và không chạy test riêng cho ticket (số đo của nó là phần đã ghi trong tệp số đo ở phiên trước; không có sự kiện nào thì báo cáo ghi "chưa có", không bịa), rồi đưa nó vào đợt kế tiếp của lượt kiểm đầy đủ. Lô đã có ticket `dat` từ phiên trước thì phiên này vẫn phải có một lượt kiểm đầy đủ xanh của chính nó trước khi coi lô xong, vì phiên trước có thể bị ngắt giữa lúc gộp và lượt kiểm; chưa gộp thì chuyển thư mục lô vào nhánh ticket dở và giao agent mới làm tiếp.
-
-**Tổng kết.** Khi lô xong, lệnh in mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model), nêu kết quả lượt kiểm đầy đủ cuối cùng, kết quả vòng tự thử (đọc từ báo cáo thử) và số đo của lô (mục "Số đo mới của lô"), nhánh lô, thư mục lô (đã dọn khi mọi ticket đã gộp, còn giữ kèm lý do khi có ticket hỏng, bị chặn hay cần người) và nhánh giữ lại của ticket hỏng, nhắc rằng nhánh đích chưa bị đụng và chưa push gì, rồi kết bằng `Bước tiếp theo: /ticket-flow:review <thư mục lô>`.
+**Tổng kết.** Khi lô xong, lệnh in mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model), nêu kết quả lượt kiểm đầy đủ cuối cùng, kết quả vòng tự thử (đọc từ báo cáo thử) và số đo của lô so với đích `batchTargetSeconds` (tổng thời gian lô tới mốc lô xanh, mục "Số đo mới của lô"), nhánh lô, thư mục lô (đã dọn khi mọi ticket đã gộp, còn giữ kèm lý do khi có ticket hỏng, bị chặn hay cần người) và nhánh cùng worktree giữ lại của ticket hỏng, nhắc rằng nhánh đích chưa bị đụng và chưa push gì, rồi kết bằng `Bước tiếp theo: /ticket-flow:review <thư mục lô>`.
 
 Tệp ticket trong thư mục làm việc là thứ duy nhất trong checkout chính bị sửa (dòng trạng thái, mục kết quả, dấu tích); chúng không được commit.
 
@@ -245,7 +261,7 @@ git merge --no-ff lo/<f>           # gộp cả lô vào nhánh đích
 git push origin <đích>             # đưa đi, khi bạn đã chắc
 ```
 
-Thư mục lô do `/ticket-flow:begin` tự dọn ở cuối lô khi mọi ticket đã gộp (bằng `git worktree remove`, không `--force`); còn ticket hỏng, bị chặn hay cần người thì thư mục lô được giữ. Dọn tay khi cần (thư mục lô còn, hoặc lô cũ còn worktree theo từng ticket), rồi xoá nhánh lô sau khi đã gộp vào nhánh đích:
+Thư mục lô do `/ticket-flow:begin` tự dọn ở cuối lô khi mọi ticket đã gộp (bằng `git worktree remove`, không `--force`); còn ticket hỏng, bị chặn hay cần người thì thư mục lô được giữ. Worktree của ticket đã gộp được dọn khi lượt kiểm phủ nó xanh; còn worktree của ticket hỏng thì giữ. Dọn tay khi cần, rồi xoá nhánh lô sau khi đã gộp vào nhánh đích:
 
 ```sh
 git worktree list                                          # xem worktree còn lại của lô
@@ -253,7 +269,7 @@ git worktree remove <thư-mục-cha>/<tên-repo>-worktrees/<f>/lo
 git branch -d lo/<f>                                       # đã gộp vào nhánh đích nên -d được
 ```
 
-- Nhánh của ticket hỏng được giữ để xem (cùng thư mục lô). Xem xong mà muốn bỏ: `git branch -D ticket/<f>/<NN>` (chữ `D` hoa vì nhánh chưa gộp: thao tác này bỏ hẳn phần agent đã làm), rồi dọn thư mục lô như trên. Lô cũ còn worktree riêng của ticket thì thêm `git worktree remove <thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>` trước khi xoá nhánh.
+- Nhánh của ticket hỏng được giữ để xem (cùng thư mục lô). Xem xong mà muốn bỏ: `git branch -D ticket/<f>/<NN>` (chữ `D` hoa vì nhánh chưa gộp: thao tác này bỏ hẳn phần agent đã làm), sau khi bỏ worktree của nó bằng `git worktree remove <thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>`, rồi dọn thư mục lô như trên.
 - Thư mục worktree bị xoá tay (không qua git) thì chạy `git worktree prune`.
 - Tệp ticket trong thư mục làm việc đã có trạng thái và kết quả; commit hay không là tuỳ bạn.
 - Muốn sửa tiếp ticket hỏng: `/ticket-flow:start <mô tả việc sửa>` để có ticket mới, hoặc sửa ticket (mô tả, tiêu chí), đặt lại `ready-for-agent` rồi chạy `/ticket-flow:begin`.
@@ -278,11 +294,11 @@ git branch -d lo/<f>                                       # đã gộp vào nh�
 
 ## Số đo và mục tiêu 600 giây
 
-Mục tiêu đo được: trung vị tổng thời gian mỗi ticket (thực hiện, review, gộp, kể cả sửa lại) khoảng 600 giây, tức 10 phút; một lô 20 ticket xong trong khoảng ba giờ. Đây là mục tiêu để đo và so, chưa phải cam kết: gói chỉ cho bạn con số thật để thấy lô nhanh hay chậm ở chặng nào. Mục tiêu nằm ở `ticketTargetSeconds` (mặc định 600). Mốc cũ để so là trung vị 1193 đến 1707 giây của bốn lô chạy bằng bản 0.5.0; cấu hình cũ đã ghi 420 giữ nguyên giá trị đó.
+Thước đo chính của lô là thời gian cả lô: một lô cỡ hai chức năng xong trong khoảng 600 giây (10 phút), tính từ mốc bắt đầu phiên đầu tiên tới mốc lô xanh (lượt kiểm đầy đủ cuối xanh và review đã đạt; `tf-lo lo-xanh`). Đích nằm ở `batchTargetSeconds` (mặc định 600) và chỉ để soi: không agent nào bị dừng vì vượt. Khi nhiều ticket chạy cùng lúc, tổng thời gian làm của các ticket có thể lớn hơn thời gian lô theo đồng hồ; phần tổng hợp nói rõ hai con số là hai thứ khác nhau. Vòng tự thử, thời gian chờ, tạm dừng và gián đoạn ghi riêng. Đích này là mục tiêu để đo và so, chưa phải cam kết. Mục tiêu của từng ticket (`ticketTargetSeconds`, mặc định 600) chỉ để soi từng ticket. Mốc cũ để so là lô 7365 giây của bản trước.
 
 **Số đo trong kết quả ticket.** Mỗi ticket đã xong có thêm hai dòng ở mục kết quả (ví dụ ở mục 3):
 
-- `Thời gian (giây)`: năm chặng thực hiện, test, review, gộp, sửa lại, và tổng. Người điều phối ghi mốc mở và đóng từng chặng bằng `tf-lo mo-chang` và `tf-lo dong-chang` (`--chang thuc-hien`, `review`, `gop`, `sua-lai`; công cụ tự lấy giờ), `tf-lo ghi` tự tính số giây từ tệp số đo (chặng không có mốc thì 0). Tổng do `tf-lo` tự cộng các chặng, nên có thể **lệch khỏi thời gian thật**: mỗi chặng đo riêng. Chặng `test` của ticket luôn là 0, vì người điều phối không chạy test riêng cho từng ticket; thời gian lượt kiểm đầy đủ chung cho cả đợt gộp không chia vào ticket nào mà ghi riêng ở mức lô.
+- `Thời gian (giây)`: năm chặng thực hiện, test, review, gộp, sửa lại, và tổng. Người điều phối ghi mốc mở và đóng từng chặng bằng `tf-lo mo-chang` và `tf-lo dong-chang` (`--chang thuc-hien`, `review`, `gop`, `sua-lai`; công cụ tự lấy giờ), `tf-lo ghi` tự tính số giây từ tệp số đo (chặng không có mốc thì 0). Tổng do `tf-lo` tự cộng các chặng, nên có thể **lệch khỏi thời gian thật**: mỗi chặng đo riêng. Chặng `test` của ticket luôn là 0, vì người điều phối không chạy test riêng cho từng ticket; thời gian lượt kiểm đầy đủ chung cho cả lô không chia vào ticket nào mà ghi riêng ở mức lô.
 - `Các lần trượt`: loại lý do của mỗi lần trượt (ghi bằng `tf-lo ghi-truot`, kèm một dòng lý do), `không có` nếu không trượt lần nào.
 
 Loại lý do trượt:
@@ -294,7 +310,7 @@ Loại lý do trượt:
 | `review` | review kết luận `TRƯỢT` |
 | `xung-dot` | gộp tua nhanh hỏng (nhánh lô đã đi tiếp) hay xung đột khi gộp |
 | `thieu-commit` | không có commit mới hoặc còn thay đổi chưa commit |
-| `kiem-dot-gop` | lượt kiểm đầy đủ sau đợt gộp đỏ và ticket này bị chỉ ra là gây lỗi |
+| `kiem-dot-gop` | lượt kiểm đầy đủ cuối lô đỏ và ticket này bị chỉ ra là gây lỗi |
 
 Ticket của lô chạy bằng bản cũ, hay ticket không có sự kiện nào trong tệp số đo (vd gộp ở phiên chạy bằng bản cũ), không có số đo; chúng hiện "chưa có" và bị bỏ khỏi mọi phép tính, không bị tính là 0.
 
@@ -304,9 +320,9 @@ Ticket của lô chạy bằng bản cũ, hay ticket không có sự kiện nào
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>"
 ```
 
-Nó in thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu (ticket đạt không trượt lần nào), số lần trượt theo loại, và các ticket chưa có số đo. Nó cũng in trung vị, tổng và số ticket có số của bốn số đo lượt agent (mục "Số đo của lượt agent"); lô cũ không có bốn số này vẫn tổng hợp được và hiện "chưa có". So với mục tiêu 600 giây: bằng hay nhỏ hơn 600 là đạt mục tiêu, lớn hơn là chậm hơn mục tiêu; làm riêng cho trung bình và cho trung vị. Chưa có số thì ghi "chưa có" và không kết luận. Khi chậm, nhìn tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất để biết chậm vì sửa lại ở đâu, và chặng dài nhất trong bảng thời gian của `/ticket-flow:review`.
+Nó in thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu (ticket đạt không trượt lần nào), số lần trượt theo loại, và các ticket chưa có số đo. Nó cũng in trung vị, tổng và số ticket có số của bốn số đo lượt agent (mục "Số đo của lượt agent"); lô cũ không có bốn số này vẫn tổng hợp được và hiện "chưa có". Với cả lô: thời gian lô bằng hay nhỏ hơn `batchTargetSeconds` là đạt đích, lớn hơn là vượt; chưa có mốc lô xanh thì ghi "chưa có" và không kết luận. Trung bình và trung vị mỗi ticket chỉ nêu số, không kết luận theo ngưỡng nào. Phần tổng hợp còn nêu thời gian lượt kiểm đầy đủ, thời gian lượt review cả lô (mức lô), tổng giây hook và số lần commit của lô. Khi chậm, nhìn tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất để biết chậm vì sửa lại ở đâu, và chặng dài nhất trong bảng thời gian của `/ticket-flow:review`.
 
-**Giới hạn số tiêu chí.** Các lệnh con `kiem`, `frontier` và `tong-hop` đều nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket sẵn sàng cho agent; không truyền thì dùng `maxCriteria` trong cấu hình của repo chứa thư mục lô, không có cấu hình thì mặc định 3 (cấu hình cũ giữ giá trị đã ghi, vd 5). Ticket vượt giới hạn là lỗi lô. Giới hạn này là chỗ chặn cứng duy nhất; ngân sách 10 phút của ticket (điều 18 mục 4) chỉ là hướng dẫn.
+**Giới hạn số tiêu chí.** Các lệnh con `kiem`, `frontier` và `tong-hop` đều nhận `--tieu-chi-toi-da N` để đặt giới hạn số tiêu chí của ticket sẵn sàng cho agent; không truyền thì dùng `maxCriteria` trong cấu hình của repo chứa thư mục lô, không có cấu hình thì mặc định 3. Ticket vượt mức này chỉ bị cảnh báo: không báo lỗi, không chặn lô.
 
 ## Cổng kiểm hai tầng và đánh đổi của nó
 
@@ -314,14 +330,14 @@ Cổng kiểm có hai tầng, để test không bị chạy lặp cho từng tic
 
 | Tầng | Chạy ở đâu, khi nào | Gồm gì |
 |---|---|---|
-| Tầng 1: từng ticket | Khi agent thực hiện báo xong | Có commit mới, không còn thay đổi chưa commit, review độc lập đạt. Người điều phối không chạy test cho từng ticket. |
-| Tầng 2: cả đợt gộp | Trên nhánh lô, sau mỗi đợt gộp | Một lượt kiểm đầy đủ: `testCommand` rồi từng lệnh trong `repo.hookChecks` không trùng với `testCommand`; khi `fullCheckCommands` khai thì lượt chạy các lệnh đó (lint, typecheck, test) thay cho hai danh sách trên. Một lô chỉ có một lượt chạy tại một thời điểm. |
+| Tầng 1: từng ticket | Khi agent thực hiện báo xong | Có commit mới, không còn thay đổi chưa commit; review độc lập đạt (cả lô hoặc từng ticket, mục "Hai cách review"). Người điều phối không chạy test cho từng ticket. |
+| Tầng 2: cả lô | Trên nhánh lô, một lần khi mọi ticket đã gộp (chạy lại sau mỗi bản sửa được gộp) | Một lượt kiểm đầy đủ: `testCommand` rồi từng lệnh trong `repo.hookChecks` không trùng với `testCommand`; khi `fullCheckCommands` khai thì lượt chạy các lệnh đó (lint, typecheck, test) thay cho hai danh sách trên. Lượt chạy qua hàng đợi lệnh nặng toàn máy. |
 
-Hook của repo đích nên nhẹ (chỉ các kiểm nhanh như bí mật, tài liệu, mojibake) còn lint, typecheck và toàn bộ test chạy ở tầng 2 (mục "Nâng cấp lên 0.6.0"). Agent thực hiện chỉ chạy test liên quan tới phần nó chạm, typecheck đúng một lần ngay trước commit (khi có `typecheckCommand`) và commit đúng một lần mỗi lượt, nên hook chạy một lần ở lần commit đó. Repo có hook chạy test thì commit thành công qua hook là một phần bằng chứng kiểm của ticket, ghi ở dòng `Được kiểm bằng` của kết quả. Nhánh đích vẫn được kiểm một lần trước khi giao ticket đầu tiên (mục 5).
+Hook của repo đích nên nhẹ trên nhánh ticket (chỉ các kiểm nhanh như bí mật, tài liệu, mojibake) còn lint, typecheck và toàn bộ test chạy ở tầng 2 (mục "Cổng commit nhẹ ở repo đích"). Agent thực hiện chỉ chạy test liên quan tới phần nó chạm, typecheck đúng một lần ngay trước commit (khi có `typecheckCommand`) và commit đúng một lần mỗi lượt, nên hook chạy một lần ở lần commit đó. Repo có hook chạy test thì commit thành công qua hook là một phần bằng chứng kiểm của ticket, ghi ở dòng `Được kiểm bằng` của kết quả. Nhánh đích không còn được kiểm trước khi giao ticket (mục 5).
 
-Lượt kiểm đầy đủ đỏ thì người điều phối truy ticket gây lỗi bằng hai bước (đối chiếu test đỏ với thay đổi của từng ticket trong đợt; không chỉ ra được thì kiểm lại ở từng điểm gộp), ghi lần trượt loại `kiem-dot-gop` cho ticket đó và gửi lại để sửa. Trong lúc nhánh lô đỏ, gói không giao ticket mới và không gộp thêm.
+Lượt kiểm đầy đủ đỏ thì người điều phối truy ticket gây lỗi (đối chiếu test đỏ với thay đổi của từng ticket; không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn, rồi dò theo điểm gộp), ghi lần trượt loại `kiem-dot-gop` cho ticket đó và gửi lại để sửa. Trong lúc nhánh lô đỏ, gói không giao ticket mới và không gộp thêm.
 
-**Đánh đổi:** lỗi liên ticket (hai ticket mỗi cái xanh riêng nhưng đỏ khi nằm cạnh nhau) lộ ra muộn hơn, thường vài phút sau khi ticket gộp, thay vì ngay ở cổng của ticket. Đổi lại, lô không chạy lại cả bộ test cho từng ticket. Lô không có lệnh nào để kiểm (`testCommand` và `repo.hookChecks` đều trống) thì không có lượt kiểm đầy đủ; mỗi ticket chỉ qua tầng 1, và tổng kết nói rõ điều đó.
+**Đánh đổi:** lỗi liên ticket (hai ticket mỗi cái xanh riêng nhưng đỏ khi nằm cạnh nhau) lộ ra muộn hơn, ở cuối lô, thay vì ngay ở cổng của ticket. Đổi lại, lô không chạy lại cả bộ test cho từng ticket hay giữa lô. Lô không có lệnh nào để kiểm (`testCommand` và `repo.hookChecks` đều trống) thì không có lượt kiểm đầy đủ; mỗi ticket chỉ qua tầng 1, và tổng kết nói rõ điều đó.
 
 ## Vùng chạm và xếp lịch theo vùng
 
@@ -333,8 +349,8 @@ Mỗi ticket `ready-for-agent` khai các vùng nó chạm bằng một dòng, c�
 
 Tên vùng là nhãn, không phải đường dẫn tệp. Có bản đồ hệ thống (`repo.systemMap`) thì dùng đúng tên vùng ở đó; không có thì tự đặt tên và dùng nhất quán trong cả lô. Tên so không phân biệt hoa thường và dấu.
 
-- Ticket chạy **lần lượt** trong một thư mục lô (mục "Chạy lô trong một thư mục, tuần tự"), nên vùng chạm không còn giữ ticket nào chờ vì trùng vùng với ticket khác như ở bản chạy song song. Vùng chạm còn hai việc: chọn phần trích của bản đồ hệ thống giao cho agent (kèm lệnh test của vùng), và là nhãn để bạn thấy ticket chạm đâu.
-- `tf-lo frontier --json` vẫn có khoá `held` liệt kê ticket bị giữ vì trùng vùng với ticket đang chạy, mỗi mục kèm ticket nó đụng và các vùng chung. Ticket bị giữ không hỏng, không `bi-chan`, không bị ghi gì vào tệp; nó tự vào frontier khi ticket nó đụng không còn chạy.
+- Ticket chạy song song (mục "Chạy song song, mỗi ticket một worktree") khi không đụng vùng nhau; ticket đụng vùng, kể cả cùng sửa một tệp tài liệu dùng chung, chạy lần lượt để không có xung đột khi gộp. Vùng chạm còn chọn phần trích của bản đồ hệ thống giao cho agent (kèm lệnh test của vùng).
+- `tf-lo frontier --json` có khoá `held` liệt kê ticket bị giữ vì trùng vùng với ticket đang chạy, mỗi mục kèm ticket nó đụng và các vùng chung. Ticket bị giữ không hỏng, không `bi-chan`, không bị ghi gì vào tệp; nó tự vào frontier khi ticket nó đụng không còn chạy.
 - `tf-lo kiem` cảnh báo (không đổi mã thoát) ticket `ready-for-agent` thiếu dòng vùng chạm: ticket đó không nhận được phần trích bản đồ.
 
 ## Bản đồ hệ thống
@@ -475,32 +491,38 @@ Xem lý do ở bốn chỗ:
 
 Ticket của lô chạy bằng bản cũ chỉ có loại trượt, không có lý do: vẫn đọc được và hiện "không có lý do".
 
-## Thời điểm lượt kiểm đầy đủ
+## Một lượt kiểm đầy đủ cuối lô
 
-Trường `fullCheckTiming` của `.claude/ticket-flow.json` chọn lúc chạy lượt kiểm đầy đủ (hàng của nó ở bảng mục 1). Hai giá trị:
+Từ bản 0.7 chỉ còn MỘT lượt kiểm đầy đủ, chạy khi mọi ticket đã gộp (và sau bước tài liệu ghép cuối lô nếu có). Không còn lượt kiểm nhánh đích trước khi giao ticket, và không có lượt kiểm giữa lô. Ticket qua cổng của nó (commit mới, cây sạch) thì gộp ngay, nên nhánh lô không bao giờ đỏ giữa lô và không chặn việc nhận ticket kế.
 
-| Giá trị | Lúc chạy |
-|---|---|
-| `moi-dot` (mặc định) | Sau mỗi đợt gộp, như hành vi của các bản trước |
-| `cuoi-lo` | Một lần, khi mọi ticket đã gộp (và sau bước tài liệu ghép cuối lô nếu có) |
+- **Lệnh của lượt:** `fullCheckCommands` khi khai; trống thì `testCommand` rồi từng lệnh trong `repo.hookChecks` không trùng với `testCommand`. Lượt luôn chạy qua hàng đợi lệnh nặng toàn máy (mục "Hàng đợi lệnh nặng toàn máy"); thời gian chờ trong hàng đợi được in ra để ghi riêng, không tính vào thời gian chạy của lượt.
+- **Chạy cùng review:** lô review cả lô (mục "Hai cách review") khởi lượt review và lượt kiểm đầy đủ cùng lúc, không chờ cái này xong mới chạy cái kia.
+- **Lượt đỏ:** người điều phối đối chiếu test đỏ với thay đổi của từng ticket. Không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích trước: nhánh đích cũng đỏ thì báo lỗi có sẵn và dừng lô, nhánh đích xanh thì dò theo điểm gộp. Ticket gây lỗi vào luồng sửa lại với loại trượt `kiem-dot-gop`; gộp bản sửa rồi chạy lại lượt kiểm, và chỉ review lại phần sửa.
+- **Cái giá:** lỗi liên ticket và lỗi do ticket đầu lô chỉ lộ ở cuối lô; nhánh và worktree của ticket giữ tới cuối lô (chỉ dọn sau khi lượt phủ chúng xanh), vì ticket gây lỗi cần chỗ để sửa.
+- **Trường `fullCheckTiming`** không còn tác dụng. Cấu hình cũ còn ghi `moi-dot` hay `cuoi-lo` vẫn đọc được, không báo lỗi; `tf-config show` nói rõ điều đó và `/ticket-flow:setup` không còn hỏi nó.
+- **Sau lượt kiểm:** vòng tự thử chỉ bắt đầu khi lượt kiểm đầy đủ gần nhất xanh; dòng `Được kiểm bằng` của ticket nói lượt kiểm đầy đủ sẽ chạy cuối lô. Lô không có lệnh kiểm nào (không lệnh test, không lệnh kiểm của hook) thì không có lượt này, chỉ có cổng commit và review.
 
-```json
-{
-  "fullCheckTiming": "cuoi-lo"
-}
-```
+## Hai cách review
 
-Cấu hình cũ không có trường này được hiểu là `moi-dot`, nên nâng bản không đổi hành vi. `/ticket-flow:setup` hỏi trường này cùng nhóm các trường tốc độ và nêu cái giá của từng lựa chọn; công cụ cấu hình từ chối giá trị lạ và nêu tên `fullCheckTiming`.
+Lệnh `tf-lo cach-review <lô> --json` cho biết lô review theo cách nào (`mode` là `ca-lo` hoặc `tung-ticket`), người điều phối không tự đếm. Ngưỡng là `batchReviewThreshold` (mặc định 3): lô có số ticket cho agent không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket.
 
-**Lợi của `cuoi-lo`:** lô không tốn thời gian kiểm lặp, ticket không phải chờ gộp vì một lượt kiểm đang chạy, và nhánh lô không bao giờ đỏ giữa lô nên không chặn việc chuyển sang nhánh ticket mới. Hợp với repo có bộ kiểm nặng (mỗi lượt mất nhiều phút).
+| | Review cả lô (`ca-lo`, lô nhỏ) | Review từng ticket (`tung-ticket`, lô lớn) |
+|---|---|---|
+| Khi nào | Khi mọi ticket đã gộp, cùng lúc với lượt kiểm đầy đủ | Ngay khi agent thực hiện báo xong, chạy nền trong worktree của ticket |
+| Cổng của ticket | Commit mới và cây sạch thì gộp ngay | `nop-ticket --chi-kiem` kiểm commit và cây sạch, review đạt rồi mới nộp thật |
+| Agent review đọc | Nguyên văn mọi ticket của lô và diff ba chấm giữa nhánh đích và nhánh lô (lời giao do `giao-viec-lo` sinh); chấm từng tiêu chí của từng ticket kèm số ticket, và đủ bảy mục bảo mật và hiệu năng | Một ticket, diff ba chấm `lo/<f>...ticket/<f>/<NN>` |
+| Trượt | Mỗi lỗi ghi thành một lần trượt loại `review` của ticket được nêu; lỗi giao lại agent của ticket đó trong worktree của nó (đã đưa nhánh lô vào), nộp lại, rồi agent review cũ chỉ kiểm lại phần sửa và các ca đã chứng minh lỗi | Ticket trượt được giao lại agent của nó; ticket khác vẫn chạy trong lúc đó |
 
-**Cái giá của `cuoi-lo`:**
+Agent review cả lô chỉ đọc và không chạy test trong thư mục lô khi lượt kiểm đầy đủ đang chạy ở đó; cần chạy test liên quan thì chạy trong worktree của ticket tương ứng. Thời gian các lượt review cả lô ghi ở mức lô (`bat-dau-review-lo`, `ket-thuc-review-lo`), không vào ticket nào. Đổi ngưỡng bằng `batchReviewThreshold` trong cấu hình.
 
-- khi lượt kiểm đỏ, người điều phối phải dò qua mọi điểm gộp của lô để tìm ticket gây lỗi;
-- nhánh của ticket giữ tới cuối lô (chỉ xoá sau khi lượt kiểm phủ chúng xanh), vì ticket gây lỗi cần chỗ để sửa;
-- lỗi do ticket đầu lô chỉ lộ ở cuối lô.
+## Hàng đợi lệnh nặng toàn máy
 
-**Cách chạy ở `cuoi-lo`:** ticket qua cổng kiểm của nó thì gộp ngay; không chạy lượt kiểm giữa lô. Hết ticket thì chạy MỘT lượt. Lượt đỏ thì theo thủ tục của chế độ mặc định: chỉ ra ticket gây lỗi hoặc dò theo điểm gộp, ticket gây lỗi vào luồng sửa lại với loại trượt `kiem-dot-gop`, gộp bản sửa rồi chạy lại lượt kiểm. Ở cả hai chế độ, vòng tự thử chỉ bắt đầu khi lượt kiểm đầy đủ gần nhất xanh; dòng `Được kiểm bằng` của ticket và tổng kết cuối lô nói đúng chế độ đã dùng. Lô không có lệnh kiểm nào (không lệnh test, không lệnh kiểm của hook) cư xử như trước ở cả hai chế độ.
+Trình test chạy song song gần hết số nhân của máy, nên nhiều phiên cùng chạy bộ kiểm làm mọi ticket cùng chậm. Lệnh `tf-lo xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] -- <lệnh> [tham số…]` chạy một lệnh nặng qua hàng đợi chung của cả máy:
+
+- Mọi phiên dùng chung một thư mục khoá (mặc định `~/.ticket-flow/hang-doi`, tự tạo). Tại một thời điểm chỉ có `--so-cho` lệnh chạy; không truyền thì lấy `parallel` của cấu hình (mặc định 1). Lệnh khác chờ tới lượt. Khoá của tiến trình đã chết được nhận lại.
+- Lệnh chạy đúng như bạn gõ sau dấu `--` (không qua shell), đầu ra và mã thoát được chuyển nguyên; số giây đã chờ in ra stderr để ghi riêng. Chỗ luôn được trả khi lệnh xong, kể cả khi lỗi hay bị ngắt.
+- Lượt kiểm đầy đủ luôn chạy qua hàng đợi; lời giao việc dặn agent chạy typecheck qua hàng đợi, còn test liên quan của agent chạy thẳng.
+- Hàng đợi chỉ có tác dụng với lệnh chạy qua công cụ của gói: hook của repo đích và phiên không dùng gói nằm ngoài. Không có số chỗ riêng: một số `parallel` vừa là số ticket chạy cùng lúc vừa là số lệnh nặng chạy cùng lúc của cả máy.
 
 ## Lời lệnh chạy lô: lời chính và bốn tệp tình huống
 
@@ -515,18 +537,21 @@ Lời lệnh `/ticket-flow:begin` (`commands/begin.md`) chỉ giữ đường đ
 
 Bốn tệp nằm ngoài thư mục lệnh nên nền tảng không nhận chúng thành lệnh: việc tách không có lệnh mới nào, danh sách lệnh của bạn không đổi. Mọi hành vi của lệnh chạy lô còn nguyên; mỗi tệp là phần của chính lệnh đó và người điều phối làm đúng theo nó như theo lời chính. Bạn không cần đọc các tệp này để dùng gói. Bộ kiểm của gói soát cả chúng (liên kết nội bộ, nội dung cấm, phần đầu tệp nếu có).
 
-## Chạy lô trong một thư mục, tuần tự
+## Chạy song song, mỗi ticket một worktree
 
-Từ bản 0.6 cả lô dùng đúng một thư mục làm việc, ngoài checkout chính của bạn, thay cho mỗi ticket một worktree. Lý do: mỗi worktree riêng chép thư mục phụ thuộc (khoảng 500 MB), nặng 1,3 đến 2,6 GB, dựng mất 40 đến 70 giây, trong khi lô vốn đã chạy gần như tuần tự vì các ticket chạm chung vùng.
+Từ bản 0.7 mỗi ticket đang chạy có một worktree riêng, ngoài checkout chính của bạn và đặt cạnh thư mục lô, trên nhánh ticket cắt từ đầu nhánh lô lúc nhận. Các ticket không đụng vùng nhau chạy cùng lúc theo số chỗ `parallel`, nên thời gian lô gần bằng ticket dài nhất chứ không bằng tổng các ticket. Thư mục lô (worktree của nhánh lô) chỉ dùng để gộp, chạy lượt kiểm đầy đủ và review cả lô; không agent nào làm việc trong đó. Lý do bản 0.6.0 từng chạy cả lô trong một thư mục (dựng phụ thuộc cho từng worktree quá chậm) không còn: phụ thuộc của mỗi worktree nay là liên kết do một lệnh riêng dựng.
 
-- **Dựng thư mục lô.** Thư mục lô là worktree của nhánh lô (`<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo`), phần git do `/ticket-flow:begin` làm. Phần phụ thuộc do `tf-lo dung-thu-muc-lo` lo: với mỗi đường dẫn trong `depDirs` (mặc định `node_modules`, thêm thư mục lồng của dịch vụ con nếu repo khai) nó tạo một liên kết tuyệt đối tới bản ở checkout chính, tạo thư mục cha nếu thiếu. Chạy lặp không đổi gì: liên kết đã đúng đích thì giữ và báo đã sẵn sàng. Công cụ không xoá, không ghi đè, không cài gói, không gọi mạng; liên kết sai đích, liên kết vòng, thư mục hay tệp thật ở chỗ cần liên kết, hay checkout chính thiếu thư mục phụ thuộc thì báo lỗi nêu đường dẫn và thoát 1 (lô dừng, bạn sửa chỗ đó rồi chạy lại); đường dẫn khai thoát ra ngoài repo thì thoát 2.
-- **Ticket lần lượt.** Mỗi ticket một nhánh `ticket/<f>/<NN>` cắt từ đầu nhánh lô, chuyển sang trong thư mục lô ngay trước khi giao agent thực hiện. Một lúc chỉ một ticket đứng trong thư mục lô. Agent thực hiện làm trên nhánh đó và không còn phải kéo nhánh lô vào nhánh ticket; agent review làm trong cùng thư mục, chỉ đọc, chạy được test liên quan thật vì thư mục có phụ thuộc.
-- **Ticket đạt: gộp tua nhanh.** Thư mục lô quay về nhánh lô rồi `git merge --ff-only` nhánh ticket: không tạo commit gộp, không có xung đột (chạy tuần tự), lịch sử nhánh lô thẳng. Tua nhanh không được (nhánh lô đã đi tiếp) thì tính là trượt loại `xung-dot`, gói không gộp ép.
-- **Ticket hỏng.** Nhánh của nó được giữ nguyên. Thư mục lô được làm sạch (thay đổi chưa commit của agent được cất, không bỏ) rồi quay về nhánh lô, nên thay đổi dở không lẫn vào nhánh lô và ticket sau chạy tiếp.
-- **Dọn thư mục lô.** Lô xong (qua lượt kiểm đầy đủ cuối và vòng tự thử) và mọi ticket đã gộp thì `/ticket-flow:begin` dọn thư mục lô bằng `git worktree remove` (không `--force`; git từ chối vì cây không sạch thì thư mục được giữ và lệnh nói lý do). Còn ticket hỏng, bị chặn hay cần người thì giữ thư mục lô và nhánh của chúng để bạn xem; nhánh lô luôn giữ.
-- **Checkout chính** không bị đổi nhánh hay sửa tệp trong lúc lô chạy, ngoài tệp ticket, tệp số đo, báo cáo thử, bản đồ cập nhật và sổ sự kiện như trước.
-- **Chạy lại sau khi bị ngắt** đọc trạng thái nhánh trong thư mục lô (ticket nào đã nằm trong nhánh lô, nhánh ticket nào còn dở) thay cho danh sách worktree; chi tiết ở [tệp tình huống chạy lại sau khi bị ngắt](begin/chay-lai-sau-khi-bi-ngat.md).
-- **Lô cũ chạy bằng worktree theo từng ticket** vẫn kiểm, tổng hợp và xem kết quả được, và vẫn được chạy lại; lệnh nhận ra worktree theo ticket còn lại của lô cũ và không tạo thêm worktree theo ticket cho lô mới.
+- **Dựng thư mục lô và phụ thuộc.** Thư mục lô là worktree của nhánh lô (`<thư-mục-cha>/<tên-repo>-worktrees/<f>/lo`), phần git do `/ticket-flow:begin` làm. Phần phụ thuộc do `tf-lo dung-thu-muc-lo` lo: với mỗi đường dẫn trong `depDirs` (mặc định `node_modules`, thêm thư mục lồng của dịch vụ con nếu repo khai) nó tạo một liên kết tuyệt đối tới bản ở checkout chính, tạo thư mục cha nếu thiếu. Chạy lặp không đổi gì: liên kết đã đúng đích thì giữ và báo đã sẵn sàng. Công cụ không xoá, không ghi đè, không cài gói, không gọi mạng; liên kết sai đích, liên kết vòng, thư mục hay tệp thật ở chỗ cần liên kết, hay checkout chính thiếu thư mục phụ thuộc thì báo lỗi nêu đường dẫn và thoát 1 (lô dừng, bạn sửa chỗ đó rồi chạy lại); đường dẫn khai thoát ra ngoài repo thì thoát 2.
+- **Nhận ticket bằng một lệnh.** `tf-lo nhan-ticket <lô> --ticket <NN> --checkout-chinh <gốc> --thu-muc-lo <thư-mục-lô>` kiểm sự kiện của ticket với code ở đầu nhánh lô, tạo worktree `<thư-mục-cha>/<tên-repo>-worktrees/<f>/<NN>` và nhánh `ticket/<f>/<NN>` (hoặc nhận lại cái đã có, không tạo thêm), dựng phụ thuộc, ghi `dang-chay`, mở chặng thực hiện và in lời giao việc. Ticket lệch code thì không tạo gì, ghi `can-nguoi` kèm dòng lệch và thoát 3. Số ticket chạy cùng lúc tối đa `parallel`; ticket đụng vùng với ticket đang chạy được giữ lại, và khoá `held` của `tf-lo frontier --json` nói nó trùng với ticket nào.
+- **Nộp ticket bằng một lệnh.** `tf-lo nop-ticket <lô> --ticket <NN> --checkout-chinh <gốc> --thu-muc-lo <thư-mục-lô>` đóng chặng đang mở, kiểm nhánh ticket có commit mới và worktree của ticket sạch, rồi gộp vào nhánh lô: tua nhanh khi được, nhánh lô đã đi tiếp thì gộp thường (có commit gộp). Bốn kết quả, mỗi kết quả một mã thoát: `da-gop`, `thieu-commit`, `con-thay-doi`, `xung-dot` (và `hook` khi hook của repo chặn lúc gộp); các kết quả không phải `da-gop` tự ghi lần trượt đúng loại.
+- **Tham số cũ đã bỏ.** Tham số `--song-song` của `tf-lo frontier` và `--chay-song-song` của `giao-viec` bị báo đã bỏ (thoát 2): số chỗ lấy từ `parallel` của cấu hình.
+- **Xung đột.** Công cụ huỷ gộp và ghi một lần trượt `xung-dot`; người điều phối đưa nhánh lô vào nhánh ticket trong worktree của ticket rồi giao lại agent của ticket đó giải quyết.
+- **Ticket hỏng.** Worktree và nhánh của nó được giữ để bạn xem; việc chưa commit nằm nguyên trong worktree riêng, không lẫn vào nhánh lô.
+- **Dọn.** Worktree và nhánh của ticket chỉ dọn khi ticket đã gộp và lượt kiểm đầy đủ phủ nó xanh. Thư mục lô dọn ở cuối lô bằng `git worktree remove` (không `--force`; git từ chối vì cây không sạch thì thư mục được giữ và lệnh nói lý do). Còn ticket hỏng, bị chặn hay cần người thì giữ thư mục lô và nhánh của chúng; nhánh lô luôn giữ.
+- **Tên và đường dẫn do bạn viết** (tên tính năng, số ticket, nhánh) được kiểm theo mẫu ký tự cho phép trước khi dùng, mọi lệnh git của công cụ truyền tham số dạng danh sách (không ghép chuỗi qua shell), và worktree của ticket phải nằm trong thư mục worktree của repo.
+- **Checkout chính** không bị đổi nhánh hay sửa tệp trong lúc lô chạy, ngoài tệp ticket, tệp số đo, báo cáo thử, bản đồ cập nhật và sổ sự kiện.
+- **Chạy lại sau khi bị ngắt** đọc trạng thái git của các worktree ticket dở (nhiều ticket dở cùng lúc được); chi tiết ở [tệp tình huống chạy lại sau khi bị ngắt](begin/chay-lai-sau-khi-bi-ngat.md).
+- **Lô của bản 0.6.0** (nhánh ticket đứng trong thư mục lô) vẫn kiểm, tổng hợp, xem kết quả và chạy lại được; các lệnh rời `dung-thu-muc-lo`, `giao-viec`, `mo-chang` vẫn giữ để chạy lại lô cũ và xử lý ca lệch.
 
 ## Sổ sự kiện của repo và kiểm sự kiện trước khi giao
 
@@ -567,21 +592,56 @@ Số nào thống kê hay báo cáo không có thì bỏ tuỳ chọn đó: khô
 
 Phần tổng hợp của lô (`tf-lo tong-hop`, khoá `turns` với `toolCalls`, `tokens`, `commits` và `hookSeconds`) in trung vị và tổng của từng số trên các ticket có số, kèm số ticket có số; `/ticket-flow:review` in thêm bảng bốn số của từng ticket. Lô cũ không có bốn số này vẫn tổng hợp được và hiện "chưa có", nên bạn so được lô mới với bốn lô chạy bằng bản 0.5.0.
 
+## Năm trường cấu hình mới
+
+Bản 0.7.0 thêm vào `.claude/ticket-flow.json` (hàng tương ứng trong bảng ở mục 1; cấu hình cũ thiếu chúng vẫn hợp lệ và nhận mặc định, giá trị sai bị từ chối kèm tên trường):
+
+- `batchTargetSeconds` (mặc định 600): đích thời gian của cả lô, giây. Chỉ để soi.
+- `batchReviewThreshold` (mặc định 3): ngưỡng chọn giữa review cả lô và review từng ticket (mục "Hai cách review").
+- `parallel` (mặc định 1): số ticket chạy cùng lúc (mục "Chạy song song, mỗi ticket một worktree"). Trường này được đưa lại sau khi bản 0.6.0 bỏ nó.
+- Số chỗ của hàng đợi lệnh nặng toàn máy (mục "Hàng đợi lệnh nặng toàn máy"): không có khoá riêng, lấy từ chính `parallel`; một số duy nhất cho cả hai việc.
+- `repo.lightCommitGate` (mặc định `false`): repo có cổng commit nhẹ trên nhánh ticket (mục "Cổng commit nhẹ ở repo đích").
+
+`/ticket-flow:setup` hỏi từng trường, kèm gợi ý đặt `parallel` khoảng một phần ba số nhân của máy. Trường `fullCheckTiming` không còn được hỏi.
+
+## Cổng commit nhẹ ở repo đích
+
+Mỗi ticket commit đúng một lần cho mỗi lượt làm, nhưng hook của repo đích thường chạy lint, typecheck và toàn bộ test ở mỗi commit, và việc đó chiếm một phần lớn thời gian làm của lô. Cách giảm: đặt cổng commit nhẹ trên nhánh ticket, còn cổng đầy đủ giữ cho nhánh lô và nhánh đích, rồi khai `repo.lightCommitGate` là `true`. Khi đó lời giao việc dặn: hook không chạy test và typecheck trên nhánh ticket, agent tự chạy test liên quan và typecheck đúng một lần trước commit. Khi `false` thì lời dặn như trước.
+
+Cách đặt (việc của bạn ở repo đích; gói không sửa hook của repo đích và không bỏ qua hook):
+
+1. Trong hook commit, đọc tên nhánh hiện tại bằng `git rev-parse --abbrev-ref HEAD`.
+2. Tên khớp mẫu `ticket/*` (dạng `ticket/<tính-năng>/<NN>`) thì hook chỉ chạy phần nhẹ (định dạng, lint tệp đã sửa, các kiểm nhanh) và bỏ qua test và typecheck.
+3. Nhánh khác (nhánh lô, nhánh đích) giữ cổng đầy đủ như cũ.
+4. Đặt `repo.lightCommitGate` là `true` (chạy lại `/ticket-flow:setup`, hoặc `--set repo.lightCommitGate=true`).
+
+Lượt kiểm đầy đủ cuối lô bù lại phần test và typecheck không chạy ở hook của nhánh ticket.
+
+## Chuyển từ 0.6.0 lên 0.7.0
+
+Lô đang chạy dở bằng bản 0.6.0 phải chạy xong trước khi nâng bản (lô cũ vẫn kiểm, tổng hợp, xem kết quả và chạy lại được, mục "Chạy song song, mỗi ticket một worktree"). Các bước chuyển:
+
+1. Cập nhật gói (`/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới) để có bản 0.7.0.
+2. Chạy lại `/ticket-flow:setup` một lần: lệnh hỏi năm trường mới (mục "Năm trường cấu hình mới"); bạn duyệt từng giá trị. Cấu hình cũ vẫn hợp lệ, `fullCheckTiming` còn ghi thì được bỏ qua.
+3. Đặt cổng commit nhẹ ở repo đích và khai `repo.lightCommitGate` (mục "Cổng commit nhẹ ở repo đích").
+4. Khi viết ticket mới: chia theo chức năng, việc chỉ chạm một vùng đi đường nhanh (mục 2); ticket loại `logic` thêm mục `## Ví dụ đã chốt`; repo bật ghép tài liệu thì ticket có mục `## Tài liệu ghép phải sửa`.
+5. Chạy một lô thật (cỡ hai chức năng) bằng `/ticket-flow:begin <thư mục lô>` rồi `/ticket-flow:review <thư mục lô>`: so thời gian lô với `batchTargetSeconds` và với mốc 7365 giây của lô cũ.
+
 ## Nâng cấp lên 0.6.0
 
-Bản 0.6.0 đổi cách chạy lô (mục "Chạy lô trong một thư mục, tuần tự"), thêm ba trường cấu hình (`depDirs`, `typecheckCommand`, `fullCheckCommands`), đổi hai mặc định (`ticketTargetSeconds` từ 420 thành 600, `maxCriteria` từ 5 thành 3) và bỏ `parallel`. Lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản. Gói không sửa hook hay cấu hình của repo đích thay bạn; năm việc dưới đây làm ở repo đích, theo thứ tự:
+Bản 0.6.0 thêm ba trường cấu hình (`depDirs`, `typecheckCommand`, `fullCheckCommands`) và đổi hai mặc định (`ticketTargetSeconds` thành 600, `maxCriteria` thành 3). Cách chạy lô của bản 0.6.0 đã đổi ở bản 0.7.0 (mục "Chuyển từ 0.6.0 lên 0.7.0"). Lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản. Gói không sửa hook hay cấu hình của repo đích thay bạn; năm việc dưới đây làm ở repo đích, theo thứ tự:
 
 1. **Làm nhẹ hook commit.** Hook commit của repo đích thường gọi một cổng kiểm chạy lint, typecheck và toàn bộ test: khoảng 190 giây mỗi commit, mỗi ticket 1 đến 6 lần. Bỏ phần chạy lệnh của cổng kiểm bằng cách đặt danh sách lệnh của cổng kiểm thành rỗng trong cấu hình của chính cổng đó; hook chỉ còn các kiểm nhanh (bí mật, tài liệu, mojibake). Gói giữ luật không bỏ qua hook: kiểm nhanh của hook vẫn chạy ở mọi commit, và gói không sửa hook.
 2. **Khai lại lệnh kiểm của hook.** Hook không còn chạy lệnh nào thì đặt `repo.hookChecks` là `[]` (chạy lại `/ticket-flow:setup` để duyệt).
 3. **Khai lệnh typecheck.** Đặt `typecheckCommand` (vd `npm run typecheck`); agent thực hiện chạy nó đúng một lần ngay trước commit. Trống thì bỏ bước này.
-4. **Khai lệnh của lượt kiểm đầy đủ.** Đặt `fullCheckCommands` là lint, typecheck, test (vd `["npm run lint","npm run typecheck","npm test"]`). Lượt kiểm đầy đủ phải chạy cả ba kể cả khi `repo.hookChecks` trống; lượt này chạy ở cuối lô (hoặc sau mỗi đợt gộp, tuỳ `fullCheckTiming`).
+4. **Khai lệnh của lượt kiểm đầy đủ.** Đặt `fullCheckCommands` là lint, typecheck, test (vd `["npm run lint","npm run typecheck","npm test"]`). Lượt kiểm đầy đủ phải chạy cả ba kể cả khi `repo.hookChecks` trống; lượt này chạy một lần ở cuối lô.
 5. **Khai thư mục phụ thuộc lồng.** Repo có dịch vụ con với `node_modules` riêng thì thêm vào `depDirs` (vd `["node_modules","api/node_modules"]`) để `tf-lo dung-thu-muc-lo` liên kết cả chúng và test của dịch vụ con không đỏ vì thiếu gói. Checkout chính phải đã cài phụ thuộc.
 
-Chạy lại `/ticket-flow:setup` một lần: lệnh dò typecheck, thư mục phụ thuộc lồng và đề xuất lệnh của lượt kiểm đầy đủ, bạn duyệt từng giá trị. Cấu hình cũ vẫn hợp lệ: giá trị đã ghi được giữ (vd `ticketTargetSeconds` 420 và `maxCriteria` 5; muốn mặc định mới thì sửa tay hoặc chọn đổi khi chạy lại lệnh thiết lập), còn `parallel` đọc được và bị bỏ qua. Lô cũ chạy bằng worktree theo từng ticket vẫn kiểm, tổng hợp và xem kết quả được; bốn số đo mới của chúng hiện "chưa có".
+Chạy lại `/ticket-flow:setup` một lần: lệnh dò typecheck, thư mục phụ thuộc lồng và đề xuất lệnh của lượt kiểm đầy đủ, bạn duyệt từng giá trị. Cấu hình cũ vẫn hợp lệ: giá trị đã ghi được giữ (muốn mặc định mới thì sửa tay hoặc chọn đổi khi chạy lại lệnh thiết lập). Lô cũ vẫn kiểm, tổng hợp và xem kết quả được; bốn số đo mới của chúng hiện "chưa có".
 
 **Nghiệm thu bằng một lô thật.** Bản mới đạt đích khi một lô thật ở repo đích cho trung vị tổng thời gian mỗi ticket khoảng 600 giây:
 
-1. Làm đủ năm việc trên, rồi chạy một lô thật (vài ticket nhỏ, theo ngân sách 10 phút) bằng `/ticket-flow:begin <thư mục lô>`.
+1. Làm đủ năm việc trên, rồi chạy một lô thật (vài ticket nhỏ) bằng `/ticket-flow:begin <thư mục lô>`.
 2. Chạy `tf-lo tong-hop <thư mục lô>` (hoặc `/ticket-flow:review <thư mục lô>`): so trung vị mỗi ticket với 600 giây và với mốc cũ 1193 đến 1707 giây của bốn lô chạy bằng bản 0.5.0.
 3. Xem bốn số đo mới để biết thời gian đi đâu nếu chưa tới đích: số lần commit gần 1 mỗi ticket, thời gian hook nhỏ sau khi làm nhẹ, số lượt gọi công cụ và số token cao bất thường là ticket quá to hay agent dò quá nhiều (tách ticket tiếp); xem thêm chặng dài nhất và các ticket kẹt.
 
@@ -614,7 +674,7 @@ Gói khai phiên bản ở `.claude-plugin/plugin.json` và dòng "Phiên bản 
 
 Lệnh `moc-lo` không còn ghi gì (gọi không tham số cũng thoát 2); xem số đo bằng `tong-hop`. Mọi lệnh mẫu của công cụ trong hướng dẫn này dùng dạng mới.
 
-**Lô cũ vẫn đọc được:** lô đã chạy bằng bản cũ vẫn đọc và tổng hợp được. Ticket cũ chỉ có loại trượt, không có lý do, hiện "không có lý do"; ticket không có số đo hiện "chưa có". Cấu hình cũ không có `fullCheckTiming` được hiểu là `moi-dot`. Nên chạy lại `/ticket-flow:setup` một lần để được hỏi trường này (mục "Thời điểm lượt kiểm đầy đủ"). Số đo nằm trong tệp số đo, và nếu lô bị ngắt thì số đo của ticket bị ngắt có thể thấp hơn thực tế (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt").
+**Lô cũ vẫn đọc được:** lô đã chạy bằng bản cũ vẫn đọc và tổng hợp được. Ticket cũ chỉ có loại trượt, không có lý do, hiện "không có lý do"; ticket không có số đo hiện "chưa có". Từ bản 0.7 trường `fullCheckTiming` không còn tác dụng (mục "Một lượt kiểm đầy đủ cuối lô"). Số đo nằm trong tệp số đo, và nếu lô bị ngắt thì số đo của ticket bị ngắt có thể thấp hơn thực tế (mục "Bắt đầu phiên, gián đoạn và chạy lại sau khi bị ngắt").
 
 ## Phát hiện treo và tạm dừng
 
@@ -743,7 +803,7 @@ Dạng `sua-lai` bắt buộc có `--ly-do-truot`, đưa lý do trượt nguyên
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>"
 ```
 
-- `--worktree` là đường dẫn tuyệt đối của thư mục lô. `--chay-song-song` đã bỏ (thoát 2): ticket chạy lần lượt nên không có ticket nào chạy song song. Hai dạng thực hiện và sửa lại còn nhận `--trich-them` (chỗ duy nhất để đưa phần trích của bản đồ riêng của repo, hiện trong khối ghi rõ không do công cụ sinh từ ticket). Người điều phối không truyền `--ban-do` và `--repo`: công cụ tự lấy bản đồ hiện hành và cấu hình của repo chứa tệp ticket.
+- `--worktree` là đường dẫn tuyệt đối của thư mục lô. `--chay-song-song` đã bỏ (thoát 2): số ticket chạy cùng lúc do `parallel` quyết định. Hai dạng thực hiện và sửa lại còn nhận `--trich-them` (chỗ duy nhất để đưa phần trích của bản đồ riêng của repo, hiện trong khối ghi rõ không do công cụ sinh từ ticket). Người điều phối không truyền `--ban-do` và `--repo`: công cụ tự lấy bản đồ hiện hành và cấu hình của repo chứa tệp ticket.
 - **Người điều phối không thêm sự kiện về code** vào lời giao việc: không con số, tên (tệp, hàm, lệnh, trường, nhánh), hiện trạng hay hành vi nào ngoài tệp ticket và đầu ra của công cụ, và không viết câu nào trước, giữa hay sau đầu ra. Mọi sự kiện về code nằm trong tệp ticket (mục `## Sự kiện đã kiểm`).
 - **Ticket thiếu hay sai thì dừng ticket đó, không vá bằng lời giao việc.** Ticket thiếu hay sai là một trong: `giao-viec` thoát khác 0 vì chính tệp ticket; ticket có con số, tên hay sự kiện lệch với code thật; agent thực hiện báo ticket lệch code làm một tiêu chí không thể đáp ứng; mục "Đối chiếu sự kiện" của kết luận review ghi lệch làm sai tiêu chí. Người điều phối không giao agent và không giao lượt kế tiếp, giữ nguyên worktree và nhánh ticket, ghi ticket `can-nguoi` kèm lý do nêu đúng tệp, tiêu chí và điều lệch:
 
@@ -915,8 +975,8 @@ Việc nào agent làm được trong repo thì không đặt `can-nguoi`: tách
 Nhiều phiên Claude Code, hay nhiều lô, chạy trên cùng một máy thì cần lưu ý ba điều:
 
 1. **Nên giữ máy thức.** Máy ngủ làm agent đứng giữa chừng và kéo dài lô. Gói chỉ nhắc (một dòng ở đầu lô) và không tự đổi cài đặt nguồn hay giấc ngủ của máy; bạn tự giữ máy thức tới khi lô xong.
-2. **Nhiều lô cùng chạy làm chậm nhau.** Mọi lô chạy bộ kiểm và các lệnh kiểm kiểu typecheck trên cùng một máy nên tranh nhau CPU và đĩa. Lần đo ngày 2026-12-01: ba lô chạy cùng lúc làm mọi lệnh chậm hơn rõ rệt so với chạy riêng từng lô. Chạy thêm lô không làm tổng thời gian ngắn lại tương ứng; nên giữ số lô chạy cùng lúc thấp. Mỗi lô vốn chạy lần lượt từng ticket, nên không còn số song song để hạ.
-3. **Gói chưa xếp hàng bộ kiểm giữa các phiên.** Việc "một lượt kiểm đầy đủ tại một thời điểm" chỉ áp trong MỘT lô. Các phiên hay lô khác nhau không biết nhau, nên có thể cùng chạy bộ kiểm một lúc; muốn tránh thì tự xếp lịch, chạy lần lượt.
+2. **Nhiều lô cùng chạy làm chậm nhau.** Mọi lô chạy bộ kiểm và các lệnh kiểm kiểu typecheck trên cùng một máy nên tranh nhau CPU và đĩa. Lần đo ngày 2026-12-01: ba lô chạy cùng lúc làm mọi lệnh chậm hơn rõ rệt so với chạy riêng từng lô. Chạy thêm lô không làm tổng thời gian ngắn lại tương ứng; nên giữ số lô chạy cùng lúc thấp, và hạ `parallel` nếu máy quá tải.
+3. **Hàng đợi chỉ phủ lệnh chạy qua công cụ của gói.** Lượt kiểm đầy đủ và typecheck của agent xếp hàng chung toàn máy (mục "Hàng đợi lệnh nặng toàn máy"); hook của repo đích và phiên không dùng gói nằm ngoài hàng đợi.
 
 ## An toàn
 

@@ -35,7 +35,7 @@ function section(text, heading) {
 
 /** Lệnh con của tf-lo mà văn bản gọi dưới dạng `tf-lo <lệnh>` hay `tf-lo.mjs" <lệnh>`. */
 const toolCommands = (text) => new Set([...text.matchAll(/tf-lo(?:\.mjs")? ([a-z][a-z-]+)/g)].map((m) => m[1]));
-const isToolCommand = (cmd) => HELP.includes(`\n  ${cmd} <`);
+const isToolCommand = (cmd) => HELP.includes(`\n  ${cmd} <`) || HELP.includes(`\n  ${cmd} [`);
 
 /** Hàng của bảng cấu hình ở mục 1: [trường, nghĩa, mặc định]. */
 function configRow(field) {
@@ -48,21 +48,20 @@ const renderDefault = (v) => (Array.isArray(v) ? `\`${JSON.stringify(v)}\`` : ty
 
 // ---------- Tiêu chí 1: các mục mới, không còn nói mục tiêu 5-7 phút, worktree theo ticket, số song song ----------
 
-test('hướng dẫn có mục chạy lô trong một thư mục, tuần tự: dựng thư mục, nhánh ticket, gộp tua nhanh, ticket hỏng, dọn thư mục', () => {
-  const s = section(guide, 'Chạy lô trong một thư mục, tuần tự');
-  assert.match(s, /đúng một thư mục làm việc/);
+test('hướng dẫn có mục chạy song song mỗi ticket một worktree: dựng phụ thuộc, nhận và nộp ticket, ticket hỏng, dọn worktree', () => {
+  const s = section(guide, 'Chạy song song, mỗi ticket một worktree');
+  assert.match(s, /worktree riêng/);
   assert.match(s, /ngoài checkout chính/);
-  assert.match(s, /lần lượt/);
   assert.ok(s.includes('`tf-lo dung-thu-muc-lo`'));
   assert.ok(isToolCommand('dung-thu-muc-lo'), 'công cụ không có lệnh dung-thu-muc-lo');
+  assert.ok(isToolCommand('nhan-ticket') && isToolCommand('nop-ticket'), 'công cụ thiếu nhan-ticket hay nop-ticket');
   assert.match(s, /liên kết tuyệt đối/);
   assert.match(s, /`depDirs`/);
-  assert.match(s, /gộp tua nhanh/);
-  assert.match(s, /`git merge --ff-only`/);
-  assert.match(s, /ticket hỏng.*nhánh của nó được giữ.*quay về nhánh lô/is);
+  assert.match(s, /tua nhanh khi được/);
   assert.match(s, /`git worktree remove`/);
   assert.match(s, /còn ticket hỏng, bị chặn hay cần người thì giữ/i);
-  assert.match(s, /Lô cũ chạy bằng worktree theo từng ticket/);
+  assert.match(s, /Lô của bản 0\.6\.0/);
+  assert.match(s, /`--song-song`/);
   // Mọi tuỳ chọn tf-lo nêu trong mục có thật trong công cụ.
   for (const opt of new Set(s.match(/--[a-z][a-z-]*/g) ?? [])) {
     if (opt === '--ff-only' || opt === '--force') continue;
@@ -119,41 +118,32 @@ test('hướng dẫn có mục bốn số đo mới của lượt agent: lệnh 
   assert.equal(DEFAULTS.ticketTargetSeconds, 600);
   assert.match(t, /600 giây/);
   assert.match(t, /10 phút/);
-  assert.match(t, /trung vị/);
-  assert.match(t, /1193 đến 1707 giây/);
+  assert.match(t, /7365 giây/);
 });
 
-test('bảng cấu hình nêu ba trường mới và các mặc định mới đúng như mặc định thật; trường parallel đã bỏ', () => {
-  for (const field of ['depDirs', 'typecheckCommand', 'fullCheckCommands', 'ticketTargetSeconds', 'maxCriteria']) {
+test('bảng cấu hình nêu các trường và mặc định đúng như mặc định thật (kể cả bốn trường của bản 0.7.0)', () => {
+  for (const field of ['depDirs', 'typecheckCommand', 'fullCheckCommands', 'ticketTargetSeconds', 'maxCriteria', 'batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'repo.lightCommitGate']) {
     const cells = configRow(field);
     assert.equal(cells[2], renderDefault(getPath(DEFAULTS, field)), `${field}: mặc định trong bảng lệch mặc định thật`);
   }
   assert.deepEqual([DEFAULTS.depDirs, DEFAULTS.typecheckCommand, DEFAULTS.fullCheckCommands, DEFAULTS.ticketTargetSeconds, DEFAULTS.maxCriteria], [['node_modules'], '', [], 600, 3]);
-  // Trường `parallel` có tác dụng trở lại từ ticket 01 của lô 10 phút; tài liệu được sửa ở cuối lô.
 });
 
-test('hướng dẫn và README không còn nói mục tiêu 5 đến 7 phút, số song song hay worktree theo từng ticket như hành vi hiện hành', () => {
+test('hướng dẫn và README không còn nói mục tiêu 5 đến 7 phút, ngưỡng 300 đến 420 giây hay tham số số song song của begin', () => {
   const forbidden = [
     [/5 đến 7 phút/, 'mục tiêu 5 đến 7 phút'],
     [/5[–-]7 phút/, 'mục tiêu 5-7 phút'],
     [/300 đến 420 giây/, 'khoảng 300 đến 420 giây'],
     [/\[số song song\]/, 'tham số số song song của begin'],
     [/số song song \(bỏ trống/, 'số song song bỏ trống thì lấy parallel'],
-    [/`parallel` của cấu hình, mặc định 3/, 'parallel mặc định 3'],
-    [/\| Worktree ticket \|/, 'hàng worktree ticket trong bảng nhánh'],
-    [/hạ số song song/, 'dặn hạ số song song'],
-    [/chạy song song 1/, 'dặn chạy song song 1'],
     [/begin \.scratch\/xuat-csv\/issues 2/, 'ví dụ begin kèm số song song'],
-    [/trong worktree riêng/, 'giao agent trong worktree riêng'],
-    [/không chạy song song/, 'xếp lịch không chạy song song'],
-    [/tối đa số song song/, 'frontier tối đa số song song'],
   ];
   for (const [text, name] of [[guide, 'hướng dẫn'], [readme, 'README']]) {
     for (const [re, what] of forbidden) assert.doesNotMatch(text, re, `${name} còn nói ${what}`);
   }
   // Điều mới thay vào đó.
   assert.match(guide, /`\/ticket-flow:begin \[thư mục lô\]`/);
-  assert.match(readme, /một thư mục/);
+  assert.match(readme, /song song/);
   assert.match(readme, /600 giây/);
 });
 
@@ -238,9 +228,8 @@ test('mục nâng cấp lên 0.6.0 liệt kê năm việc ở repo đích và c�
   // Gói không sửa hook thay bạn; luật không bỏ qua hook giữ nguyên.
   assert.match(s, /gói không sửa hook/i);
   assert.match(s, /không bỏ qua hook/i);
-  // Cấu hình cũ: giá trị đã ghi được giữ, parallel bị bỏ qua.
-  assert.match(s, /420/);
-  assert.match(s, /`parallel`/);
+  // Cấu hình cũ: giá trị đã ghi được giữ.
+  assert.match(s, /giá trị đã ghi được giữ/);
   assert.match(s, /lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản/i);
   // Nghiệm thu.
   assert.match(s, /\*\*Nghiệm thu bằng một lô thật\.\*\*/);
@@ -268,33 +257,32 @@ test('mọi lệnh công cụ, tuỳ chọn và trường cấu hình nêu trong
 
 // ---------- Tiêu chí 3: phiên bản ----------
 
-test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.6.0, bộ kiểm bản kê xanh', async () => {
+test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.7.0, bộ kiểm bản kê xanh', async () => {
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
-  assert.equal(manifest.version, '0.6.0');
-  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.6\.0 /m);
+  assert.equal(manifest.version, '0.7.0');
+  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.7\.0 /m);
   for (const file of ctx.files.filter((f) => f.endsWith('.json'))) {
     const json = JSON.parse(read(file));
-    if (typeof json?.version === 'string') assert.equal(json.version, '0.6.0', `${file}: phiên bản lệch`);
-    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.6.0', `${file}: phiên bản của plugin lệch`);
+    if (typeof json?.version === 'string') assert.equal(json.version, '0.7.0', `${file}: phiên bản lệch`);
+    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.7.0', `${file}: phiên bản của plugin lệch`);
   }
-  assert.doesNotMatch(readme, /Phiên bản hiện tại:\*\* 0\.5/);
+  assert.doesNotMatch(readme, /Phiên bản hiện tại:\*\* 0\.[56]/);
   const problems = (await checkPackage(PACKAGE_ROOT)).filter((p) => p.rule === 'ban-ke-plugin');
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 
 // ---------- Tiêu chí 4: bản đồ hệ thống và liên kết nội bộ ----------
 
-test('bản đồ hệ thống của gói ghi quy ước agent "làm trong thư mục lô" khớp tệp agent, và vẫn qua lệnh kiểm bản đồ của công cụ', () => {
+test('bản đồ hệ thống của gói ghi quy ước agent "làm trong worktree riêng của ticket" khớp tệp agent, và vẫn qua lệnh kiểm bản đồ của công cụ', () => {
   const r = run(['ban-do', path.join(PACKAGE_ROOT, 'docs', 'ban-do-he-thong.md'), '--json']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const map = JSON.parse(r.stdout);
   const areas = map.areas ?? map.map?.areas;
   const agent = areas.find((a) => a.name === 'Agent');
   assert.ok(agent, 'bản đồ thiếu vùng Agent');
-  assert.match(agent.conventions, /agent thực hiện chỉ làm trong thư mục lô được giao/);
-  assert.doesNotMatch(agent.conventions, /worktree được giao/);
-  // Khớp tệp agent thật: agent thực hiện làm trong thư mục lô, agent review chỉ đọc.
-  // Lời agent thực hiện đã đổi sang worktree riêng của ticket (ticket 08); bản đồ sửa ở cuối lô nên còn câu cũ.
+  assert.match(agent.conventions, /agent thực hiện chỉ làm trong worktree riêng của ticket được giao/);
+  assert.doesNotMatch(agent.conventions, /thư mục lô được giao/);
+  // Khớp tệp agent thật: agent thực hiện làm trong worktree riêng của ticket, agent review chỉ đọc.
   assert.match(read('agents/implementer.md'), /Chỉ sửa tệp bên trong worktree riêng của ticket được giao/);
   assert.match(read('agents/reviewer.md'), /^- Chỉ đọc\./m);
   assert.match(agent.conventions, /agent review chỉ đọc/);
