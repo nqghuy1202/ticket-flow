@@ -154,15 +154,18 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    |---|---|---|---|---|---|---|
 
    Ô thiếu số ghi "chưa có"; lần nhắc và lần đánh dấu của ticket không bị nhắc hay đánh dấu ghi `0`. Lần đánh dấu là dấu lỗi lặp báo cho người xem, không phải ticket bị dừng.
-4. **Tổng hợp của lô** (từ `summary` của `tong-hop`, không tự tính): thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp: khoá `merge-check` trong `failuresByKind`), và các ticket chưa có số đo (`unmeasured`). Phần này luôn được **so với mục tiêu: ticket nhỏ đạt ngay lượt đầu trong 5 đến 7 phút (300 đến 420 giây)**:
-   - trung bình và trung vị mỗi ticket: dưới 300 là nhanh hơn mục tiêu, từ 300 đến 420 là nằm trong mục tiêu, trên 420 là chậm hơn mục tiêu; nêu cả hai số và kết luận cho từng số;
+4. **Tổng hợp của lô** (từ `summary` của `tong-hop`, không tự tính): thời gian trung bình và trung vị mỗi ticket (giây), tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp: khoá `merge-check` trong `failuresByKind`), và các ticket chưa có số đo (`unmeasured`). Thước đo của lô là thời gian cả lô so với đích của lô (đoạn **Số đo cả lô** ngay dưới); phần này không đặt ngưỡng cố định nào cho trung bình hay trung vị:
+   - trung bình và trung vị mỗi ticket: chỉ nêu hai số (giây) như `tong-hop` trả, không kết luận nhanh hay chậm theo ngưỡng nào;
    - tỉ lệ đạt ngay lượt đầu và loại lý do trượt nhiều nhất cho biết chậm vì sửa lại ở đâu; chặng nào dài nhất trong bảng thời gian thì nêu tên chặng đó;
    - `meanSeconds`, `medianSeconds` hay `firstPassRate` là `null` thì ghi "chưa có" và không so sánh; không kết luận đạt hay trượt mục tiêu khi chưa có số.
 
    Ngay sau dòng số lần trượt theo loại, thêm **Lý do trượt** (`failureReasons` của `summary`, không đọc tay nhật ký hay tệp ticket): liệt kê nhóm theo loại, mỗi dòng gồm loại, lý do nguyên văn và các số ticket có lần trượt đó (`tickets`); lần trượt có `reason` là `null` ghi "không có lý do"; danh sách rỗng thì nói không lần trượt nào.
 
    Ngay dưới đó thêm đoạn **Số đo cả lô** (từ `batch` của `tong-hop`, không tự cộng, không tự tính). Thước đo chính của lô là tổng thời gian lô, nên đoạn này viết trước các số khác. Phải hiện đủ:
-   - **tổng thời gian lô** (`batchSeconds`, theo đồng hồ, từ lúc bắt đầu tới lúc ticket cuối gộp xong);
+   - **tổng thời gian lô** (`batchSeconds`, theo đồng hồ, từ lúc bắt đầu tới mốc `batchBasis`) **so với đích** (`targetSeconds`): nêu đạt hay vượt đúng theo `withinTarget` (`true` là đạt, `false` là vượt kèm `overTargetSeconds` giây vượt; `null` ghi "không có", không so). Vượt đích chỉ để soi: không chặn lô, không đổi trạng thái ticket nào, không coi là lỗi;
+   - **các lượt review cả lô** (`reviewCount` lượt, `reviewSeconds` giây): ghi riêng, không tính vào ticket nào; kèm **cách review lô đã dùng**: chạy `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" cach-review "<thư-mục-lô>" --json` (chỉ đọc) và nêu `mode` (`ca-lo` là review cả lô, `tung-ticket` là review từng ticket) cùng `agentTickets` và `threshold`, không tự đếm ticket hay so ngưỡng; lô không có ticket cho agent thì lệnh thoát 1: ghi "không có";
+   - **tổng giây hook** (`hookSeconds`) và **số lần commit** (`commitCount`) của lô; `null` ghi "không có";
+   - **thời gian chờ hàng đợi lệnh nặng**: số giây công cụ đã đo (dòng "Đã chờ trong hàng đợi" của lệnh xếp hàng, ghi vào phần chờ `waitSeconds`); không có số riêng thì ghi "chưa có", không đoán, không đọc từ nơi khác. Nói rõ thời gian chờ này không tính vào thời gian chạy của lượt kiểm đầy đủ;
    - **phần làm** (`workSeconds`), **phần chờ** (`waitSeconds`) và **phần tạm dừng** (`pausedSeconds`): nói rõ chờ và tạm dừng ghi riêng, không nằm trong phần làm, để người đọc biết lô chậm vì việc hay vì chờ;
    - **gián đoạn** (`interruptionSeconds` và `interruptionCount`: tổng giây và số lần cả lô bị ngắt): nói rõ gián đoạn ghi riêng, không nằm trong phần làm, chờ hay tạm dừng, và không vào trung bình, trung vị của ticket nào; không có thì ghi "không có";
    - **thời gian các lượt kiểm đầy đủ** sau đợt gộp (`fullCheckSeconds`, kèm từng lượt xanh hay đỏ trong `fullChecks`): ghi rõ đây không phải thời gian của ticket nào;

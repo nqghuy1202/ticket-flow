@@ -210,12 +210,9 @@ test('mục thời điểm lượt kiểm đầy đủ nêu hai giá trị thậ
   assert.equal(DEFAULTS.fullCheckTiming, 'moi-dot');
   for (const v of FULL_CHECK_TIMINGS) assert.ok(s.includes(`\`${v}\``));
   assert.match(s, /`fullCheckTiming`/);
-  // Cái giá giữa ticket của lô: hướng dẫn nói "nhánh của ticket" (một thư mục lô từ 0.6.0); lệnh setup còn nói "worktree của ticket".
+  // Cái giá giữa ticket của lô: hướng dẫn nói "nhánh của ticket" (một thư mục lô từ 0.6.0). Lệnh setup không còn hỏi trường này.
   const costs = [/dò qua mọi điểm gộp/, /(worktree|nhánh) của ticket giữ tới cuối lô/, /chỉ lộ ở cuối/];
-  for (const re of costs) {
-    assert.match(s, re);
-    assert.match(read('commands/setup.md'), re, `lệnh setup nêu cùng cái giá ${re}`);
-  }
+  for (const re of costs) assert.match(s, re);
   assert.match(s, /nhánh của ticket giữ tới cuối lô/);
   assert.match(s, /`\/ticket-flow:setup`/);
   assert.match(s, /vòng tự thử/);

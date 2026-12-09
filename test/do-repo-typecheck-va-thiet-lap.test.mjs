@@ -136,8 +136,7 @@ test('kịch bản: repo có test, lint, typecheck và dịch vụ con có thư 
 
 const body = parseFrontmatter(createContext(PACKAGE_ROOT).read('commands/setup.md')).body;
 
-test('lời lệnh thiết lập không còn hỏi hay ví dụ số agent song song', () => {
-  assert.doesNotMatch(body, /parallel/);
+test('lời lệnh thiết lập không còn nói số agent song song (số chỗ song song `parallel` được đưa lại ở lô 10 phút)', () => {
   assert.doesNotMatch(body, /agent song song/);
 });
 
