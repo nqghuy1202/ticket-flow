@@ -67,7 +67,7 @@ Khi grill đã chốt hết nhánh, ghi vào hội thoại các ràng buộc dư
 2. Chỉ đặt `ready-for-agent` khi ticket có ít nhất một tiêu chí `- [ ]` kiểm được bằng lệnh test của repo (`testCommand`). Không có lệnh test hoặc không có tiêu chí như vậy thì đặt `can-nguoi` và ghi lý do.
 3. Ticket còn cần người quyết (nghiệp vụ, chọn hướng, duyệt nội dung) thì đặt `can-nguoi`, ghi rõ cần quyết điều gì; không bao giờ đặt `ready-for-agent`.
 4. Tiêu chí không dựa vào mạng, dịch vụ ngoài hay thời gian thực; cần thời điểm hay dữ liệu ngoài thì test nhận chúng làm đầu vào cố định.
-5. Spec và ticket không ghi đường dẫn tệp hay đoạn code, để không chóng lỗi thời. Ngoại lệ duy nhất: mục "Sự kiện đã kiểm" của ticket (ràng buộc 9) được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ; mọi phần khác của ticket vẫn không ghi.
+5. Spec và ticket không ghi đường dẫn tệp hay đoạn code, để không chóng lỗi thời. Ngoại lệ duy nhất: ba mục của ticket được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ: "Sự kiện đã kiểm" (ràng buộc 9), "Kế hoạch thực hiện" (ràng buộc 17) và "Vùng ảnh hưởng" (ràng buộc 18); mọi phần khác của ticket vẫn không ghi.
 6. Chỉ khi `repo.docCoupling` bật: mỗi ticket có một câu nhắc agent, với mỗi tệp code sửa, tìm tài liệu ghép với tệp đó và cập nhật trong cùng commit; khi tài liệu sửa cùng commit (`repo.docUpdateTiming` là `cung-commit`), ticket có thêm mục "Tài liệu ghép phải sửa" liệt kê các tệp tài liệu do người viết ticket dò theo cách repo khai.
 7. Chỉ khi `repo.commitHook` bật: mỗi ticket nhắc agent không sửa hook commit và không bỏ qua hook (không dùng `--no-verify` hay biến môi trường tắt hook).
 8. Spec ghi ở `<workDir>/<tính-năng>/spec.md`, ticket ở `<workDir>/<tính-năng>/issues/<NN>-<slug>.md`.
@@ -79,6 +79,10 @@ Khi grill đã chốt hết nhánh, ghi vào hội thoại các ràng buộc dư
 14. Số tiêu chí của ticket là mức gợi ý (`maxCriteria`), không phải giới hạn cứng: vượt chỉ bị công cụ kiểm lô cảnh báo, không bị chặn.
 15. Khi biết lệnh test của vùng chạm (từ bản đồ hệ thống hoặc đã dò), ticket ghi dòng "Lệnh test của vùng".
 16. Đường nhanh: một ticket duy nhất, tự đủ (mang bối cảnh và quyết định), không có spec; ticket vẫn tuân các ràng buộc trên và chờ người dùng duyệt.
+17. Kế hoạch thực hiện: mọi ticket trừ loại `tài liệu` có mục "Kế hoạch thực hiện". Người viết ticket đọc code rồi ghi tệp và ký hiệu phải sửa, tệp tạo mới, pattern sẵn có phải dùng lại, từng test phải viết kèm đầu vào và kết quả, và dòng "Commit lúc lập: <mã commit>". Trước khi trình ticket, chạy lệnh kiểm sự kiện của `tf-lo` (nay kiểm cả kế hoạch) tới khi thoát 0.
+18. Vùng ảnh hưởng: với từng ký hiệu ticket sẽ sửa, người viết tự tìm mọi nơi gọi và mọi phụ thuộc, ghi từng nơi với nhãn "phải sửa theo" hoặc "phải giữ" (nơi "phải giữ" kèm test), và ghi cách tìm đã dùng; không có nơi nào thì ghi rõ kèm cách tìm.
+19. Mẫu thật đã xem: ticket đọc tệp, bảng hay số liệu có sẵn thì người viết mở mẫu thật hoặc đo hiện trạng rồi ghi cấu trúc đã thấy, không chép nội dung dòng dữ liệu; không có mẫu thì ghi "chưa có mẫu thật".
+20. Nguồn sửa: ticket sửa khai dòng "Nguồn sửa" là một trong bốn nguồn (vòng thử, ghi chú review, người dùng báo, nhánh lô cũ); nguồn vòng thử kèm mã lỗi gốc.
 
 ## Bước 5: dòng "Bước tiếp theo"
 
