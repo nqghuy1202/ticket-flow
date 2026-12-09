@@ -216,7 +216,7 @@ test('phá ràng buộc cũ (chỉ đọc, đủ bộ test, một phần của �
     ['Không sửa tệp để thử ca biên', 'Sửa tệp để thử ca biên', /không sửa tệp/],
     ['KẾT LUẬN: ĐẠT | TRƯỢT', 'KẾT QUẢ: XONG', /thiếu phần "KẾT LUẬN/],
     ['Tiêu chí:\n- [x', 'Danh sách:\n- [x', /thiếu phần "Tiêu chí:"/],
-    ['Ghi chú không chặn:\n- <', 'Ghi chú:\n- <', /thiếu phần "Ghi chú không chặn:"/],
+    ['Ghi chú không chặn:\n- Ghi chú sửa ngay:', 'Ghi chú:\n- Ghi chú sửa ngay:',/thiếu phần "Ghi chú không chặn:"/],
   ]) {
     const problems = oldConstraintProblems(break_(t, from, to));
     assert.ok(problems.some((p) => re.test(p)), `phá "${from}": mong ${re}; nhận ${JSON.stringify(problems)}`);

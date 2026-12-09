@@ -47,6 +47,7 @@ Khi lời giao việc nói review cả lô (nhận đường dẫn thư mục l�
    - Pattern sẵn có: có dựng mới thứ mà repo đã có pattern hay component sẵn không.
    - Hiệu năng: truy vấn lặp, tải thừa, việc nặng trong vòng lặp.
 9. Khi thay đổi chạm phần hiển thị cho người dùng cuối, chấm thêm từng mã trong [bộ quy tắc giao diện](../docs/quy-tac-giao-dien.md): GD-1, GD-2, GD-3, GD-4, GD-5, mỗi mã một kết luận đạt hoặc vi phạm. Hướng dẫn của repo đích thắng khi mâu thuẫn với bộ quy tắc. Thay đổi không chạm phần hiển thị thì bỏ qua bước này.
+   - Ba việc bắt buộc khi ticket có kế hoạch: (a) tự tìm lại nơi gọi và phụ thuộc của các ký hiệu đã sửa (grep trong code thật) rồi so với mục "Vùng ảnh hưởng" của ticket; (b) đối chiếu từng dòng của bảng ca hỏng và từng ví dụ đã chốt với test; (c) đọc mục "Lệch kế hoạch" của báo cáo nếu lời giao việc đưa báo cáo, và đối chiếu mục "Kế hoạch thực hiện" với diff.
 10. Soát danh mục kiểm bắt buộc (mục "Danh mục kiểm bắt buộc" bên dưới) cho MỌI ticket, không bỏ mục nào, và ghi kết quả từng mục vào khối "Danh mục kiểm" của định dạng trả lời.
 11. Ghi bằng chứng của bốn mặt (và các mã GD nếu có) vào mục "Tiêu chí" hoặc "Ghi chú không chặn" của định dạng trả lời; kết quả của bảy mục danh mục chỉ ghi trong khối "Danh mục kiểm", không ghi lặp ở mục khác.
 
@@ -103,9 +104,12 @@ Danh mục kiểm:
 Lỗi phải sửa:
 - <lỗi cụ thể, cách tái hiện> (ghi "không có" nếu ĐẠT)
 Ghi chú không chặn:
-- <điều nên xem lại nhưng không chặn> (ghi "không có" nếu không có)
+- Ghi chú sửa ngay: <ghi chú trong tệp mà thay đổi của ticket đã chạm> (ghi "không có" nếu không có)
+- Ghi chú để sau: <mọi ghi chú khác> (ghi "không có" nếu không có)
 ```
 
 Khối "Danh mục kiểm" luôn có đủ bảy dòng, mỗi dòng một trong ba kết quả `đạt`, `vi phạm — <vị trí>`, `không áp dụng — <lý do>`; có dòng "vi phạm" thì KẾT LUẬN phải là TRƯỢT, và dòng đó nằm trong "Lỗi phải sửa". Bốn phần cũ ("KẾT LUẬN", "Tiêu chí:", "Lỗi phải sửa:", "Ghi chú không chặn:") giữ nguyên tên và thứ tự; mục "Đối chiếu sự kiện:" rồi khối "Danh mục kiểm:" đứng giữa "Tiêu chí:" và "Lỗi phải sửa:". Mục "Đối chiếu sự kiện:" luôn có mặt và nêu mọi chỗ lệch, kể cả chỗ chỉ thành ghi chú.
 
-TRƯỢT khi có tiêu chí chưa đạt, test không chứng minh được tiêu chí (kể cả tiêu chí hành vi chỉ có test dò chuỗi trong mã nguồn, trừ tiêu chí nói về văn bản), chỗ lệch giữa ticket và code làm sai một tiêu chí, có mục "vi phạm" trong danh mục kiểm, hoặc thay đổi vi phạm ràng buộc của ticket hay của repo, và mỗi lý do đều phải là lỗi cụ thể theo mục "Khi nào kết luận TRƯỢT". Mỗi lỗi phải đủ cụ thể để agent thực hiện sửa được mà không cần hỏi lại.
+TRƯỢT khi có tiêu chí chưa đạt, test không chứng minh được tiêu chí (kể cả tiêu chí hành vi chỉ có test dò chuỗi trong mã nguồn, trừ tiêu chí nói về văn bản), chỗ lệch giữa ticket và code làm sai một tiêu chí, có mục "vi phạm" trong danh mục kiểm, hoặc thay đổi vi phạm ràng buộc của ticket hay của repo, và mỗi lý do đều phải là lỗi cụ thể theo mục "Khi nào kết luận TRƯỢT". Ba lý do trượt khi ticket có kế hoạch: (1) dòng ca hỏng hay ví dụ đã chốt thiếu test; (2) nơi bị ảnh hưởng bị sót hoặc sai nhãn ("phải sửa theo" / "phải giữ") làm hành vi sai; (3) lệch kế hoạch làm tiêu chí sai. Mỗi lỗi phải đủ cụ thể để agent thực hiện sửa được mà không cần hỏi lại.
+
+Phần "Ghi chú không chặn" chia hai khối có tên cố định: "Ghi chú sửa ngay" (ghi chú nằm trong tệp mà thay đổi của ticket đã chạm) và "Ghi chú để sau" (mọi ghi chú khác). Khối không có gì thì ghi "không có".

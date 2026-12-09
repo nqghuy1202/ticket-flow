@@ -416,7 +416,8 @@ Danh mục kiểm:
 Lỗi phải sửa:
 - <lỗi cụ thể, cách tái hiện> (ghi "không có" nếu ĐẠT)
 Ghi chú không chặn:
-- <điều nên xem lại nhưng không chặn> (ghi "không có" nếu không có)
+- Ghi chú sửa ngay: <ghi chú trong tệp mà thay đổi của ticket đã chạm> (ghi "không có" nếu không có)
+- Ghi chú để sau: <mọi ghi chú khác> (ghi "không có" nếu không có)
 ```
 
    Khối `Danh mục kiểm:` luôn có đủ bảy dòng; có dòng `vi phạm` thì kết luận phải là TRƯỢT. Kết luận thiếu tiêu đề hay thiếu dòng danh mục thì nhờ chính agent review (công cụ nhắn tin) trả lại đúng định dạng, không tự đoán ĐẠT hay TRƯỢT.
