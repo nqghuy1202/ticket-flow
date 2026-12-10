@@ -80,6 +80,8 @@ Do NOT close or modify any parent issue.
 
 **Loại việc:** <thêm mới | chuyển đổi | logic | rà toàn bộ | tài liệu>
 
+**Nguồn sửa:** <vòng thử | ghi chú review | người dùng báo | nhánh lô cũ; chỉ cho ticket sửa, xóa dòng này khi không phải ticket sửa; nguồn vòng thử kèm dòng **Mã lỗi gốc:** là mã lỗi của báo cáo thử>
+
 **Lệnh test của vùng:** <lệnh test của vùng chạm, lấy từ bản đồ hệ thống hoặc do người viết ticket dò; bỏ dòng này khi không biết>
 
 ## Hiện trạng phải giữ
@@ -112,6 +114,24 @@ Cách lập: <cách lập danh sách này để người khác lập lại đư�
 
 - <con số, tên hay vị trí đã đối chiếu với code>
 - Commit lúc kiểm: <mã commit>
+
+## Kế hoạch thực hiện
+
+- `<tệp phải sửa>`: `<ký hiệu phải sửa>`
+- `<tệp tạo mới>` (tạo mới): <mô tả tệp>
+- Pattern sẵn có dùng lại: `<tệp>`: `<ký hiệu>`
+- `<tệp test>`: đầu vào <đầu vào cụ thể>, kết quả <kết quả mong đợi>
+- Commit lúc lập: <mã commit>
+
+## Vùng ảnh hưởng
+
+- `<tệp>`: `<ký hiệu>` — phải sửa theo
+- `<tệp>`: `<ký hiệu>` — phải giữ (test: `<tệp test>`)
+- Cách tìm: <lệnh tìm đã dùng>
+
+## Mẫu thật đã xem
+
+- <cấu trúc đã thấy của tệp, bảng hay số liệu có sẵn, không chép nội dung dòng dữ liệu; hoặc "không đọc dữ liệu có sẵn"; hoặc "chưa có mẫu thật">
 
 ## Kịch bản thử
 
@@ -167,7 +187,8 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Thêm khối dạng dòng sự kiện: quy định dạng dòng của mục "Sự kiện đã kiểm" (tệp và tên ký hiệu, không số dòng) và việc chạy lệnh-con `kiem-su-kien` trước khi trình ticket; mặc định của mức gợi ý số tiêu chí trong câu ràng buộc là 3 theo cấu hình.
   - Lần sửa chặng suy nghĩ đường nhanh: bỏ mức thời gian cố định cho từng ticket; chia ticket theo chức năng (mỗi chức năng một ticket xuyên các tầng, chỉ tách khi hai phần khai vùng chạm rời nhau); giới hạn số tiêu chí thành mức gợi ý chỉ sinh cảnh báo; mẫu ticket có thêm mục `## Ví dụ đã chốt`, mục `## Tài liệu ghép phải sửa` và dòng `**Lệnh test của vùng:**`, kèm luật khi nào cần từng mục.
   - Mẫu ticket cục bộ có thêm dòng `**Loại việc:**` và các mục `## Hiện trạng phải giữ`, `## Ca hỏng`, `## Danh sách`, `## Sự kiện đã kiểm`, `## Kịch bản thử`, đúng dạng công cụ kiểm lô của gói chấp nhận (loại việc nào cần mục nào, xem khối luật mới ở dưới).
-  - Thêm khối luật chia ticket theo loại việc, bằng chứng và người: khai loại việc và ba mục theo loại, mục "Sự kiện đã kiểm" kèm commit (luật không ghi đường dẫn chỉ nới riêng cho mục này), mục "Kịch bản thử" (ticket sửa lỗi ghi các bước gây lỗi cũ), cấm tiêu chí hành vi dạng dò chuỗi trong mã nguồn, gom tiêu chí bố cục không test được vào ticket kiểm mắt chờ vòng tự thử, khai tài liệu dùng chung thành vùng, chia việc soạn review bảo mật và hướng dẫn vận hành cho agent, ticket cần người chỉ ba loại.
+  - Thêm khối luật chia ticket theo loại việc, bằng chứng và người: khai loại việc và ba mục theo loại, mục "Sự kiện đã kiểm" kèm commit (luật không ghi đường dẫn chỉ nới riêng cho mục này), mục "Kịch bản thử" (ticket sửa lỗi ghi các bước gây lỗi cũ), cấm tiêu chí hành vi dạng dò chuỗi trong mã nguồn, gom tiêu chí bố cục không test được vào ticket kiểm mắt chờ vòng tự thử, khai tài liệu dùng chung thành vùng, chia việc soạn review bảo mật và hướng dẫn vận hành cho agent, ticket cần người chỉ ba loại. Luật "avoid specific file paths" của khối này nới riêng cho mục "Sự kiện đã kiểm"; hai mục mới ở dòng dưới được nới thêm.
+  - Thêm khối luật kế hoạch thực hiện, vùng ảnh hưởng, mẫu thật và nguồn sửa (lần sửa này): mẫu ticket cục bộ có thêm dòng `**Nguồn sửa:**` (tuỳ chọn, chỉ cho ticket sửa) và ba mục `## Kế hoạch thực hiện`, `## Vùng ảnh hưởng`, `## Mẫu thật đã xem`; khối luật nêu kế hoạch (tệp, ký hiệu, pattern, test kèm đầu vào và kết quả, commit lúc lập), vùng ảnh hưởng kèm cách tìm, mẫu thật không chép dòng dữ liệu, bốn nguồn sửa, ngoại lệ ghi đường dẫn cho hai mục mới, và việc chạy lệnh kiểm sự kiện (nay kiểm cả kế hoạch) tới khi thoát 0 trước khi trình.
 
 Khi chạy trong gói ticket-flow:
 
@@ -194,7 +215,7 @@ Luật chia ticket theo loại việc, bằng chứng và người (bắt buộc
 - **Tài liệu ghép phải sửa:** khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cung-commit`, ticket có mục `## Tài liệu ghép phải sửa` liệt kê tệp tài liệu ghép với các tệp code ticket sửa, do người viết ticket dò theo cách repo khai (`repo.docCouplingRule`); mục này được ghi đường dẫn như mục "Sự kiện đã kiểm", và agent sửa các tài liệu đó ngay trong lần commit đầu. Cờ ghép tắt hoặc `repo.docUpdateTiming` là `cuoi-lo` thì xóa mục này.
 - **Lệnh test của vùng:** khi biết lệnh test của vùng chạm (từ bản đồ hệ thống hoặc do người viết ticket dò), ghi một dòng `**Lệnh test của vùng:** <lệnh>` để agent chạy ngay; không biết thì bỏ dòng, không đoán.
 - **Ticket rà toàn bộ có danh sách đếm được:** ticket `rà toàn bộ` (mọi trang, mọi danh sách, mọi nơi gọi) có mục `## Danh sách` với dòng `Số lượng: <N>`, dòng `Cách lập:` nói cách lập danh sách để người khác lập lại ra cùng kết quả, rồi mỗi mục một dòng; chữ "mọi" trong tiêu chí trỏ về danh sách này, không để "mọi" mơ hồ.
-- **Sự kiện đã kiểm:** mọi ticket trừ loại `tài liệu` có mục `## Sự kiện đã kiểm`. Người viết ticket tự đối chiếu với code thật lúc viết (đọc code, không lấy từ trí nhớ hay từ spec) mọi con số, tên hàm, lệnh, trường và vị trí mà ticket dựa vào, ghi mỗi sự kiện một dòng, kèm một dòng `Commit lúc kiểm: <mã commit>` với mã băm của commit hiện tại trên nhánh. Người điều phối không thêm sự kiện về code vào lời giao việc, nên ticket thiếu sự kiện thì agent phải tự đoán. Công cụ kiểm lô báo lỗi khi thiếu mục hoặc thiếu commit. Ngoại lệ về đường dẫn: luật "avoid specific file paths" của mẫu chỉ nới riêng cho mục này, được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ; mọi phần khác của ticket (mô tả, tiêu chí, hiện trạng, ca hỏng, danh sách, kịch bản) vẫn không ghi đường dẫn tệp hay đoạn code.
+- **Sự kiện đã kiểm:** mọi ticket trừ loại `tài liệu` có mục `## Sự kiện đã kiểm`. Người viết ticket tự đối chiếu với code thật lúc viết (đọc code, không lấy từ trí nhớ hay từ spec) mọi con số, tên hàm, lệnh, trường và vị trí mà ticket dựa vào, ghi mỗi sự kiện một dòng, kèm một dòng `Commit lúc kiểm: <mã commit>` với mã băm của commit hiện tại trên nhánh. Người điều phối không thêm sự kiện về code vào lời giao việc, nên ticket thiếu sự kiện thì agent phải tự đoán. Công cụ kiểm lô báo lỗi khi thiếu mục hoặc thiếu commit. Ngoại lệ về đường dẫn: luật "avoid specific file paths" của mẫu chỉ nới cho mục này và hai mục "Kế hoạch thực hiện", "Vùng ảnh hưởng" (khối luật kế hoạch ở dưới), được ghi đường dẫn tệp và tên ký hiệu để agent mở đúng chỗ; mọi phần khác của ticket (mô tả, tiêu chí, hiện trạng, ca hỏng, danh sách, kịch bản) vẫn không ghi đường dẫn tệp hay đoạn code.
 - **Kịch bản thử:** ticket có hành vi nhìn thấy được (người dùng cuối, hoặc người chạy lệnh, thấy kết quả) có mục `## Kịch bản thử`: mỗi kịch bản một đề mục `###` (tên), dòng `**Vai trò:**` (bỏ dòng này hoặc ghi "Không" nếu không cần đăng nhập), các bước đánh số (bước ghi dữ liệu có đuôi "(ghi dữ liệu)"), dòng `**Kết quả mong đợi:**`. Ticket không có hành vi nhìn thấy được ghi dưới đề mục đó `Không có kịch bản thử. Lý do: <lý do>`. Ticket sửa lỗi có ít nhất một kịch bản ghi các bước gây lỗi cũ (từ lúc mở đến lúc lỗi hiện ra) với kết quả mong đợi là lỗi không còn, để vòng tự thử kiểm đúng lỗi đó đã hết. Không viết bước dạng `- [ ]`.
 - **Tiêu chí hành vi không dò chuỗi trong mã nguồn:** không viết tiêu chí hành vi dạng "chuỗi X có trong tệp Y" hay "tệp Y chứa Z"; tiêu chí hành vi phải kiểm bằng cách chạy code thật (gọi hàm, chạy lệnh trên dữ liệu tạm) rồi kiểm đầu ra, mã thoát hay tệp được ghi. Chỉ tiêu chí nói về chính văn bản (nội dung skill, lệnh hay tài liệu là sản phẩm của ticket) mới được kiểm bằng dò nội dung văn bản.
 - **Tiêu chí bố cục không test được:** tiêu chí về bố cục, khoảng cách, màu, cảm giác nhìn mà lệnh test không kiểm được không được viết thành tiêu chí giả kiểm bằng test tĩnh; gom chúng vào một ticket kiểm mắt ở cuối lô (`can-nguoi`), bị chặn bởi mọi ticket sinh ra phần hiển thị đó, và ghi rõ trong phần "What to build" của ticket kiểm mắt rằng ticket chờ vòng tự thử của lô, chỉ mở cho người khi vòng tự thử đã xong.
@@ -214,6 +235,15 @@ Ràng buộc chia ticket theo vùng (bắt buộc, cùng hiệu lực với bố
 Dạng dòng sự kiện (cùng hiệu lực với các khối trên): mỗi dòng của mục "Sự kiện đã kiểm" ghi theo tệp và tên ký hiệu, không ghi số dòng (số dòng lệch ngay khi code đổi). Mỗi dòng một tệp, đúng dạng lệnh kiểm sự kiện đọc được, ví dụ:
 - `lib/tickets/facts.mjs`: `parseFactLines`, `checkFacts`
 Dòng "Commit lúc kiểm" và dòng mô tả không có tệp thì viết như cũ. Người viết ticket chạy `tf-lo kiem-su-kien <tệp-ticket>` (lệnh-con của công cụ `bin/tf-lo.mjs` trong gói) trước khi trình ticket và sửa mọi dòng lệch tới khi lệnh thoát 0.
+
+Luật kế hoạch thực hiện, vùng ảnh hưởng, mẫu thật và nguồn sửa (bắt buộc, cùng hiệu lực với các khối trên; mẫu ticket cục bộ có sẵn dòng và ba mục này, xóa mục không thuộc ticket; công cụ kiểm lô đọc đúng dạng dưới đây):
+
+- **Kế hoạch thực hiện:** mọi ticket trừ loại `tài liệu` có mục `## Kế hoạch thực hiện`. Người viết ticket đọc code rồi ghi, mỗi dòng một việc: tệp và ký hiệu phải sửa (`` `lib/a.mjs`: `hàm` ``), tệp tạo mới (dòng có chữ "tạo mới"), pattern sẵn có phải dùng lại (tìm trong repo trước, không dựng mới), từng test phải viết kèm đầu vào cụ thể và kết quả mong đợi (`` `test/a.test.mjs`: đầu vào …, kết quả … ``), và dòng `Commit lúc lập: <mã commit>`; thiếu dòng commit thì công cụ kiểm lô báo lỗi.
+- **Vùng ảnh hưởng:** mọi ticket trừ loại `tài liệu` có mục `## Vùng ảnh hưởng`. Với từng ký hiệu sẽ sửa, người viết tự tìm mọi nơi gọi và mọi phụ thuộc (không chờ agent tìm), ghi mỗi nơi một dòng với nhãn `phải sửa theo` hoặc `phải giữ`; dòng `phải giữ` kèm tệp test chứng minh (`(test: tệp)`). Ghi cách tìm bằng dòng `Cách tìm: <lệnh đã dùng>` (vd lệnh `grep -rn` trên tên ký hiệu); không có nơi nào thì ghi dòng `không có nơi gọi nào` kèm dòng "Cách tìm". Thiếu dòng "Cách tìm" hoặc dòng `phải giữ` thiếu test thì công cụ kiểm lô báo lỗi.
+- **Mẫu thật đã xem:** ticket đọc tệp, bảng hay số liệu có sẵn (tệp cấu hình, dữ liệu, đầu ra của công cụ) thì người viết mở mẫu thật hoặc đo hiện trạng rồi ghi cấu trúc đã thấy (tên cột, trường, dạng giá trị, số lượng) vào mục `## Mẫu thật đã xem`; không chép nội dung dòng dữ liệu (có thể là dữ liệu thật hay bí mật). Ticket không đọc dữ liệu có sẵn ghi "không đọc dữ liệu có sẵn"; chưa có mẫu thì ghi "chưa có mẫu thật" (công cụ kiểm lô cảnh báo, không chặn).
+- **Nguồn sửa:** ticket sửa (sửa lỗi hay làm lại việc đã có) khai dòng `**Nguồn sửa:**` là một trong bốn nguồn: `vòng thử`, `ghi chú review`, `người dùng báo`, `nhánh lô cũ`. Nguồn `vòng thử` kèm dòng `**Mã lỗi gốc:**` ghi mã lỗi của báo cáo thử. Ticket không phải ticket sửa thì bỏ dòng này (tuỳ chọn); giá trị ngoài bốn nguồn bị công cụ kiểm lô báo lỗi.
+- **Ngoại lệ ghi đường dẫn:** luật "avoid specific file paths" của mẫu nới thêm cho hai mục `## Kế hoạch thực hiện` và `## Vùng ảnh hưởng`, ngoài mục "Sự kiện đã kiểm": ba mục này được ghi đường dẫn tệp và tên ký hiệu; mọi phần khác của ticket vẫn không ghi.
+- **Chạy lệnh kiểm trước khi trình:** trước khi trình ticket, chạy `tf-lo kiem-su-kien <tệp-ticket>` (nay kiểm cả mục "Kế hoạch thực hiện" lẫn "Sự kiện đã kiểm" với code thật) và `tf-lo kiem` trên lô, sửa mọi dòng lệch tới khi lệnh thoát 0.
 
 Ràng buộc về cỡ ticket và giao diện (bắt buộc, cùng hiệu lực với bốn ràng buộc trên; đọc `maxCriteria` và `repo.webUi` ở `.claude/ticket-flow.json`):
 

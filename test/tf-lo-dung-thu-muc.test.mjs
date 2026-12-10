@@ -104,6 +104,37 @@ test('thư mục thật ở chỗ cần liên kết: thoát 1, không xoá', (t)
   assert.deepEqual(snapshot(wt), before);
 });
 
+test('thư mục thật ở chỗ cần liên kết: thông báo nêu đường dẫn và bước dời ra ngoài rồi chạy lại, JSON có gợi ý, đĩa không đổi', (t) => {
+  const { main, wt } = setup(t, { depDirs: ['node_modules', 'svc/node_modules'] });
+  fs.mkdirSync(path.join(wt, 'node_modules', 'pkg'), { recursive: true });
+  fs.writeFileSync(path.join(wt, 'node_modules', 'pkg', 'a.js'), 'x');
+  const before = snapshot(wt);
+  const dir = path.join(wt, 'node_modules');
+  const text = run(wt, main);
+  assert.equal(text.code, 1);
+  assert.ok(text.stdout.includes(dir));
+  assert.match(text.stdout, /Dời thư mục thật/);
+  assert.match(text.stdout, /ngoài thư mục lô/);
+  assert.match(text.stdout, /chạy lại/);
+  const json = JSON.parse(run(wt, main, ['--json']).stdout);
+  const bad = json.results.find((r) => r.dir === 'node_modules');
+  assert.equal(bad.status, 'loi');
+  assert.ok(bad.hint.includes(dir) && /ngoài thư mục lô/.test(bad.hint));
+  assert.equal(fs.readFileSync(path.join(dir, 'pkg', 'a.js'), 'utf8'), 'x');
+  assert.deepEqual(snapshot(wt).filter((l) => l.startsWith('node_modules')), before.filter((l) => l.startsWith('node_modules')));
+});
+
+test('tệp thật ở chỗ cần liên kết: lỗi như cũ, không kèm gợi ý dời thư mục', (t) => {
+  const { main, wt } = setup(t, { depDirs: ['node_modules'] });
+  fs.writeFileSync(path.join(wt, 'node_modules'), 'x');
+  const r = run(wt, main, ['--json']);
+  assert.equal(r.code, 1);
+  const res = JSON.parse(r.stdout).results[0];
+  assert.match(res.message, /tệp thật/);
+  assert.equal(res.hint, undefined);
+  assert.equal(fs.readFileSync(path.join(wt, 'node_modules'), 'utf8'), 'x');
+});
+
 test('checkout chính thiếu thư mục phụ thuộc: thoát 1 kèm lời bảo cài phụ thuộc trước', (t) => {
   const { main, wt } = setup(t, { mainDirs: ['node_modules'] });
   const r = run(wt, main);

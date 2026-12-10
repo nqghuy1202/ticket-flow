@@ -184,7 +184,7 @@ function commandOf(text, re) {
 
 test('các lệnh mốc lô, chờ, tạm dừng, treo và lệnh ghi của tài liệu chạy thật với giờ cố định: số đo ghi đúng và không vào tổng làm (chạy CLI trên lô tạm)', (t) => {
   const { dir, issues, file } = lot(t);
-  const base = { '<lô>': issues, '<NN>': '01' };
+  const base = { '<lô>': issues, '<NN>': '01', '<gốc>': dir, '<mã-commit>': 'abc1234', '<số,số>': '1' };
   const measuring = section(TEXT, 'Đo thời gian và loại lý do trượt');
   /** Chạy lệnh của văn bản (đã điền chỗ giữ chỗ) với giờ cố định `gio`. */
   const ok = (cmd, gio) => {

@@ -304,13 +304,13 @@ test('cổng kiểm của ticket: review độc lập không kèm hội thoại 
   }
 });
 
-test('nộp ticket bằng một lệnh (công cụ tự gộp, tự ghi trượt), ghi đạt, rồi lượt kiểm đầy đủ cuối lô và dọn nhánh, worktree ticket; gộp hỏng là một lần trượt do công cụ ghi', () => {
+test('nộp ticket bằng một lệnh (công cụ tự gộp, tự ghi trượt), ghi đạt, rồi lượt kiểm đầy đủ sau gộp và dọn nhánh, worktree ticket; gộp hỏng là một lần trượt do công cụ ghi', () => {
   const s4 = section(body(), 'Bước 4');
   const s5 = section(body(), 'Bước 5');
   assert.match(s4, /nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"/);
   assert.doesNotMatch(`${s4}\n${s5}`, /merge --ff-only "ticket|merge --no-ff|reset --hard/, 'gộp là việc của lệnh nộp ticket, không còn lệnh git gộp rời');
   assert.match(s4, /công cụ đã tự ghi lần trượt cho các kết quả không phải `da-gop`/);
-  assert.match(s5, /Lượt kiểm đầy đủ cuối lô/);
+  assert.match(s5, /Lượt kiểm đầy đủ: theo thời điểm của cấu hình/);
   assert.match(s5, /Ghi chú không chặn/);
   assert.match(s5, /git -C "<worktree-lô>" worktree remove "<worktree>"/);
   assert.match(s5, /git -C "<worktree-lô>" branch -d "ticket\/<f>\/<NN>"/);
@@ -357,12 +357,13 @@ test('lệnh có giới hạn cứng: không đụng nhánh đích, không push,
   // Không lệnh nào trong lời nhắc push hay ghi vào nhánh đích.
   assert.doesNotMatch(text, /git push/);
   for (const line of text.split('\n').filter((l) => /git .*<đích>/.test(l))) {
-    // Chỉ năm cách dùng nhánh đích, đều chỉ đọc nhánh đích và chỉ ghi vào nhánh lô: kiểm tồn tại, cắt nhánh lô,
-    // đọc commit của riêng nhánh lô, đưa nhánh lô lên đầu nhánh đích bằng tiến thẳng trong thư mục lô, và đọc mã
-    // commit đầu nhánh đích để tách HEAD của thư mục lô ra đó (không checkout nhánh đích).
+    // Chỉ sáu cách dùng nhánh đích, đều chỉ đọc nhánh đích và chỉ ghi vào nhánh lô: kiểm tồn tại, cắt nhánh lô,
+    // đọc commit của riêng nhánh lô, đưa nhánh lô lên đầu nhánh đích bằng tiến thẳng trong thư mục lô, gộp nhánh đích
+    // vào nhánh lô (chỉ khi chủ dự án đồng ý, trong thư mục lô), và đọc mã commit đầu nhánh đích để tách HEAD của
+    // thư mục lô ra đó (không checkout nhánh đích).
     assert.match(
       line,
-      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --oneline "<đích>\.\.lo\/<f>"|git -C "<worktree-lô>" merge --ff-only "<đích>"|git -C "<worktree-lô>" rev-parse "<đích>"/,
+      /git rev-parse --verify --quiet "refs\/heads\/<đích>"|git branch "lo\/<f>" "<đích>"|git -C "<worktree-lô>" log --oneline "<đích>\.\.lo\/<f>"|git -C "<worktree-lô>" merge --ff-only "<đích>"|git -C "<worktree-lô>" merge --no-edit "<đích>"|git -C "<worktree-lô>" rev-parse "<đích>"/,
       `lệnh git đụng nhánh đích: ${line}`,
     );
   }

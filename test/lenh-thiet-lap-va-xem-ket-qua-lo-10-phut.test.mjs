@@ -86,10 +86,9 @@ test('lệnh thiết lập có hướng dẫn cổng commit nhẹ theo tên nhá
   assert.match(guide, /Gói không sửa hook của repo đích/);
 });
 
-test('lệnh thiết lập không còn hỏi thời điểm kiểm đầy đủ', () => {
-  assert.doesNotMatch(setup, /fullCheckTiming/);
-  assert.doesNotMatch(setup, /`moi-dot`/);
-  assert.match(setupStep3, /Không hỏi thời điểm lượt kiểm đầy đủ/);
+test('lệnh thiết lập hỏi thời điểm kiểm đầy đủ theo nghĩa mới, không còn câu nói không hỏi nó', () => {
+  assert.match(setupStep3, /Thời điểm lượt kiểm đầy đủ \(`fullCheckTiming`, mặc định `moi-dot`\)/);
+  assert.doesNotMatch(setup, /Không hỏi thời điểm lượt kiểm đầy đủ/);
 });
 
 // ---------- Tiêu chí 3: lệnh xem kết quả nêu số đo cả lô đọc từ công cụ ----------

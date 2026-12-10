@@ -243,8 +243,8 @@ test('tong-hop dạng chữ trên lô mẫu hiện đủ các số tổng hợp 
   const dir = sampleDir(t);
   const r = run(['tong-hop', dir]);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /Tổng thời gian lô \(theo đồng hồ\): 3600 giây\./);
-  assert.match(r.stdout, /Phần làm: 1070 giây; phần chờ: 100 giây; phần tạm dừng: 3360 giây\./);
+  assert.match(r.stdout, /Tổng thời gian lô \(theo đồng hồ\): 3\.600 giây\./);
+  assert.match(r.stdout, /Phần làm: 1\.070 giây; phần chờ: 100 giây; phần tạm dừng: 3\.360 giây\./);
   assert.match(r.stdout, /Lượt kiểm đầy đủ sau đợt gộp: 2 lượt \(xanh 1, đỏ 1\), tổng 105 giây\./);
   assert.match(r.stdout, /Ticket vượt mục tiêu: 2: 02 \(chặng dài nhất sửa lại 300 giây, tổng 500, mục tiêu 420\); 03 \(chặng dài nhất thực hiện 450 giây, tổng 450, mục tiêu 420\)\./);
   assert.match(r.stdout, /Ticket thiếu thời gian chờ, không tính vào tổng: 03, 04\./);

@@ -1,5 +1,6 @@
-// Kiểm lượt kiểm đầy đủ duy nhất ở cuối lô của lệnh /begin (commands/begin.md): không còn hai chế độ `moi-dot` và `cuoi-lo`,
-// lượt đỏ dò trên mọi điểm gộp của lô, nhánh ticket giữ tới khi lượt phủ xanh; "được kiểm bằng", tổng kết và vòng tự thử nói đúng.
+// Kiểm lượt kiểm đầy đủ của lệnh /begin (commands/begin.md) chạy theo thời điểm của cấu hình (`fullCheckTiming`) bằng lệnh hỏi việc
+// kiểm kế tiếp `kiem-ke-tiep`: thủ phạm do công cụ chỉ ra (không còn dò tay), nhánh ticket giữ tới khi lượt phủ xanh;
+// "được kiểm bằng", tổng kết và vòng tự thử nói đúng.
 // Mỗi điểm có hàm kiểm trả danh sách thiếu sót: chạy trên tệp thật (phải rỗng) và trên bản đã bị phá một ý (phải đỏ đúng chỗ).
 // Lệnh đọc cấu hình và lệnh git dò điểm gộp được lấy từ chính văn bản lệnh và chạy thật trên thư mục tạm.
 import test from 'node:test';
@@ -109,54 +110,56 @@ function gitSandbox(t) {
   return { sh, ok, mergedTicket, mergedFf, fill, lot, dir };
 }
 
-// ---------- Tiêu chí 1: mục thời điểm nói đúng một lượt ở cuối lô ----------
+// ---------- Tiêu chí 1: mục thời điểm nói kiểm theo thời điểm của cấu hình, hỏi công cụ việc kiểm kế tiếp, chạy nền ----------
 
 const MODE_POINTS = [
-  { label: 'chỉ còn một lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp', tests: [/Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp/] },
-  { label: 'không kiểm nhánh đích trước khi giao ticket và không kiểm giữa lô', tests: [/Không có lượt kiểm nhánh đích trước khi giao ticket \(bước 2 mục 4\) và không có lượt kiểm giữa lô/] },
-  { label: 'fullCheckTiming không còn tác dụng', tests: [/`fullCheckTiming` của cấu hình không còn tác dụng/] },
+  { label: 'kiểm theo thời điểm của cấu hình, hỏi công cụ việc kiểm kế tiếp sau mỗi lần gộp', tests: [/Lượt kiểm đầy đủ chạy theo thời điểm của cấu hình \(`fullCheckTiming`/, /sau MỖI lần một ticket gộp xong/, /hỏi công cụ việc kiểm kế tiếp bằng `kiem-ke-tiep`/] },
+  { label: 'làm đúng việc công cụ trả: khong-co-gi, kiem-nhom, tim-thu-pham, da-co-thu-pham', tests: [/- `khong-co-gi`:/, /- `kiem-nhom`:/, /- `tim-thu-pham`:/, /- `da-co-thu-pham` với `culprit` là số ticket:/] },
+  { label: 'không tìm ra thủ phạm trong nhóm thì kiểm đầu nhánh đích', tests: [/`culprit` là `null` \("không tìm ra thủ phạm trong nhóm"\): kiểm đầu nhánh đích để tách lỗi có sẵn/] },
+  { label: 'chạy nền qua hàng đợi, không chặn ticket khác, ghi bắt đầu và kết thúc kèm điểm kiểm và danh sách ticket', tests: [/chạy nền qua hàng đợi lệnh nặng/, /không chặn ticket khác/, /ghi bắt đầu và kết thúc kèm điểm kiểm và danh sách ticket/] },
+  { label: 'không kiểm nhánh đích trước khi giao ticket', tests: [/Không có lượt kiểm nhánh đích trước khi giao ticket \(bước 2 mục 4\)/] },
   { label: 'lượt chạy qua hàng đợi lệnh nặng của máy', tests: [/Lượt chạy qua hàng đợi lệnh nặng của máy/] },
-  { label: 'một lượt khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', tests: [/Lúc chạy: frontier có cờ `done`/, /không còn ticket nào chờ nộp/, /làm bước đó trước \(bước 5 mục 6\)/] },
-  { label: 'lượt đỏ dò trên mọi điểm gộp của lô, không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích', tests: [/dò theo điểm gộp trên MỌI điểm gộp của lô theo thứ tự gộp/, /không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích để tách lỗi có sẵn/] },
-  { label: 'ticket gây lỗi sửa lại loại kiem-dot-gop, gộp bản sửa rồi chạy lại lượt, chỉ review lại phần sửa', tests: [/vào luồng sửa lại với loại trượt `kiem-dot-gop`/, /gộp bản sửa rồi chạy lại lượt kiểm đầy đủ, và chỉ review lại phần sửa/] },
-  { label: 'giữ nhánh và worktree ticket tới khi lượt phủ xanh', tests: [/Nhánh và worktree của ticket chỉ dọn sau khi lượt kiểm phủ chúng xanh[^\n]*giữ tới cuối lô/] },
+  { label: 'khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', tests: [/Khi mọi ticket đã gộp \(frontier có cờ `done`/, /không còn ticket nào chờ nộp/, /làm bước đó trước \(bước 5 mục 6\)/] },
+  { label: 'thủ phạm do công cụ chỉ ra, vào luồng sửa lại loại kiem-dot-gop, gộp bản sửa rồi hỏi lại, chỉ review lại phần sửa', tests: [/người điều phối không tự dò thủ phạm bằng tay/, /vào luồng sửa lại với loại trượt `kiem-dot-gop`/, /gộp bản sửa rồi hỏi lại việc kiểm kế tiếp, và chỉ review lại phần sửa/] },
+  { label: 'giữ nhánh và worktree ticket tới khi lượt phủ xanh', tests: [/Nhánh và worktree của ticket chỉ dọn sau khi lượt kiểm phủ chúng xanh[^\n]*giữ tới khi lượt phủ chúng xanh/] },
 ];
 
-test('mục thời điểm: chỉ một lượt kiểm đầy đủ cuối lô qua hàng đợi, lượt đỏ dò mọi điểm gộp và tách lỗi có sẵn ở đầu nhánh đích, giữ nhánh ticket tới khi xanh', () => {
+test('mục thời điểm: kiểm theo cấu hình bằng kiem-ke-tiep, chạy nền qua hàng đợi, thủ phạm do công cụ chỉ ra và ca không tìm ra thủ phạm kiểm đầu nhánh đích, giữ nhánh ticket tới khi xanh', () => {
   const s = section(TEXT, MODE_SECTION);
   assertDetects(s, MODE_POINTS, [
-    ['chỉ còn một lượt kiểm đầy đủ, ở cuối lô, khi mọi ticket đã gộp', 'Chỉ còn MỘT lượt kiểm đầy đủ, ở cuối lô', 'Có hai lượt kiểm đầy đủ'],
-    ['không kiểm nhánh đích trước khi giao ticket và không kiểm giữa lô', 'Không có lượt kiểm nhánh đích trước khi giao ticket', 'Có lượt kiểm nhánh đích trước khi giao ticket'],
-    ['fullCheckTiming không còn tác dụng', 'không còn tác dụng', 'chọn lúc chạy'],
+    ['kiểm theo thời điểm của cấu hình, hỏi công cụ việc kiểm kế tiếp sau mỗi lần gộp', 'sau MỖI lần một ticket gộp xong', 'một lần ở cuối lô'],
+    ['làm đúng việc công cụ trả: khong-co-gi, kiem-nhom, tim-thu-pham, da-co-thu-pham', '- `kiem-nhom`:', '- `kiem-lai`:'],
+    ['không tìm ra thủ phạm trong nhóm thì kiểm đầu nhánh đích', '"không tìm ra thủ phạm trong nhóm"): kiểm đầu nhánh đích', '"không tìm ra thủ phạm trong nhóm"): dừng lô'],
+    ['chạy nền qua hàng đợi, không chặn ticket khác, ghi bắt đầu và kết thúc kèm điểm kiểm và danh sách ticket', 'không chặn ticket khác', 'chặn mọi ticket'],
+    ['không kiểm nhánh đích trước khi giao ticket', 'Không có lượt kiểm nhánh đích trước khi giao ticket', 'Có lượt kiểm nhánh đích trước khi giao ticket'],
     ['lượt chạy qua hàng đợi lệnh nặng của máy', 'qua hàng đợi lệnh nặng của máy', 'trực tiếp'],
-    ['một lượt khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', 'không còn ticket nào chờ nộp', 'còn ticket chờ'],
-    ['lượt đỏ dò trên mọi điểm gộp của lô, không ticket nào khớp thì chạy bộ kiểm ở đầu nhánh đích', 'trên MỌI điểm gộp của lô', 'trên điểm gộp cuối'],
-    ['ticket gây lỗi sửa lại loại kiem-dot-gop, gộp bản sửa rồi chạy lại lượt, chỉ review lại phần sửa', 'và chỉ review lại phần sửa', ''],
+    ['khi mọi ticket đã gộp, sau bước tài liệu ghép cuối lô', 'không còn ticket nào chờ nộp', 'còn ticket chờ'],
+    ['thủ phạm do công cụ chỉ ra, vào luồng sửa lại loại kiem-dot-gop, gộp bản sửa rồi hỏi lại, chỉ review lại phần sửa', 'không tự dò thủ phạm bằng tay', 'tự dò thủ phạm theo từng điểm gộp'],
     ['giữ nhánh và worktree ticket tới khi lượt phủ xanh', 'chỉ dọn sau khi lượt kiểm phủ chúng xanh', 'dọn ngay sau khi gộp'],
   ]);
-  // Hai chế độ cũ không còn là cách làm: không có lệnh hay dòng nào bảo chạy lượt kiểm theo `moi-dot` hay `cuoi-lo` của `fullCheckTiming`.
-  assert.doesNotMatch(TEXT, /`moi-dot`|Đọc khoá `fullCheckTiming`|Chế độ `cuoi-lo` \(mục "Thời điểm lượt kiểm đầy đủ"\)/);
+  // Ý cũ không còn: lượt kiểm chỉ một lần ở cuối lô, `fullCheckTiming` vô tác dụng, người điều phối tự dò thủ phạm theo từng điểm gộp.
+  assert.doesNotMatch(TEXT, /Chỉ còn MỘT lượt kiểm đầy đủ|không còn tác dụng|luôn chạy một lần cuối lô|Chỉ chạy lượt này một lần ở cuối lô|dò theo điểm gộp trên MỌI điểm gộp của lô|Đọc khoá `fullCheckTiming`/);
 });
 
-// Các bước dưới nói đúng lượt duy nhất ở cuối lô (không còn chỗ nào theo đợt hay theo chế độ).
+// Các bước dưới nói đúng việc kiểm theo công cụ (không còn chỗ nào chỉ một lượt cuối lô hay tự dò tay).
 const STEP_POINTS = [
-  { label: 'bước 5 mục 3: đúng một lượt khi mọi ticket đã gộp, qua xep-hang', tests: [/Lượt kiểm đầy đủ cuối lô: đúng MỘT lượt, khi mọi ticket đã gộp/, /qua lệnh hàng đợi `xep-hang`/] },
-  { label: 'bước 5 mục 4: đợt là cả lô, dò trên mọi điểm gộp', tests: [/đợt là cả lô, nên bước 2 dò trên mọi điểm gộp của lô/] },
+  { label: 'bước 5 mục 3: theo thời điểm của cấu hình, vào lúc kiem-ke-tiep trả kiem-nhom hay tim-thu-pham, qua xep-hang', tests: [/Lượt kiểm đầy đủ: theo thời điểm của cấu hình/, /`kiem-ke-tiep`\) trả `kiem-nhom` hay `tim-thu-pham`/, /qua lệnh hàng đợi `xep-hang`/] },
+  { label: 'bước 5 mục 4: công cụ chỉ ra thủ phạm, không dò tay', tests: [/KHÔNG tự dò thủ phạm bằng tay/] },
   { label: 'bước 5 mục 7: giữ nhánh và worktree ticket tới khi lượt phủ xanh', tests: [/Dọn nhánh và worktree của ticket khi lượt kiểm đầy đủ phủ ticket xanh/, /Chưa dọn trước đó vì ticket bị chỉ ra gây lỗi còn cần nhánh và worktree để sửa/] },
   { label: 'bước 5 mục 6: tài liệu ghép cuối lô làm sau khi mọi ticket đã gộp và trước lượt kiểm', tests: [/Bước này làm sau khi MỌI ticket đã gộp và TRƯỚC lượt kiểm đầy đủ cuối cùng/] },
 ];
 
-test('các bước 5 và 3 nói đúng một lượt kiểm đầy đủ ở cuối lô, không còn nhánh theo chế độ hay theo đợt', () => {
+test('các bước 5 và 3 nói việc kiểm đầy đủ theo công cụ, không còn nhánh chỉ một lượt cuối lô hay tự dò thủ phạm bằng tay', () => {
   const s5 = section(TEXT, 'Bước 5');
   assertDetects(s5, STEP_POINTS, [
-    ['bước 5 mục 3: đúng một lượt khi mọi ticket đã gộp, qua xep-hang', 'đúng MỘT lượt, khi mọi ticket đã gộp', 'sau mỗi lần gộp'],
-    ['bước 5 mục 4: đợt là cả lô, dò trên mọi điểm gộp', 'đợt là cả lô, nên bước 2 dò trên mọi điểm gộp của lô', 'đợt như cũ'],
+    ['bước 5 mục 3: theo thời điểm của cấu hình, vào lúc kiem-ke-tiep trả kiem-nhom hay tim-thu-pham, qua xep-hang', 'theo thời điểm của cấu hình', 'một lần ở cuối lô'],
+    ['bước 5 mục 4: công cụ chỉ ra thủ phạm, không dò tay', 'KHÔNG tự dò thủ phạm bằng tay', 'tự dò thủ phạm'],
     ['bước 5 mục 7: giữ nhánh và worktree ticket tới khi lượt phủ xanh', 'Chưa dọn trước đó', 'Dọn ngay'],
     ['bước 5 mục 6: tài liệu ghép cuối lô làm sau khi mọi ticket đã gộp và trước lượt kiểm', 'TRƯỚC lượt kiểm đầy đủ cuối cùng', 'sau lượt kiểm'],
   ]);
   // Mỗi chỗ nằm đúng mục của nó.
-  assert.match(item(s5, 3), /Lượt kiểm đầy đủ cuối lô/);
-  assert.match(item(s5, 4), /đợt là cả lô/);
+  assert.match(item(s5, 3), /Lượt kiểm đầy đủ: theo thời điểm/);
+  assert.match(item(s5, 4), /KHÔNG tự dò thủ phạm bằng tay/);
   assert.match(item(s5, 6), /Cập nhật tài liệu ghép cuối lô/);
   assert.match(item(s5, 7), /Dọn nhánh và worktree của ticket/);
   // Vòng điều phối: nhánh lô đỏ chặn việc nhận ticket mới; khi cờ done lên mà chưa có lượt xanh thì làm phần cuối lô.
@@ -249,34 +252,33 @@ test('lệnh đọc cấu hình của bước 1 chạy thật và trả các tr�
   assert.match(bad.stderr, /fullCheckTiming/);
 });
 
-test('bước 1 nói đọc parallel, đích thời gian lô và ngưỡng review; lượt kiểm đầy đủ luôn một lần cuối lô, không đọc fullCheckTiming', () => {
+test('bước 1 nói đọc parallel, đích thời gian lô, ngưỡng review và thời điểm lượt kiểm đầy đủ (fullCheckTiming)', () => {
   const s1 = item(section(TEXT, 'Bước 1'), 3);
   const points = [
     { label: 'đọc parallel, batchTargetSeconds và batchReviewThreshold', tests: [/Đọc `parallel` \(số chỗ chạy cùng lúc\), `batchTargetSeconds` \(đích thời gian lô\) và `batchReviewThreshold` \(ngưỡng review cả lô\)/] },
-    { label: 'lượt kiểm đầy đủ luôn chạy một lần cuối lô', tests: [/Lượt kiểm đầy đủ luôn chạy một lần cuối lô/] },
+    { label: 'đọc fullCheckTiming và nêu nó, lượt kiểm chạy theo nó', tests: [/Đọc thêm `fullCheckTiming` \(thời điểm lượt kiểm đầy đủ\)/, /lượt kiểm chạy theo nó/] },
   ];
   assertDetects(s1, points, [
     ['đọc parallel, batchTargetSeconds và batchReviewThreshold', '`batchTargetSeconds` (đích thời gian lô)', '`maxFixAttempts`'],
-    ['lượt kiểm đầy đủ luôn chạy một lần cuối lô', 'luôn chạy một lần cuối lô', 'chạy theo chế độ'],
+    ['đọc fullCheckTiming và nêu nó, lượt kiểm chạy theo nó', 'lượt kiểm chạy theo nó', 'lượt kiểm luôn một lần'],
   ]);
-  assert.doesNotMatch(s1, /Đọc khoá `fullCheckTiming`/);
 });
 
 // ---------- Tiêu chí 3: "được kiểm bằng", tổng kết và vòng tự thử ----------
 
 const REPORT_POINTS = [
-  { label: 'dòng được kiểm bằng nói lượt kiểm sẽ chạy cuối lô (bước 5 mục 1)', tests: [/"lượt kiểm đầy đủ sẽ chạy cuối lô, sau khi mọi ticket đã gộp"/, /không nói nó đã chạy/] },
-  { label: 'dòng được kiểm bằng ở phần đo cũng nêu lượt kiểm cuối lô', tests: [/và lượt kiểm đầy đủ sẽ chạy cuối lô; xem/] },
-  { label: 'tổng kết nói lượt kiểm chạy MỘT lần cuối lô qua hàng đợi và lượt cuối phủ ticket nào', tests: [/lượt kiểm đầy đủ chạy MỘT lần cuối lô qua hàng đợi lệnh nặng/, /nêu lượt cuối đã phủ những ticket nào/] },
+  { label: 'dòng được kiểm bằng nói lượt kiểm sau gộp sẽ phủ ticket (bước 5 mục 1)', tests: [/"lượt kiểm đầy đủ sau gộp sẽ phủ ticket này theo thời điểm của cấu hình"/, /không nói nó đã chạy/] },
+  { label: 'dòng được kiểm bằng ở phần đo cũng nêu lượt kiểm sau gộp', tests: [/và lượt kiểm đầy đủ sau gộp sẽ phủ ticket; xem/] },
+  { label: 'tổng kết nói các lượt kiểm theo thời điểm của cấu hình qua hàng đợi và lượt cuối phủ ticket nào', tests: [/các lượt kiểm đầy đủ chạy theo thời điểm của cấu hình \(`fullCheckTiming`\) qua hàng đợi lệnh nặng/, /nêu lượt cuối đã phủ những ticket nào/] },
   { label: 'tổng kết nêu cách review đã dùng', tests: [/Nêu cách review đã dùng \(`ca-lo` hay `tung-ticket`\)/] },
 ];
 
-test('dòng "được kiểm bằng" và tổng kết cuối lô nói đúng: lượt kiểm sẽ chạy cuối lô, lượt cuối phủ ticket nào, cách review đã dùng', () => {
+test('dòng "được kiểm bằng" và tổng kết cuối lô nói đúng: lượt kiểm sau gộp sẽ phủ ticket, lượt cuối phủ ticket nào, cách review đã dùng', () => {
   const doc = [item(section(TEXT, 'Bước 5'), 1), section(TEXT, 'Đo thời gian và loại lý do trượt'), item(section(TEXT, 'Bước 8'), 2)].join('\n');
   assertDetects(doc, REPORT_POINTS, [
-    ['dòng được kiểm bằng nói lượt kiểm sẽ chạy cuối lô (bước 5 mục 1)', '"lượt kiểm đầy đủ sẽ chạy cuối lô, sau khi mọi ticket đã gộp"', '"lượt kiểm đầy đủ đã chạy"'],
-    ['dòng được kiểm bằng ở phần đo cũng nêu lượt kiểm cuối lô', 'lượt kiểm đầy đủ sẽ chạy cuối lô; xem', 'lượt kiểm; xem'],
-    ['tổng kết nói lượt kiểm chạy MỘT lần cuối lô qua hàng đợi và lượt cuối phủ ticket nào', 'nêu lượt cuối đã phủ những ticket nào', 'nêu lượt cuối'],
+    ['dòng được kiểm bằng nói lượt kiểm sau gộp sẽ phủ ticket (bước 5 mục 1)', '"lượt kiểm đầy đủ sau gộp sẽ phủ ticket này theo thời điểm của cấu hình"', '"lượt kiểm đầy đủ đã chạy"'],
+    ['dòng được kiểm bằng ở phần đo cũng nêu lượt kiểm sau gộp', 'lượt kiểm đầy đủ sau gộp sẽ phủ ticket; xem', 'lượt kiểm; xem'],
+    ['tổng kết nói các lượt kiểm theo thời điểm của cấu hình qua hàng đợi và lượt cuối phủ ticket nào', 'nêu lượt cuối đã phủ những ticket nào', 'nêu lượt cuối'],
     ['tổng kết nêu cách review đã dùng', 'Nêu cách review đã dùng', 'Nêu review'],
   ]);
   // Vị trí đúng: dòng "được kiểm bằng" nằm ở bước 5 mục 1 (ghi đạt) và tổng kết nằm ở bước 8 mục 2.
@@ -285,17 +287,17 @@ test('dòng "được kiểm bằng" và tổng kết cuối lô nói đúng: l�
 });
 
 const SELF_TEST_POINTS = [
-  { label: 'mục thời điểm: vòng tự thử chỉ bắt đầu khi lượt gần nhất xanh', tests: [/Vòng tự thử chỉ bắt đầu khi lượt kiểm đầy đủ gần nhất xanh \(bước 3 mục 3\)/, /chưa chạy lượt đó thì chưa vào vòng/] },
+  { label: 'mục thời điểm: vòng tự thử chỉ bắt đầu khi lượt gần nhất xanh và phủ mọi ticket đã gộp', tests: [/Vòng tự thử chỉ bắt đầu khi lượt kiểm đầy đủ gần nhất xanh và phủ mọi ticket đã gộp \(bước 3 mục 3\)/, /chưa có lượt đó thì chưa vào vòng/] },
 ];
 
-test('vòng tự thử chỉ bắt đầu sau lượt kiểm đầy đủ cuối lô xanh', () => {
+test('vòng tự thử chỉ bắt đầu sau lượt kiểm đầy đủ cuối xanh phủ mọi ticket đã gộp', () => {
   assertDetects(section(TEXT, MODE_SECTION), SELF_TEST_POINTS, [
-    ['mục thời điểm: vòng tự thử chỉ bắt đầu khi lượt gần nhất xanh', '(bước 3 mục 3)', ''],
+    ['mục thời điểm: vòng tự thử chỉ bắt đầu khi lượt gần nhất xanh và phủ mọi ticket đã gộp', '(bước 3 mục 3)', ''],
   ]);
   const cond = section(SPLIT.vongTuThu, 'Điều kiện bắt đầu');
-  assert.match(cond, /lượt kiểm đầy đủ gần nhất xanh \(hoặc lô không có lệnh nào để kiểm\)\. Lô chỉ có một lượt kiểm đầy đủ, ở cuối lô/);
+  assert.match(cond, /lượt kiểm đầy đủ gần nhất xanh \(hoặc lô không có lệnh nào để kiểm\)\. Lượt gần nhất phải phủ mọi ticket đã gộp/);
   const done = item(section(TEXT, 'Bước 3'), 3);
-  assert.match(done, /lượt kiểm đầy đủ cuối cùng xanh cùng review cả lô hay review từng ticket đã đạt \(hoặc lô không có lệnh nào để kiểm, bước 1 mục 6\): làm vòng tự thử cuối lô/);
+  assert.match(done, /lượt kiểm đầy đủ cuối cùng xanh \(phủ mọi ticket đã gộp, theo lệnh hỏi việc kiểm kế tiếp\) cùng review cả lô hay review từng ticket đã đạt \(hoặc lô không có lệnh nào để kiểm, bước 1 mục 6\): làm vòng tự thử cuối lô/);
   assert.ok(done.indexOf('lượt kiểm đầy đủ cuối cùng xanh') < done.indexOf('làm vòng tự thử cuối lô'));
   // Lô không có lệnh kiểm: không có lượt kiểm đầy đủ, review vẫn chạy.
   assert.match(section(TEXT, MODE_SECTION), /Lô không có lệnh nào để kiểm \(bước 1 mục 6\): không có lượt kiểm đầy đủ; review vẫn chạy như thường/);

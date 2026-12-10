@@ -108,7 +108,7 @@ const TARGET_CHECK = [
   { label: 'không chạy lượt kiểm nhánh đích trước khi giao', tests: [/KHÔNG chạy lượt kiểm nhánh đích/, /Xong mục này thì sang bước 3 ngay, không chạy lệnh kiểm nào/] },
   { label: 'chỉ khi nhánh lô vừa cắt, chưa ticket nào gộp', tests: [/chưa có ticket nào gộp vào/] },
   { label: 'nhánh lô đã có code ticket thì bỏ qua và nói rõ', tests: [/bỏ qua việc đưa nhánh lô lên đầu nhánh đích và nói rõ/] },
-  { label: 'lỗi có sẵn của nhánh đích chỉ tìm ở lượt cuối lô', tests: [/lỗi có sẵn của nhánh đích, nếu có, chỉ được tách ở cuối lô, bước 5 mục 4/] },
+  { label: 'lỗi có sẵn của nhánh đích chỉ tìm khi công cụ trả không tìm ra thủ phạm trong nhóm', tests: [/lỗi có sẵn của nhánh đích, nếu có, chỉ được tách khi công cụ trả "không tìm ra thủ phạm trong nhóm", bước 5 mục 4/] },
 ];
 
 test('bước 2 mục 4 không còn kiểm nhánh đích trước khi giao: chỉ đưa nhánh lô lên đầu nhánh đích, lỗi có sẵn tìm ở lượt kiểm cuối lô', () => {

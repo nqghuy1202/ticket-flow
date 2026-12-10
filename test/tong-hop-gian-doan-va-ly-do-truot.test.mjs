@@ -64,7 +64,7 @@ test('dạng chữ: có dòng lý do dưới loại review kèm ticket 02 và ng
   const dir = makeBatchWithFailureAndInterruption(t);
   const r = run(['tong-hop', dir]);
   ok(r);
-  assert.match(r.stdout, /Phần gián đoạn: 3000 giây; số lần lô bị ngắt: 1\./);
+  assert.match(r.stdout, /Phần gián đoạn: 3\.000 giây; số lần lô bị ngắt: 1\./);
   assert.match(r.stdout, /^\s*review: thiếu test cho ca rỗng \(ticket 02\)$/m);
   // Dòng đếm theo loại giữ nguyên, và dòng phần làm/chờ/tạm dừng không đổi dạng.
   assert.match(r.stdout, /Số lần trượt theo loại \(tổng 1\): hook 0, test 0, review 1, xung đột 0, thiếu commit 0, kiểm đợt gộp 0\./);

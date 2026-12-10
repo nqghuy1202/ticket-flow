@@ -98,14 +98,14 @@ test('propose với giá trị lạ báo lỗi ở đúng trường; show trên 
   assert.match(r.stderr, new RegExp(`- ${FIELD}: phải là một trong moi-dot\\|cuoi-lo`));
 });
 
-// ---------- Lệnh thiết lập không còn hỏi trường ----------
+// ---------- Lệnh thiết lập hỏi trường theo nghĩa mới ----------
 
 const ctx = createContext(PACKAGE_ROOT);
 const body = parseFrontmatter(ctx.read('commands/setup.md')).body;
 
-test('lệnh thiết lập không còn hỏi thời điểm lượt kiểm đầy đủ và không còn ba cái giá của cuoi-lo', () => {
-  assert.ok(!body.includes(`\`${FIELD}\``), 'lời lệnh không còn nhắc trường');
-  assert.doesNotMatch(body, /--set fullCheckTiming/);
+test('lệnh thiết lập hỏi thời điểm lượt kiểm đầy đủ theo nghĩa mới và không còn ba cái giá cũ của cuoi-lo', () => {
+  assert.ok(body.includes(`\`${FIELD}\``), 'lời lệnh phải hỏi trường');
+  assert.match(body, /--set fullCheckTiming=cuoi-lo/);
   assert.doesNotMatch(body, /worktree của ticket giữ tới cuối lô/);
   assert.doesNotMatch(body, /khi đỏ phải dò qua mọi điểm gộp/);
 });

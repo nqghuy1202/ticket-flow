@@ -2,11 +2,11 @@
 
 **Ngôn ngữ / Languages:** Tiếng Việt (bên dưới) · [English](#english)
 
-Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec (việc chỉ chạm một vùng đi đường nhanh, chỉ một ticket), chia ticket theo chức năng, giao các ticket không đụng vùng cho agent chạy song song, mỗi ticket một worktree riêng, có cổng kiểm hai tầng (từng ticket qua commit và review độc lập; cả lô qua một lượt kiểm đầy đủ ở cuối lô), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
+Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec (việc chỉ chạm một vùng đi đường nhanh, chỉ một ticket), chia ticket theo chức năng, giao các ticket không đụng vùng cho agent chạy song song, mỗi ticket một worktree riêng, có cổng kiểm hai tầng (từng ticket qua kiểm khi nộp, commit và review độc lập; cả lô qua lượt kiểm đầy đủ chạy nền sau gộp, gom nhóm và chỉ ra đúng ticket gây lỗi), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực kèm số đo việc làm lại. Gói nhắm làm đúng ngay lượt đầu nhưng không hứa không lỗi: nó đo và báo. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
-**Phiên bản hiện tại:** 0.7.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
+**Phiên bản hiện tại:** 0.8.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
 
-Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, tệp số đo của lô và các lệnh ghi mốc, bắt đầu phiên và gián đoạn và chạy lại sau khi bị ngắt, lý do trượt, đường nhanh và đường đầy đủ của chặng suy nghĩ, chia ticket theo chức năng, một lượt kiểm đầy đủ cuối lô, hai cách review, hàng đợi lệnh nặng toàn máy, lời lệnh chạy lô tách thành lời chính và bốn tệp tình huống, chạy song song mỗi ticket một worktree, sổ sự kiện và kiểm sự kiện, phát hiện kẹt, số đo của lượt agent, năm trường cấu hình mới, cổng commit nhẹ ở repo đích, chuyển từ 0.6.0 lên 0.7.0, nâng cấp lên 0.6.0, nâng cấp lên 0.5.0, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, tệp số đo của lô và các lệnh ghi mốc, bắt đầu phiên và gián đoạn và chạy lại sau khi bị ngắt, lý do trượt, đường nhanh và đường đầy đủ của chặng suy nghĩ, chia ticket theo chức năng, ba mục mới của ticket và nguồn sửa, kiểm kế hoạch lúc nhận ticket, hai lớp kiểm của mỗi ticket, ghi chú của review, hai câu hỏi một lần của lệnh chạy lô, số đo làm lại và đích 180 giây, gói không hứa không lỗi, hai cách review, hàng đợi lệnh nặng toàn máy, lời lệnh chạy lô tách thành lời chính và bốn tệp tình huống, chạy song song mỗi ticket một worktree, sổ sự kiện và kiểm sự kiện, phát hiện kẹt, số đo của lượt agent, năm trường cấu hình mới, cổng commit nhẹ ở repo đích, chuyển từ 0.7.0, chuyển từ 0.6.0 lên 0.7.0, nâng cấp lên 0.6.0, nâng cấp lên 0.5.0, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
 ## Cài
 
@@ -35,7 +35,7 @@ Lệnh của gói luôn gọi kèm tiền tố tên gói: `/ticket-flow:<lệnh>
 | 2 | `/ticket-flow:start` | Tóm tắt yêu cầu thành ba dòng, kiểm điều kiện, grill theo vòng (dùng skill `/ticket-flow:grilling`). |
 | 3 | `/ticket-flow:to-spec` | Tổng hợp hội thoại thành spec, không phỏng vấn lại; bạn duyệt. |
 | 4 | `/ticket-flow:to-tickets` | Chia ticket lát cắt dọc, mỗi ticket khai ticket nào chặn nó; bạn duyệt trước khi ghi tệp. |
-| 5 | `/ticket-flow:begin` | Nhận các ticket không đụng vùng vào worktree riêng và giao agent chạy song song theo `parallel`, nộp và gộp vào nhánh lô, review cả lô (lô nhỏ) hoặc từng ticket (lô lớn), một lượt kiểm đầy đủ ở cuối lô qua hàng đợi lệnh nặng, ghi kết quả và số đo thời gian vào tệp ticket, dọn worktree khi xong. |
+| 5 | `/ticket-flow:begin` | Nhận các ticket không đụng vùng vào worktree riêng và giao agent chạy song song theo `parallel`, nộp và gộp vào nhánh lô, review cả lô (lô nhỏ) hoặc từng ticket (lô lớn), kiểm đầy đủ chạy nền sau gộp qua hàng đợi lệnh nặng, ghi kết quả và số đo thời gian vào tệp ticket, dọn worktree khi xong. |
 | 6 | `/ticket-flow:review` | Chỉ đọc: báo từng ticket, bảng thời gian, phần tổng hợp và số đo cả lô so với đích thời gian lô (`batchTargetSeconds`), xem thay đổi thật trên nhánh lô, nói rõ cái gì chưa kiểm được. |
 
 Ví dụ một dòng cho mỗi lệnh:
@@ -55,29 +55,53 @@ Ví dụ một dòng cho mỗi lệnh:
 
 - **Bộ quy tắc giao diện** ([docs/quy-tac-giao-dien.md](docs/quy-tac-giao-dien.md), GD-1 đến GD-5): bộ quy tắc mặc định cho web trên màn hình máy tính (từ 1280 trở lên), áp cho ticket đổi phần hiển thị khi cấu hình `repo.webUi` bật. Tệp hướng dẫn agent của repo đích thắng khi mâu thuẫn. Cách ghi đè và vai trò của hai agent ở [hướng dẫn](docs/huong-dan.md).
 - **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (3). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
-- **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng, loại và lý do của từng lần trượt (hook, test, review, xung đột, thiếu commit, kiểm cuối lô). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so thời gian cả lô với đích 600 giây (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt mức gợi ý số tiêu chí của ticket (vượt chỉ cảnh báo). Cách đọc ở mục "Số đo và mục tiêu 600 giây" của [hướng dẫn](docs/huong-dan.md).
+- **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng, loại và lý do của từng lần trượt (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so thời gian cả lô với đích 600 giây (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt mức gợi ý số tiêu chí của ticket (vượt chỉ cảnh báo). Cách đọc ở mục "Số đo và mục tiêu 600 giây" của [hướng dẫn](docs/huong-dan.md).
 
 ## Chạy lô nhanh hơn
 
 Điều đổi ở bản này (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
 
-- **Cổng kiểm hai tầng:** cổng của từng ticket chỉ còn commit mới, sạch và review đạt; test của cả lô chạy một lượt kiểm đầy đủ trên nhánh lô khi mọi ticket đã gộp. Đánh đổi: lỗi liên ticket lộ ra ở cuối lô. Agent thực hiện chỉ chạy test liên quan và commit một lần.
+- **Cổng kiểm hai tầng:** cổng của từng ticket là commit mới, sạch, kiểm khi nộp và review đạt; test của cả lô chạy ở lượt kiểm đầy đủ trên nhánh lô theo `fullCheckTiming`. Đánh đổi: lỗi liên ticket lộ ra ở lượt kiểm đầy đủ chứ không ở cổng của ticket. Agent thực hiện chỉ chạy test liên quan và commit một lần.
 - **Vùng chạm:** ticket khai `**Vùng chạm:**` để nhận phần trích bản đồ của vùng đó và để xếp lịch: ticket không đụng vùng chạy song song, ticket trùng vùng chạy lần lượt.
 - **Bản đồ hệ thống:** tệp mô tả repo theo vùng (`repo.systemMap`), giữ mới bằng cách chỉ dò lại vùng đã đổi.
 - **Danh mục kiểm của agent review:** bảy mục bảo mật và hiệu năng, có vi phạm thì trượt.
 - **Số đo mới:** tổng thời gian lô, phần làm, chờ, tạm dừng, vượt mục tiêu (chỉ để soi, không agent nào bị dừng vì vượt), phát hiện treo.
-- **Bốn trường cấu hình mới:** `ticketTargetSeconds` (600), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`). Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
+- **Bốn trường cấu hình mới:** `ticketTargetSeconds` (180), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`); mặc định của `ticketTargetSeconds` được hạ xuống 180 ở bản 0.8. Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
 - **Chạy nhiều phiên cùng lúc:** nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; lượt kiểm đầy đủ và typecheck của agent xếp hàng chung toàn máy qua `tf-lo xep-hang`.
+
+## Đúng ngay lượt đầu (bản 0.8.0)
+
+Bản 0.8.0 nhắm mỗi ticket làm một lần là xong, và lỗi lộ ngay ở ticket gây ra nó. Gói không hứa không lỗi: cái gói cam kết là hai số đo ở mỗi lô, tỉ lệ đạt lượt đầu và tỉ lệ làm lại, để bạn thấy chất lượng có lên thật hay không (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
+
+- **Ba mục mới của ticket và dòng nguồn sửa:** `## Kế hoạch thực hiện` (sửa tệp nào, ký hiệu nào, viết test nào), `## Vùng ảnh hưởng` (nơi gọi và phụ thuộc: phải sửa theo hay phải giữ kèm test) và `## Mẫu thật đã xem` (cấu trúc của dữ liệu thật, không chép nội dung dòng); ticket sửa khai `**Nguồn sửa:**` (`vòng thử`, `ghi chú review`, `người dùng báo`, `nhánh lô cũ`). Ticket thiếu ba mục chỉ bị cảnh báo.
+- **Kiểm kế hoạch lúc nhận ticket:** `tf-lo nhan-ticket` kiểm kế hoạch còn khớp code; lệch thì ticket dừng ở `can-nguoi`, agent không đoán.
+- **Hai lớp kiểm của mỗi ticket:** kiểm khi nộp (test kê trong kế hoạch và vùng ảnh hưởng, lint trên tệp đã sửa) trước review, và kiểm đầy đủ chạy nền sau gộp, có gom nhóm và tìm thủ phạm để chỉ ticket gây lỗi bị gửi lại; lô chỉ xanh khi trạng thái cuối của nhánh lô đã qua một lượt kiểm đầy đủ xanh.
+- **Luồng ghi chú của review:** ghi chú nằm trong tệp ticket đã chạm được sửa ngay (chặng `sua-ghi-chu`, không tính là trượt); ghi chú còn lại gom thành danh sách "Ghi chú đáng thành ticket" ở tổng kết lô.
+- **Hai câu hỏi một lần của lệnh chạy lô:** môi trường thử còn trống mà lô có kịch bản thử; nhánh lô đang sau nhánh đích.
+- **Số đo làm lại:** số ticket sửa trên tổng ticket cho agent (chia theo nguồn), giây làm lại và tỉ lệ, giây hook so với đích; đích mỗi ticket là 180 giây gồm cả review, chỉ để đo và báo.
+- **Chuyển từ 0.7.0:** lô đang dở chạy tiếp; xem mục "Chuyển từ 0.7.0" của hướng dẫn.
+
+Các trường cấu hình mới hoặc đổi trong `.claude/ticket-flow.json`:
+
+| Trường | Nghĩa | Mặc định |
+|---|---|---|
+| `submitTestCommand` | Lệnh chạy test theo danh sách tệp để kiểm khi nộp | trống |
+| `submitLintCommand` | Lệnh lint theo danh sách tệp để kiểm khi nộp | trống |
+| `generatedFilePatterns` | Mẫu tên tệp do hook hay công cụ sinh ra, được trả về như cũ khi nộp | `[]` |
+| `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, giây, gồm cả review (đổi từ 600 xuống 180) | 180 |
+| `fullCheckTiming` | Thời điểm kiểm đầy đủ: `moi-dot` (sau mỗi lần gộp) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp); có tác dụng trở lại | `moi-dot` |
+
+Bảng đầy đủ mọi trường ở [hướng dẫn](docs/huong-dan.md).
 
 ## Lô cỡ hai chức năng trong 10 phút (bản 0.7.0)
 
-Bản 0.7.0 đặt đích cho cả lô: khoảng 600 giây từ lúc gọi lệnh chạy lô tới lúc nhánh lô qua review và lượt kiểm đầy đủ xanh (lô thật gần nhất của bản trước mất 7365 giây cho hai chức năng). Đích chỉ để soi, không agent nào bị dừng vì vượt. Điều đổi (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
+Bản 0.7.0 đặt đích cho cả lô (`batchTargetSeconds`): khoảng 600 giây từ lúc gọi lệnh chạy lô tới lúc nhánh lô qua review và lượt kiểm đầy đủ xanh (lô thật gần nhất của bản trước mất 7365 giây cho hai chức năng). Đích chỉ để soi, không agent nào bị dừng vì vượt. Điều đổi (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
 
 - **Đường nhanh và đường đầy đủ:** việc chỉ chạm một vùng được viết thẳng thành một ticket sau grill, duyệt một lần rồi chạy, không có spec; việc lớn vẫn có spec. Grill chốt mỗi quy tắc có đơn vị, mốc hay biên bằng một ví dụ số do bạn xác nhận.
 - **Chia ticket theo chức năng:** mỗi chức năng một ticket xuyên các tầng; chỉ tách khi hai phần khai vùng chạm rời nhau.
 - **Chạy song song, mỗi ticket một worktree:** ticket không đụng vùng chạy cùng lúc theo `parallel`; `tf-lo nhan-ticket` và `tf-lo nop-ticket` gộp các bước rời của người điều phối thành mỗi ticket hai lệnh.
 - **Hai cách review:** lô có số ticket cho agent không quá `batchReviewThreshold` (3) được review cả lô một lượt, cùng lúc với lượt kiểm đầy đủ; lô lớn hơn review từng ticket, chạy nền.
-- **Một lượt kiểm đầy đủ cuối lô:** không còn lượt kiểm nhánh đích trước khi giao ticket và không có lượt kiểm giữa lô.
+- **Không kiểm nhánh đích trước khi giao ticket:** bản 0.7.0 bỏ lượt kiểm đó; lượt kiểm đầy đủ từ bản 0.8 chạy sau gộp (mục "Đúng ngay lượt đầu (bản 0.8.0)").
 - **Hàng đợi lệnh nặng toàn máy:** `tf-lo xep-hang` cho mọi phiên trên máy dùng chung số chỗ `heavySlots` khi chạy lệnh nặng; thời gian chờ hàng đợi của lô vào phần tổng hợp.
 - **Năm trường cấu hình mới:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), `heavySlots` (1), `repo.lightCommitGate` (`false`).
 - **Cổng commit nhẹ ở repo đích:** hook chạy nhẹ trên nhánh `ticket/*`; lời giao việc dặn agent tự chạy test liên quan và typecheck một lần.
@@ -85,10 +109,10 @@ Bản 0.7.0 đặt đích cho cả lô: khoảng 600 giây từ lúc gọi lện
 
 ## Từ bản 0.6.0 (còn giá trị)
 
-- **Hook nhẹ, kiểm nặng một lần cuối lô:** gói vẫn cấm bỏ qua hook; repo đích bỏ phần chạy lệnh của cổng kiểm trong hook, còn lint, typecheck và toàn bộ test chạy ở lượt kiểm đầy đủ. Agent thực hiện chạy typecheck đúng một lần trước commit, gọi lệnh dài với thời hạn 600000 ms và không viết vòng chờ.
+- **Hook nhẹ, kiểm nặng ở lượt kiểm đầy đủ:** gói vẫn cấm bỏ qua hook; repo đích bỏ phần chạy lệnh của cổng kiểm trong hook, còn lint, typecheck và toàn bộ test chạy ở lượt kiểm đầy đủ. Agent thực hiện chạy typecheck đúng một lần trước commit, gọi lệnh dài với thời hạn 600000 ms và không viết vòng chờ.
 - **Sổ sự kiện và kiểm sự kiện:** điều agent phải tự dò vào sổ; sự kiện hai ticket xác nhận thì đi vào lời giao việc; `tf-lo kiem-su-kien` bắt ticket lệch code trước khi giao.
 - **Phát hiện kẹt:** cùng một dấu lỗi gặp lần thứ ba thì nhắc, còn lặp thì đánh dấu cho người; không bao giờ tự dừng agent.
-- **Bốn số đo mới mỗi ticket:** số lần commit, thời gian hook, số lượt gọi công cụ, số token; mục tiêu mặc định mỗi ticket là 600 giây (cấu hình cũ giữ giá trị đã ghi).
+- **Bốn số đo mới mỗi ticket:** số lần commit, thời gian hook, số lượt gọi công cụ, số token; mục tiêu mỗi ticket do `ticketTargetSeconds` khai (bản 0.8 đổi mặc định sang 180 giây; cấu hình cũ giữ giá trị đã ghi).
 - **Ba trường cấu hình mới:** `depDirs` (`["node_modules"]`), `typecheckCommand` (trống), `fullCheckCommands` (`[]`); mặc định mới `maxCriteria` 3.
 - **Nâng cấp:** repo đích có năm việc phải làm (làm nhẹ hook, khai lại lệnh kiểm của hook, lệnh typecheck, lệnh của lượt kiểm đầy đủ, thư mục phụ thuộc lồng) rồi nghiệm thu bằng một lô thật; xem mục "Nâng cấp lên 0.6.0" của hướng dẫn.
 
@@ -111,7 +135,7 @@ Bản 0.7.0 đặt đích cho cả lô: khoảng 600 giây từ lúc gọi lện
 - **Tệp số đo của lô:** người điều phối không xem đồng hồ; mỗi mốc (chặng, chờ, tạm dừng, sự cố treo, mốc lô, lượt kiểm đầy đủ) do một lệnh của `bin/tf-lo.mjs` ghi, công cụ tự lấy giờ và ghi xuống `so-do-lo.json` trong thư mục lô. `tf-lo ghi` tự tính số giây từng chặng từ tệp đó.
 - **Bắt đầu phiên và gián đoạn:** `bat-dau-phien` ở đầu mỗi lần chạy lô đóng mốc còn mở của phiên trước và ghi khoảng bị ngắt là gián đoạn, tách khỏi mọi chặng. Phần việc agent làm sau mốc cuối cùng trên đĩa bị tính vào gián đoạn, nên số đo của ticket bị ngắt có thể thấp hơn thực tế.
 - **Lý do trượt:** mỗi lần trượt có loại và một dòng lý do (`ghi-truot`), hiện trong mục kết quả của ticket, trong phần tổng hợp của lô và trong `/ticket-flow:review`; công cụ từ chối ghi kết quả cuối khi số lần trượt không khớp số lần sửa.
-- **Lượt kiểm đầy đủ:** từ bản 0.7.0 chỉ còn một lượt ở cuối lô; trường `fullCheckTiming` còn đọc được nhưng không còn tác dụng và không còn được hỏi.
+- **Lượt kiểm đầy đủ:** chạy nền sau gộp theo trường `fullCheckTiming` (`moi-dot` hoặc `cuoi-lo`; trường này có tác dụng trở lại từ bản 0.8 và `/ticket-flow:setup` hỏi nó).
 - **Lời lệnh chạy lô gọn:** lời chính của `/ticket-flow:begin` giữ đường đi thường gặp; bốn tình huống ít gặp (vòng tự thử, tài liệu ghép cuối lô, phát hiện treo và tạm dừng, chạy lại sau khi bị ngắt) nằm ở bốn tệp trong `docs/begin/`, không thành lệnh mới.
 - **Nâng cấp:** các tham số thời gian cũ của `tf-lo ghi` và `tf-lo moc-lo` đã bỏ; lô đang chạy dở bằng bản cũ phải chạy xong trước khi nâng bản. Chi tiết ở mục "Nâng cấp lên 0.5.0" của hướng dẫn.
 
@@ -168,9 +192,9 @@ Skill `grilling`, `to-spec`, `to-tickets` và hai tệp mô tả tracker, nhãn 
 
 # ticket-flow (English)
 
-A Claude Code plugin that packages the **grill → spec → ticket → agent → review** workflow. It runs entirely inside a Claude Code session and is shared across all your projects. You describe the work in one line; the plugin interrogates the idea until it is clear (grill), writes a spec (work that touches a single area takes the fast path: one ticket, no spec), splits the work into tickets by feature, hands tickets that do not share an area to agents running in parallel, one worktree per ticket, behind a two-tier gate (each ticket: a clean new commit and an independent review; the whole batch: one full check at the end), merges everything into one shared batch branch, and reports the result honestly. The plugin never pushes and never touches the target branch: shipping code is your decision.
+A Claude Code plugin that packages the **grill → spec → ticket → agent → review** workflow. It runs entirely inside a Claude Code session and is shared across all your projects. You describe the work in one line; the plugin interrogates the idea until it is clear (grill), writes a spec (work that touches a single area takes the fast path: one ticket, no spec), splits the work into tickets by feature, hands tickets that do not share an area to agents running in parallel, one worktree per ticket, behind a two-tier gate (each ticket: a clean new commit, a submit check and an independent review; the whole batch: a full check that runs in the background after merges, groups waiting tickets and pins down the ticket that broke it), merges everything into one shared batch branch, and reports the result honestly with rework metrics. It aims for right-the-first-time but does not promise zero defects: it measures and reports. The plugin never pushes and never touches the target branch: shipping code is your decision.
 
-**Current version:** 0.7.0 (declared in `.claude-plugin/plugin.json`; every release bumps that number and the version line of this file together, and the package check fails when they differ).
+**Current version:** 0.8.0 (declared in `.claude-plugin/plugin.json`; every release bumps that number and the version line of this file together, and the package check fails when they differ).
 
 The detailed guide is written in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md). It covers setup, the ticket format, work kinds, the behaviour-proving test rule, tool-generated assignments, what `/ticket-flow:begin` does, the end-of-batch self-test round, batch metrics, the two review modes, the machine-wide heavy command queue, parallel runs, upgrading, safety, and the checklist before a first batch.
 
@@ -201,10 +225,32 @@ Plugin commands are always called with the plugin prefix: `/ticket-flow:<command
 | 2 | `/ticket-flow:start` | Summarises the request in three lines, checks the prerequisites, and grills in rounds (using the `/ticket-flow:grilling` skill). |
 | 3 | `/ticket-flow:to-spec` | Turns the conversation into a spec without interviewing again; you approve it. |
 | 4 | `/ticket-flow:to-tickets` | Splits the work into vertical-slice tickets, each declaring which tickets block it; you approve before files are written. |
-| 5 | `/ticket-flow:begin` | Receives tickets that do not share an area into their own worktrees and runs agents in parallel up to `parallel`, submits and merges them into the batch branch, reviews the whole batch (small batch) or each ticket (large batch), runs one full check at the end through the heavy command queue, records results and timing in the ticket files, and cleans up the worktrees. |
+| 5 | `/ticket-flow:begin` | Receives tickets that do not share an area into their own worktrees and runs agents in parallel up to `parallel`, submits and merges them into the batch branch, reviews the whole batch (small batch) or each ticket (large batch), runs the full check in the background after merges through the heavy command queue, records results and timing in the ticket files, and cleans up the worktrees. |
 | 6 | `/ticket-flow:review` | Read-only: reports each ticket, the timing table, the batch summary and the batch time against the batch target (`batchTargetSeconds`), inspects the real changes on the batch branch, and states what could not be verified. |
 
 Each turn of the thinking stage ends with one `Bước tiếp theo: …` ("Next step") line naming the exact command to type next. `to-spec`, `to-tickets` and `grilling` are skills of the plugin and can be called directly like commands.
+
+## Right the first time (0.8.0)
+
+Version 0.8.0 aims for one pass per ticket, with defects surfacing at the ticket that causes them. The plugin does not promise zero defects: what it commits to is two numbers per batch, the first-pass rate and the rework rate, so you can see whether quality really improves. The detailed guide is in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md).
+
+- **Three new ticket sections and a fix-source line:** `## Kế hoạch thực hiện` (plan: files, symbols, tests to write), `## Vùng ảnh hưởng` (impact: callers and dependents, each marked "must change too" or "must keep" with the test that proves it) and `## Mẫu thật đã xem` (real sample: the structure of the real data read, never the row contents). A fix ticket declares `**Nguồn sửa:**` (test round, review note, user report, old batch branch). Tickets without the three sections only get a warning.
+- **Plan check on intake:** `tf-lo nhan-ticket` checks that the plan still matches the code; a mismatch stops the ticket as `can-nguoi` and the agent never guesses.
+- **Two check layers per ticket:** a submit check (the test files listed in the plan and impact, and lint on the changed files) before review, and a full check that runs in the background after merges, groups waiting tickets and finds the culprit so only that ticket is sent back; the batch turns green only when the final batch-branch state has passed a green full check.
+- **Review-note flow:** notes inside files the ticket already touched are fixed in that ticket (the `sua-ghi-chu` phase, not counted as a failure); the remaining notes are collected into a "Ghi chú đáng thành ticket" (notes worth a ticket) list in the batch summary.
+- **Two one-time questions in the batch command:** an empty test environment while the batch has test scenarios; a batch branch that is behind the target branch.
+- **Rework metrics:** fix tickets over agent tickets (by source), rework seconds and their share, hook seconds against the target; the per-ticket target is 180 seconds including review, only to measure and report.
+- **Coming from 0.7.0:** batches in progress keep running; see the "Chuyển từ 0.7.0" section of the guide.
+
+New or changed fields in `.claude/ticket-flow.json`:
+
+| Field | Meaning | Default |
+|---|---|---|
+| `submitTestCommand` | Command that runs tests for a list of files, used by the submit check | empty |
+| `submitLintCommand` | Command that lints a list of files, used by the submit check | empty |
+| `generatedFilePatterns` | File name patterns produced by hooks or tools, restored when submitting | `[]` |
+| `ticketTargetSeconds` | Per-ticket time target in seconds, including review (changed from 600 to 180) | 180 |
+| `fullCheckTiming` | When the full check runs: `moi-dot` (after every merge) or `cuoi-lo` (once, when every ticket is merged); effective again | `moi-dot` |
 
 ## A two-feature batch in 10 minutes (0.7.0)
 
@@ -214,7 +260,7 @@ Version 0.7.0 sets a target for the whole batch: about 600 seconds from calling 
 - **Tickets split by feature:** one ticket per feature, cutting through all layers; a feature is split only when its parts declare disjoint areas.
 - **Parallel runs, one worktree per ticket:** tickets that do not share an area run at the same time, up to `parallel`; `tf-lo nhan-ticket` (receive) and `tf-lo nop-ticket` (submit) fold the coordinator's separate steps into two commands per ticket.
 - **Two review modes:** a batch with at most `batchReviewThreshold` (3) agent tickets gets one whole-batch review, run alongside the full check; a larger batch is reviewed ticket by ticket in the background.
-- **One full check at the end of the batch:** there is no target-branch check before tickets are handed out and no check in the middle of the batch.
+- **No target-branch check before tickets are handed out:** version 0.7.0 dropped it; since 0.8.0 the full check runs after merges (see "Right the first time (0.8.0)" below).
 - **Machine-wide heavy command queue:** `tf-lo xep-hang` makes every session on the machine share `heavySlots` slots for heavy commands; the time a batch spends waiting in the queue appears in the batch summary.
 - **Five new configuration fields:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), `heavySlots` (1), `repo.lightCommitGate` (`false`). `parallel` is the number of tickets run at once; `heavySlots` is the number of heavy commands run at once, and the two are independent.
 - **Light commit gate in the target repository:** the commit hook runs a light gate on `ticket/*` branches; the assignment tells the agent to run the related tests and the typecheck once.

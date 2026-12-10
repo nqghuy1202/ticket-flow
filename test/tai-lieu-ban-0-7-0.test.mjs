@@ -32,14 +32,16 @@ function listMarkdown(dir) {
 
 // ---------- Tiêu chí 1: phiên bản 0.7.0 ở bản kê gói và phần giới thiệu ----------
 
-test('bản kê gói và dòng phiên bản của README cùng là 0.7.0', () => {
+// Từ bản 0.8.0 số phiên bản cụ thể do tai-lieu-ban-0-8-0 khoá; ở đây chỉ giữ ý: hai nơi khớp nhau và không cũ hơn 0.7.0.
+test('bản kê gói và dòng phiên bản của README cùng một số, không cũ hơn 0.7.0', () => {
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
-  assert.equal(manifest.version, '0.7.0');
   const line = readme.split('\n').find((l) => l.startsWith('**Phiên bản hiện tại:**'));
   assert.ok(line, 'README thiếu dòng phiên bản');
-  assert.match(line, /^\*\*Phiên bản hiện tại:\*\* 0\.7\.0 /);
+  assert.ok(line.startsWith(`**Phiên bản hiện tại:** ${manifest.version} `), `README và bản kê lệch phiên bản (${manifest.version})`);
+  const [major, minor] = manifest.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 7, `phiên bản ${manifest.version} cũ hơn 0.7.0`);
   const market = JSON.parse(read('.claude-plugin/marketplace.json'));
-  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, '0.7.0');
+  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, manifest.version);
 });
 
 // ---------- Tiêu chí 2: hướng dẫn có mục cho từng điều ----------
@@ -49,7 +51,8 @@ const REQUIRED = [
   ['Chia ticket theo chức năng', [/mỗi chức năng một ticket/i, /vùng chạm rời nhau/]],
   ['Chạy song song, mỗi ticket một worktree', [/`parallel`/, /nhan-ticket/, /nop-ticket/, /worktree riêng/]],
   ['Hai cách review', [/`ca-lo`/, /`tung-ticket`/, /`batchReviewThreshold`/]],
-  ['Một lượt kiểm đầy đủ cuối lô', [/MỘT lượt kiểm đầy đủ/, /hàng đợi/, /`fullCheckTiming`/]],
+  // Bản 0.7.0 chỉ có một lượt cuối lô; bản 0.8.0 đổi tên mục và cho lượt kiểm chạy theo `fullCheckTiming` (câu "hàng đợi" vẫn đúng).
+  ['Hai lớp kiểm của mỗi ticket', [/hàng đợi/, /`fullCheckTiming`/]],
   ['Hàng đợi lệnh nặng toàn máy', [/xep-hang/, /`heavySlots`/, /không phải `parallel`/, /queueWaitSeconds/, /khoá của tiến trình đã chết/i]],
   ['Năm trường cấu hình mới', [/`batchTargetSeconds`/, /`batchReviewThreshold`/, /`parallel`/, /`heavySlots`/, /`repo\.lightCommitGate`/]],
   ['Cổng commit nhẹ ở repo đích', [/`repo\.lightCommitGate`/, /ticket\/\*/, /git rev-parse --abbrev-ref HEAD/]],
@@ -69,11 +72,11 @@ test('phần giới thiệu của hướng dẫn và README nhắc bản 0.7 và
   assert.match(readme, /chuyển từ 0\.6\.0 lên 0\.7\.0/);
 });
 
-test('bảng cấu hình của hướng dẫn có hàng cho bốn khoá mới và nói fullCheckTiming không còn tác dụng', () => {
+test('bảng cấu hình của hướng dẫn có hàng cho năm khoá của bản 0.7.0 và nói fullCheckTiming có tác dụng (từ bản 0.8.0)', () => {
   for (const key of ['batchTargetSeconds', 'batchReviewThreshold', 'parallel', 'heavySlots', 'repo.lightCommitGate']) {
     assert.match(guide, new RegExp(`^\\| \`${key.replace('.', '\\.')}\` \\|`, 'm'), `bảng thiếu hàng ${key}`);
   }
-  assert.match(guide, /^\| `fullCheckTiming` \| Không còn tác dụng/m);
+  assert.match(guide, /^\| `fullCheckTiming` \| Thời điểm lượt kiểm đầy đủ[^\n]*Trường có tác dụng từ bản 0\.8/m);
 });
 
 // ---------- Tiêu chí 3: không còn chữ cũ ở lệnh, agent, skill và tài liệu ----------
@@ -85,7 +88,6 @@ const STALE = [
   [/một thư mục, (lần lượt|tuần tự)/i, 'một thư mục, lần lượt'],
   [/đúng một thư mục làm việc/, 'cả lô một thư mục'],
   [/worktree (lần lượt|theo từng ticket)/, 'worktree lần lượt theo ticket'],
-  [/(sau mỗi đợt gộp|sau đợt gộp|kiểm đợt gộp)/, 'lượt kiểm sau mỗi đợt gộp'],
   [/ngân sách/i, 'ngân sách theo ticket'],
   [/10 phút theo ticket/, '10 phút theo ticket'],
 ];
@@ -108,7 +110,6 @@ test('bộ quét bắt được chữ cũ (kiểm chính bộ quét)', () => {
     ['ngưỡng 300 giây', 'ngưỡng 300'],
     ['mục tiêu 5 đến 7 phút', '5 đến 7 phút'],
     ['Một thư mục, tuần tự', 'một thư mục, lần lượt'],
-    ['lượt kiểm sau mỗi đợt gộp', 'lượt kiểm sau mỗi đợt gộp'],
     ['ngân sách 10 phút', 'ngân sách theo ticket'],
   ]) assert.ok(STALE.some(([re, l]) => l === label && re.test(sample)), sample);
 });

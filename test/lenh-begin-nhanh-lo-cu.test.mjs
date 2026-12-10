@@ -272,7 +272,7 @@ test('câu mở đầu của trang vào nói cổng kiểm hai tầng (không c�
   assert.ok(opening, 'README thiếu câu mở đầu nhắc cổng kiểm');
   assert.doesNotMatch(opening, /test rồi review/);
   assert.doesNotMatch(opening, /test và review độc lập chạy cùng lúc/);
-  assert.match(opening, /cổng kiểm hai tầng \(từng ticket qua commit và review độc lập; cả lô qua một lượt kiểm đầy đủ ở cuối lô\)/);
+  assert.match(opening, /cổng kiểm hai tầng \(từng ticket qua kiểm khi nộp, commit và review độc lập; cả lô qua lượt kiểm đầy đủ chạy nền sau gộp, gom nhóm và chỉ ra đúng ticket gây lỗi\)/);
   for (const f of ctx.files.filter((x) => /^(README|docs\/.+)\.md$/.test(x) || x === 'README.md')) {
     assert.doesNotMatch(ctx.read(f), /test rồi review/, `${f} còn câu "test rồi review"`);
   }

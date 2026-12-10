@@ -41,6 +41,7 @@ const KIND_KEYS = { 'thêm mới': 'them-moi', 'chuyển đổi': 'chuyen-doi', 
 function fill(kind, edit = (t) => t) {
   const filled = edit(template)
     .split('\n')
+    .filter((line) => !line.startsWith('**Nguồn sửa:**')) // dòng tuỳ chọn, chỉ cho ticket sửa
     .map((line) => {
       if (line.startsWith('# ')) return '# 01: Ticket mẫu';
       if (line.startsWith('**Blocked by:**')) return '**Blocked by:** None';
@@ -48,6 +49,7 @@ function fill(kind, edit = (t) => t) {
       if (line.startsWith('**Vùng chạm:**')) return '**Vùng chạm:** vùng mẫu';
       if (line.startsWith('Số lượng:')) return 'Số lượng: 2';
       if (/^- Commit lúc kiểm:/.test(line)) return '- Commit lúc kiểm: 9a46010';
+      if (/^- Commit lúc lập:/.test(line)) return '- Commit lúc lập: 9a46010';
       if (line.startsWith('### ')) return '### Kịch bản mẫu';
       return line.replace(/<[^>\n]+>/g, 'nội dung mẫu');
     })
@@ -234,7 +236,7 @@ test('skill giới hạn ticket cần người ở ba loại: duyệt, kiểm m�
 test('skill nêu ngoại lệ đường dẫn chỉ cho mục "Sự kiện đã kiểm"; phần còn lại vẫn không ghi đường dẫn', () => {
   const b = bulletOf('Sự kiện đã kiểm');
   assert.match(b, /Ngoại lệ về đường dẫn/);
-  assert.match(b, /chỉ nới riêng cho mục này/);
+  assert.match(b, /chỉ nới cho mục này và hai mục "Kế hoạch thực hiện", "Vùng ảnh hưởng"/);
   assert.match(b, /mọi phần khác của ticket .* vẫn không ghi đường dẫn tệp hay đoạn code/);
 });
 
@@ -244,7 +246,7 @@ test('lệnh /start nêu ngoại lệ ghi đường dẫn chỉ cho mục "Sự 
   const items = step4.split('\n').filter((l) => /^\d+\. /.test(l));
   const rule = (n) => items.find((l) => l.startsWith(`${n}. `));
   assert.match(rule(5), /không ghi đường dẫn tệp hay đoạn code/);
-  assert.match(rule(5), /Ngoại lệ duy nhất: mục "Sự kiện đã kiểm"/);
+  assert.match(rule(5), /Ngoại lệ duy nhất: ba mục của ticket được ghi đường dẫn tệp và tên ký hiệu.*"Sự kiện đã kiểm"/);
   assert.match(rule(5), /mọi phần khác của ticket vẫn không ghi/);
   assert.match(rule(9), /khai loại việc/);
   assert.match(rule(9), /"Hiện trạng phải giữ"/);

@@ -158,6 +158,7 @@ function fill(command, lot, extra = {}) {
     '<f>': 'lo-thu',
     '<NN>': '03',
     '<lý-do-trượt>': 'Test A đỏ: mong 1, nhận 2',
+    '<ghi chú sửa ngay>': 'Đổi tên biến cho rõ nghĩa',
     ...extra,
   };
   let out = command;
@@ -182,11 +183,16 @@ function runForm(form, lot, { extra = '', text = BEGIN, values = {} } = {}) {
 
 // ---------- Tiêu chí 1: ba lệnh trong văn bản chạy thật ----------
 
-test('ba lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản và chạy thật trên lô tạm: cả ba dạng in ra lời giao việc', (t) => {
+test('bốn lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản và chạy thật trên lô tạm: cả bốn dạng in ra lời giao việc', (t) => {
   const commands = giaoViecCommands(BEGIN);
-  assert.deepEqual(commands.map((c) => c.form).sort(), ['review', 'sua-lai', 'thuc-hien'], 'đúng ba lệnh, mỗi dạng một lệnh');
+  assert.deepEqual(commands.map((c) => c.form).sort(), ['review', 'sua-ghi-chu', 'sua-lai', 'thuc-hien'], 'đúng bốn lệnh, mỗi dạng một lệnh');
   const { lot, ticketFile } = makeRepo(t, { config: FULL_CONFIG, ticket: `${TICKET}\n${RESULT_BLOCK}` });
-  const titles = { 'thuc-hien': '# Lời giao việc cho agent thực hiện', review: '# Lời giao việc cho agent review', 'sua-lai': '# Lời giao việc cho lượt sửa lại' };
+  const titles = {
+    'thuc-hien': '# Lời giao việc cho agent thực hiện',
+    review: '# Lời giao việc cho agent review',
+    'sua-lai': '# Lời giao việc cho lượt sửa lại',
+    'sua-ghi-chu': '# Lời giao việc cho lượt sửa ghi chú',
+  };
   for (const { form } of commands) {
     const r = runForm(form, lot);
     assert.equal(r.status, 0, `${form}: ${r.err}`);
@@ -197,6 +203,10 @@ test('ba lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản và
   // Dạng sửa lại mang lý do trượt nguyên văn; hai dạng kia không có khối lý do.
   assert.ok(runForm('sua-lai', lot).out.includes('Test A đỏ: mong 1, nhận 2'));
   assert.ok(!runForm('thuc-hien', lot).out.includes('Lý do trượt (nguyên văn)'));
+  // Dạng sửa ghi chú mang ghi chú nguyên văn, và không mang khối lý do trượt.
+  const notes = runForm('sua-ghi-chu', lot).out;
+  assert.ok(notes.includes('Đổi tên biến cho rõ nghĩa'));
+  assert.ok(!notes.includes('Lý do trượt (nguyên văn)'));
   // Dạng review bỏ báo cáo ở mục kết quả; dạng thực hiện giữ nguyên văn cả tệp.
   assert.ok(!runForm('review', lot).out.includes('BAO-CAO-CUA-AGENT-THUC-HIEN'));
   assert.ok(runForm('thuc-hien', lot).out.includes('BAO-CAO-CUA-AGENT-THUC-HIEN'));
@@ -316,12 +326,12 @@ test('bước trượt không bảo người điều phối viết thêm lời d
   // Hàm kiểm đỏ khi các câu cũ quay lại.
   const old = '- Xung đột hoặc kiểm đợt gộp đỏ: yêu cầu agent cập nhật nhánh ticket theo nhánh lô. Với kiểm đợt gộp, đưa kèm lệnh đỏ, phần lỗi của đầu ra và test đỏ đã đối chiếu với thay đổi của ticket.\n- Gộp bị hook chặn: yêu cầu agent sửa nguyên nhân';
   assert.equal(fixSelfWritten(old).length, 3);
-  assert.match(s6, /Lượt kiểm đầy đủ cuối lô đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
+  assert.match(s6, /Lượt kiểm đầy đủ sau gộp đỏ \(`kiem-dot-gop`\): `--ly-do-truot` chỉ gồm lệnh đỏ và phần lỗi của đầu ra, nguyên văn/);
   assert.match(s6, /KHÔNG đưa vào lý do/);
   assert.match(s6, /Gộp bị hook chặn: `--ly-do-truot` là nguyên văn đầu ra lỗi của hook/);
   assert.match(s6, /Xung đột khi gộp: `--ly-do-truot` là danh sách tệp xung đột/);
-  // Phần người điều phối tự làm ở bước 5 mục 4 (đối chiếu để chọn ticket) vẫn còn.
-  assert.match(item(section(BEGIN, 'Bước 5'), 4), /1\. Đối chiếu: lấy tệp và test đỏ trong đầu ra của lượt, so với thay đổi của từng ticket/);
+  // Chọn ticket gây lỗi là việc của công cụ (kiem-ke-tiep), người điều phối không tự đối chiếu bằng tay.
+  assert.match(item(section(BEGIN, 'Bước 5'), 4), /KHÔNG tự dò thủ phạm bằng tay[^\n]*hỏi công cụ bằng `kiem-ke-tiep`/);
 });
 
 test('lý do trượt nhiều dòng có dấu nháy đơn, đặt trong nháy đơn nối bằng \'\\\'\' như văn bản dặn, đi nguyên văn qua shell vào lời giao việc sửa lại', (t) => {
