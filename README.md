@@ -77,8 +77,12 @@ Bản 0.8.0 nhắm mỗi ticket làm một lần là xong, và lỗi lộ ngay �
 - **Kiểm kế hoạch lúc nhận ticket:** `tf-lo nhan-ticket` kiểm kế hoạch còn khớp code; lệch thì ticket dừng ở `can-nguoi`, agent không đoán.
 - **Hai lớp kiểm của mỗi ticket:** kiểm khi nộp (test kê trong kế hoạch và vùng ảnh hưởng, lint trên tệp đã sửa) trước review, và kiểm đầy đủ chạy nền sau gộp, có gom nhóm và tìm thủ phạm để chỉ ticket gây lỗi bị gửi lại; lô chỉ xanh khi trạng thái cuối của nhánh lô đã qua một lượt kiểm đầy đủ xanh.
 - **Luồng ghi chú của review:** ghi chú nằm trong tệp ticket đã chạm được sửa ngay (chặng `sua-ghi-chu`, không tính là trượt); ghi chú còn lại gom thành danh sách "Ghi chú đáng thành ticket" ở tổng kết lô.
-- **Hai câu hỏi một lần của lệnh chạy lô:** môi trường thử còn trống mà lô có kịch bản thử; nhánh lô đang sau nhánh đích.
+- **Hai câu hỏi một lần của lệnh chạy lô:** môi trường thử còn trống mà lô có kịch bản thử; nhánh lô đang sau nhánh đích. Cả hai câu trả lời được ghi vào tệp mốc của lô (câu về nhánh lô cũ bằng `tf-lo ghi-tra-loi-nhanh-lo-cu`), nên chạy lại lô không hỏi lại.
 - **Số đo làm lại:** số ticket sửa trên tổng ticket cho agent (chia theo nguồn), giây làm lại và tỉ lệ, giây hook so với đích; đích mỗi ticket là 180 giây gồm cả review, chỉ để đo và báo.
+- **Việc bắt buộc của agent review:** ba việc đối chiếu kế hoạch là một bước riêng, không bỏ được; ở lượt review cả lô, mỗi ghi chú mang nhãn `[ticket NN]` để biết ghi chú thuộc ticket nào.
+- **Số đo chặng và thời gian lô đúng:** mở chặng review tự đóng, tại cùng mốc giờ, chặng thực hiện, sửa lại hay sửa ghi chú còn mở của chính ticket đó, nên không giây nào bị đếm hai lần. Lô đã xanh rồi được mở lại (thêm ticket sửa) thì khoảng nghỉ giữa mốc xanh và lần mở chặng kế tiếp được trừ khỏi tổng thời gian lô và nêu riêng (`greenGapSeconds`, `greenGapCount`).
+- **Nhận ticket kiểm cấu hình trước:** `tf-lo nhan-ticket` kiểm toàn bộ cấu hình của repo trước mọi thao tác ghi; cấu hình sai thì thoát mã gọi sai kèm tên trường, không để lại worktree, nhánh hay chặng dở.
+- **Số in dễ đọc:** đầu ra chữ của `tf-lo tong-hop` in số từ 1.000 trở lên có dấu chấm ngăn hàng nghìn (3832 thành `3.832`); đầu ra JSON và dòng số đo trong tệp ticket giữ số thô.
 - **Chuyển từ 0.7.0:** lô đang dở chạy tiếp; xem mục "Chuyển từ 0.7.0" của hướng dẫn.
 
 Các trường cấu hình mới hoặc đổi trong `.claude/ticket-flow.json`:
@@ -238,8 +242,12 @@ Version 0.8.0 aims for one pass per ticket, with defects surfacing at the ticket
 - **Plan check on intake:** `tf-lo nhan-ticket` checks that the plan still matches the code; a mismatch stops the ticket as `can-nguoi` and the agent never guesses.
 - **Two check layers per ticket:** a submit check (the test files listed in the plan and impact, and lint on the changed files) before review, and a full check that runs in the background after merges, groups waiting tickets and finds the culprit so only that ticket is sent back; the batch turns green only when the final batch-branch state has passed a green full check.
 - **Review-note flow:** notes inside files the ticket already touched are fixed in that ticket (the `sua-ghi-chu` phase, not counted as a failure); the remaining notes are collected into a "Ghi chú đáng thành ticket" (notes worth a ticket) list in the batch summary.
-- **Two one-time questions in the batch command:** an empty test environment while the batch has test scenarios; a batch branch that is behind the target branch.
+- **Two one-time questions in the batch command:** an empty test environment while the batch has test scenarios; a batch branch that is behind the target branch. Both answers are stored in the batch marks file (the stale-branch answer through `tf-lo ghi-tra-loi-nhanh-lo-cu`), so re-running the batch does not ask again.
 - **Rework metrics:** fix tickets over agent tickets (by source), rework seconds and their share, hook seconds against the target; the per-ticket target is 180 seconds including review, only to measure and report.
+- **Mandatory work for the reviewing agent:** the three plan checks are a step of their own and cannot be skipped; in a whole-batch review every note carries a `[ticket NN]` label so it is clear which ticket it belongs to.
+- **Correct phase and batch timing:** opening the review phase closes, at the same timestamp, any implement, fix or review-note phase still open for that ticket, so no second is counted twice. When a batch that was already green is reopened (for example to add fix tickets), the idle gap between the green mark and the next phase opening is subtracted from the batch time and reported separately (`greenGapSeconds`, `greenGapCount`).
+- **Configuration checked before a ticket is received:** `tf-lo nhan-ticket` validates the whole repository configuration before it writes anything; a bad configuration exits with the usage-error code and names the field, leaving no worktree, branch or open phase behind.
+- **Readable numbers:** the text output of `tf-lo tong-hop` prints numbers from 1,000 up with a dot as the thousands separator (3832 becomes `3.832`); the JSON output and the metric lines in ticket files keep raw numbers.
 - **Coming from 0.7.0:** batches in progress keep running; see the "Chuyển từ 0.7.0" section of the guide.
 
 New or changed fields in `.claude/ticket-flow.json`:
@@ -260,7 +268,7 @@ Version 0.7.0 sets a target for the whole batch: about 600 seconds from calling 
 - **Tickets split by feature:** one ticket per feature, cutting through all layers; a feature is split only when its parts declare disjoint areas.
 - **Parallel runs, one worktree per ticket:** tickets that do not share an area run at the same time, up to `parallel`; `tf-lo nhan-ticket` (receive) and `tf-lo nop-ticket` (submit) fold the coordinator's separate steps into two commands per ticket.
 - **Two review modes:** a batch with at most `batchReviewThreshold` (3) agent tickets gets one whole-batch review, run alongside the full check; a larger batch is reviewed ticket by ticket in the background.
-- **No target-branch check before tickets are handed out:** version 0.7.0 dropped it; since 0.8.0 the full check runs after merges (see "Right the first time (0.8.0)" below).
+- **No target-branch check before tickets are handed out:** version 0.7.0 dropped it; since 0.8.0 the full check runs after merges (see "Right the first time (0.8.0)" above).
 - **Machine-wide heavy command queue:** `tf-lo xep-hang` makes every session on the machine share `heavySlots` slots for heavy commands; the time a batch spends waiting in the queue appears in the batch summary.
 - **Five new configuration fields:** `batchTargetSeconds` (600), `batchReviewThreshold` (3), `parallel` (1), `heavySlots` (1), `repo.lightCommitGate` (`false`). `parallel` is the number of tickets run at once; `heavySlots` is the number of heavy commands run at once, and the two are independent.
 - **Light commit gate in the target repository:** the commit hook runs a light gate on `ticket/*` branches; the assignment tells the agent to run the related tests and the typecheck once.
