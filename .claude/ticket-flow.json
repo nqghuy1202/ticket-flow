@@ -7,13 +7,21 @@
     "commit": "en"
   },
   "workDir": ".scratch",
-  "parallel": 2,
   "maxFixAttempts": 2,
   "maxFixTickets": 3,
   "maxCriteria": 5,
   "ticketTargetSeconds": 420,
   "silenceThresholdSeconds": 600,
+  "batchTargetSeconds": 600,
+  "batchReviewThreshold": 3,
+  "parallel": 2,
+  "heavySlots": 1,
   "fullCheckTiming": "moi-dot",
+  "typecheckCommand": "",
+  "fullCheckCommands": [],
+  "depDirs": [
+    "node_modules"
+  ],
   "stages": {
     "implementer": {
       "model": "claude-sonnet-5-5",
@@ -32,6 +40,7 @@
   "repo": {
     "commitHook": false,
     "docCoupling": false,
+    "lightCommitGate": false,
     "glossary": null,
     "adrDir": null,
     "webUi": false,
