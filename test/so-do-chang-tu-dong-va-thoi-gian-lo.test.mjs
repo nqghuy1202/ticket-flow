@@ -152,6 +152,19 @@ test('lệnh ghi mốc khác giữ khoảng nghỉ; tệp mốc cũ không có k
   assert.equal(fs.existsSync(path.join(bad, TIMELINE_FILE)), false);
 });
 
+test('lô đã mở lại nhưng chưa xanh lần hai: khoảng nghỉ đang treo không bị trừ, tổng không âm', (t) => {
+  const dir = makeDir(t);
+  greenFlow(dir);
+  ok(['mo-chang', dir, '--ticket', '1', '--chang', 'thuc-hien', '--gio', '25657']);
+  assert.deepEqual(readJson(dir, MARKS_FILE).greenGaps, [{ start: 5657, end: 25657 }]);
+  const j = JSON.parse(ok(['tong-hop', dir, '--json', '--dich', '6500']).stdout);
+  assert.equal(j.batch.batchSeconds, 5657);
+  assert.equal(j.batch.withinTarget, true);
+  assert.equal('greenGapSeconds' in j.batch, false);
+  assert.equal('greenGapCount' in j.batch, false);
+  assert.doesNotMatch(ok(['tong-hop', dir]).stdout, /Khoảng nghỉ sau xanh/);
+});
+
 test('lời lệnh chạy lô, lời lệnh xem kết quả và hướng dẫn nói hai hành vi mới', () => {
   const read = (f) => fs.readFileSync(path.join(PACKAGE_ROOT, f), 'utf8');
   assert.match(read('commands/begin.md'), /mo-chang --chang review` tự đóng/);

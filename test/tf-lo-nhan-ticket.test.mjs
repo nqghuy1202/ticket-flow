@@ -199,3 +199,19 @@ test('lệnh git lỗi lạ: in nguyên phần lỗi của git, thoát khác 0',
   assert.match(r.stdout, /git worktree add/);
   assert.match(r.stdout, /already exists|đã tồn tại/);
 });
+
+test('nhận ticket sau một mốc lô xanh ghi một khoảng nghỉ sau xanh; lần mở chặng sau không ghi thêm', (t) => {
+  const env = setup(t);
+  const tf = (...args) => {
+    const r = spawnSync(process.execPath, [CLI, ...args], { cwd: os.tmpdir(), env: GIT_ENV, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  };
+  tf('bat-dau-lo', env.batch, '--gio', '0');
+  tf('lo-xanh', env.batch, '--gio', '5657');
+  const r = run(env, { extra: ['--gio', '25657'] });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const marksFile = path.join(env.batch, 'moc-lo.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(marksFile, 'utf8')).greenGaps, [{ start: 5657, end: 25657 }]);
+  tf('mo-chang', env.batch, '--ticket', '1', '--chang', 'gop', '--gio', '25700');
+  assert.deepEqual(JSON.parse(fs.readFileSync(marksFile, 'utf8')).greenGaps, [{ start: 5657, end: 25657 }]);
+});
