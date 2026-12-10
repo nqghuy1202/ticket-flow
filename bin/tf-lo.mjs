@@ -31,6 +31,7 @@ import {
   TIMELINE_FILE,
   TURN_FIELDS,
   TIMELINE_PHASE_NAMES,
+  TIMELINE_PHASES,
   addFailure,
   addHang,
   addNote,
@@ -109,6 +110,7 @@ import {
   finishBatchReview,
   startBatchReview,
   updateMarks,
+  recordGreenGap,
   TEST_ENV_ANSWERS,
   STALE_LOT_ANSWERS,
   needsTestEnvQuestion,
@@ -424,11 +426,19 @@ function changePhase(change, verb, { target: dir, values }) {
   const at = resolveAt(values);
   const updated = change(readTimelineFile(dir), { ticket, phase, at }, batchTicketNumbers(dir));
   if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+  // Mở chặng sau một mốc lô xanh: kiểm cả tệp mốc trước khi ghi gì, rồi ghi khoảng nghỉ sau xanh.
+  const gap = change === openPhase ? recordGreenGap(readMarksForWrite(dir), at) : { ok: true, added: false };
+  if (!gap.ok) throw new UsageError(gap.errors.join('; '));
   const file = writeTimelineFile(dir, updated.timeline);
+  if (gap.added) writeMarksFile(dir, gap.marks);
+  const closed = updated.closed ?? [];
+  const closedNames = closed.map((key) => TIMELINE_PHASES.find(([k]) => k === key)[1]);
   return {
     exitCode: 0,
-    json: { ok: true, dir, file, ticket, phase, at },
-    text: `Đã ${verb} chặng ${phase} của ticket ${ticket} tại giờ ${at} (${file}).`,
+    json: { ok: true, dir, file, ticket, phase, at, closed },
+    text:
+      `Đã ${verb} chặng ${phase} của ticket ${ticket} tại giờ ${at} (${file}).` +
+      (closed.length ? ` Đã tự đóng chặng ${closedNames.join(', ')} đang mở của ticket ${ticket} tại giờ ${at}.` : ''),
   };
 }
 
@@ -1786,7 +1796,10 @@ const COMMANDS = {
       if (spans.length === 0 || spans[spans.length - 1].end !== undefined) {
         const opened = openPhase(timeline, { ticket: number, phase: 'thuc-hien', at }, batchTicketNumbers(dir));
         if (!opened.ok) throw new UsageError(opened.errors.join('; '));
+        const gap = recordGreenGap(readMarksForWrite(dir), at);
+        if (!gap.ok) throw new UsageError(gap.errors.join('; '));
         writeTimelineFile(dir, opened.timeline);
+        if (gap.added) writeMarksFile(dir, gap.marks);
       }
 
       const assignment = COMMANDS['giao-viec'].run({

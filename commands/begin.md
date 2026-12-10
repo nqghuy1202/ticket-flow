@@ -54,6 +54,8 @@ Mỗi ticket ghi số đo để `/ticket-flow:review` so với mục tiêu thờ
   - Một chặng mở rồi đóng nhiều lần (làm lại, sửa nhiều lượt) thì công cụ tự cộng dồn. Công cụ từ chối đóng chặng chưa mở, mở chặng đang mở hay ticket không có trong lô: đọc lời báo rồi sửa lệnh, không bỏ qua.
   - Chặng test không có mốc: người điều phối không chạy lệnh test riêng cho từng ticket ở cổng kiểm, nên công cụ ghi 0. Thời gian lượt kiểm đầy đủ cuối lô (bước 5 mục 3), lượt review cả lô (bước 5 mục 2) và các lần chạy lại để truy ticket gây lỗi (bước 5 mục 4) KHÔNG chia vào ticket nào: ghi riêng ở mức lô (mục "Mốc của lô và thời gian lượt kiểm đầy đủ" bên dưới).
   - Lệnh nộp ticket (bước 4) tự đóng chặng thực hiện hay sửa lại đang mở và tự ghi chặng `gop`; người điều phối không gọi `dong-chang` hay `mo-chang` cho hai việc đó.
+  - `mo-chang --chang review` tự đóng, tại cùng giờ, mọi chặng thực hiện, sửa lại hay sửa ghi chú đang mở của CHÍNH ticket đó rồi mới mở review (đầu ra nêu chặng vừa đóng; chặng của ticket khác không bị đụng), nên không gọi `dong-chang` trước. Các chặng khác mở như cũ.
+  - Lần mở chặng đầu tiên sau một mốc lô xanh (`mo-chang` hay `nhan-ticket`) tự ghi một khoảng nghỉ sau xanh vào tệp mốc; khoảng đó bị trừ khỏi tổng thời gian lô, nên lô mở lại để chạy ticket sửa không bị tính cả thời gian đứng chờ người.
 - Lần trượt: NGAY khi một ticket trượt (trước khi gửi sửa lại, bước 6), ghi loại và MỘT dòng lý do tóm tắt, mỗi lần trượt một lần gọi (cùng loại lặp thì gọi lặp):
 
   ```sh
