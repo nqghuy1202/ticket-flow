@@ -116,8 +116,8 @@ test('ví dụ lô mở lại: tổng 6414, nghỉ sau xanh 20000 giây một l�
   assert.equal(j.batch.batchSeconds, 6414);
   assert.equal(j.batch.greenGapSeconds, 20000);
   assert.equal(j.batch.greenGapCount, 1);
-  assert.match(ok(['tong-hop', dir]).stdout, /Khoảng nghỉ sau xanh: 20000 giây trong 1 lần/);
-  assert.match(ok(['tong-hop', dir]).stdout, /Tổng thời gian lô \(theo đồng hồ\): 6414 giây/);
+  assert.match(ok(['tong-hop', dir]).stdout, /Khoảng nghỉ sau xanh: 20\.000 giây trong 1 lần/);
+  assert.match(ok(['tong-hop', dir]).stdout, /Tổng thời gian lô \(theo đồng hồ\): 6\.414 giây/);
 });
 
 test('đích so với số đã trừ; lô không mở lại và xanh hai lần liền như cũ, không dòng nghỉ', (t) => {

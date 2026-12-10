@@ -33,13 +33,17 @@ function ticketText({ status = 'ready-for-agent', facts = '- `src/a.mjs`: `docCa
  * Repo tạm: base/repo (nhánh main, có node_modules không theo dõi), nhánh lô và worktree của nó ở base/repo-worktrees/<f>/lo,
  * thư mục lô ticket ở base/work/<f>/issues có ticket 01.
  */
-function setup(t, { ticket = ticketText(), mainDeps = true, lotBranch = true } = {}) {
+function setup(t, { ticket = ticketText(), mainDeps = true, lotBranch = true, config = null } = {}) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-flow-nhan-')));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const main = path.join(base, 'repo');
   fs.mkdirSync(path.join(main, 'src'), { recursive: true });
   fs.writeFileSync(path.join(main, 'src', 'a.mjs'), 'export function docCau() {}\n');
   fs.writeFileSync(path.join(main, '.gitignore'), 'node_modules\n');
+  if (config !== null) {
+    fs.mkdirSync(path.join(main, '.claude'));
+    fs.writeFileSync(path.join(main, '.claude', 'ticket-flow.json'), config);
+  }
   git(main, 'init', '-q', '-b', 'main');
   git(main, 'add', '.');
   git(main, 'commit', '-q', '-m', 'init');
@@ -214,4 +218,71 @@ test('nhận ticket sau một mốc lô xanh ghi một khoảng nghỉ sau xanh;
   assert.deepEqual(JSON.parse(fs.readFileSync(marksFile, 'utf8')).greenGaps, [{ start: 5657, end: 25657 }]);
   tf('mo-chang', env.batch, '--ticket', '1', '--chang', 'gop', '--gio', '25700');
   assert.deepEqual(JSON.parse(fs.readFileSync(marksFile, 'utf8')).greenGaps, [{ start: 5657, end: 25657 }]);
+});
+
+// ---------------------------------------------------------------------------
+// Cấu hình repo kiểm trước mọi thao tác ghi.
+
+const cfg = (extra) => JSON.stringify({ targetBranch: 'main', ...extra });
+const wtOf = (env) => path.join(env.base, 'repo-worktrees', FEATURE, '01');
+const CONFIG_FILE = (env) => path.join(env.lot, '.claude', 'ticket-flow.json');
+
+for (const [name, config, field] of [
+  ['danh sách thư mục phụ thuộc rỗng', cfg({ depDirs: [] }), 'depDirs'],
+  ['đường dẫn bản đồ hệ thống là chuỗi rỗng', cfg({ repo: { systemMap: '' } }), 'repo.systemMap'],
+  ['tệp cấu hình không phải JSON', '{ không phải json', '(tệp)'],
+]) {
+  test(`cấu hình sai (${name}): thoát 2 nêu tên trường, không worktree, nhánh, chặng hay đổi trạng thái; sửa cấu hình thì nhận được`, (t) => {
+    const env = setup(t, { config });
+    const stateBefore = repoState(env.main);
+    const ticketBefore = fs.readFileSync(env.file, 'utf8');
+    const r = run(env);
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.ok((r.stdout + r.stderr).includes(field), r.stdout + r.stderr);
+    assert.equal(repoState(env.main), stateBefore);
+    assert.ok(!fs.existsSync(wtOf(env)));
+    assert.equal(git(env.main, 'branch', '--list', `ticket/${FEATURE}/01`), '');
+    assert.equal(fs.readFileSync(env.file, 'utf8'), ticketBefore);
+    assert.ok(!fs.existsSync(path.join(env.batch, 'so-do-lo.json')));
+    // Sửa cấu hình (ở cả hai nơi lệnh đọc) rồi nhận lại: như lần đầu.
+    for (const dir of [env.main, env.lot]) fs.writeFileSync(path.join(dir, '.claude', 'ticket-flow.json'), cfg({}));
+    const again = run(env);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.match(fs.readFileSync(env.file, 'utf8'), /Trạng thái: dang-chay/);
+  });
+}
+
+test('cấu hình chỉ sai ở checkout chính (nơi lời giao việc đọc): cũng thoát 2, không tạo gì', (t) => {
+  const env = setup(t, { config: cfg({}) });
+  fs.writeFileSync(path.join(env.main, '.claude', 'ticket-flow.json'), cfg({ depDirs: [] }));
+  const stateBefore = repoState(env.main);
+  const r = run(env);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /depDirs/);
+  assert.equal(repoState(env.main), stateBefore);
+  assert.ok(!fs.existsSync(wtOf(env)));
+});
+
+test('nhận lại ticket đang chạy khi cấu hình đã bị sửa thành sai: thoát 2, không đổi gì', (t) => {
+  const env = setup(t, { config: cfg({}) });
+  assert.equal(run(env).code, 0);
+  fs.writeFileSync(CONFIG_FILE(env), cfg({ depDirs: [] }));
+  const ticketBefore = fs.readFileSync(env.file, 'utf8');
+  const timelineBefore = fs.readFileSync(path.join(env.batch, 'so-do-lo.json'), 'utf8');
+  const stateBefore = repoState(env.main);
+  const r = run(env, { extra: ['--gio', '2000'] });
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(fs.readFileSync(env.file, 'utf8'), ticketBefore);
+  assert.equal(fs.readFileSync(path.join(env.batch, 'so-do-lo.json'), 'utf8'), timelineBefore);
+  assert.equal(repoState(env.main), stateBefore);
+});
+
+test('repo không có tệp cấu hình hay có cấu hình đúng: nhận ticket như thường', (t) => {
+  for (const config of [null, cfg({ depDirs: ['node_modules'] })]) {
+    const env = setup(t, { config });
+    const r = run(env);
+    assert.equal(r.code, 0, `${config}: ${r.stdout}${r.stderr}`);
+    assert.match(fs.readFileSync(env.file, 'utf8'), /Trạng thái: dang-chay/);
+    assert.ok(fs.existsSync(path.join(wtOf(env), 'node_modules')));
+  }
 });

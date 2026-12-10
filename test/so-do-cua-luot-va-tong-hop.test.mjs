@@ -174,16 +174,16 @@ test('tong-hop in trung vị, tổng và số ticket có số của từng số;
   assert.deepEqual(turns.hookSeconds, { count: 1, median: 10, total: 10 });
   const text = run(['tong-hop', dir]).stdout;
   assert.match(text, /lượt gọi công cụ: trung vị 200, tổng 400 \(2 ticket có số\)/);
-  assert.match(text, /token: trung vị 2000000, tổng 4000000 \(2 ticket có số\)/);
+  assert.match(text, /token: trung vị 2\.000\.000, tổng 4\.000\.000 \(2 ticket có số\)/);
   assert.match(text, /giây hook: trung vị 10, tổng 10 \(1 ticket có số\)/);
 });
 
-test('tong-hop: trung vị của số ticket chẵn là trung bình hai giá trị giữa; số lớn in không làm tròn', (t) => {
+test('tong-hop: trung vị của số ticket chẵn là trung bình hai giá trị giữa; số lớn in không làm tròn, có dấu ngăn hàng nghìn', (t) => {
   const dir = makeBatch(t);
   finishWith(dir, 1, ['--token', '5000000001']);
   finishWith(dir, 2, ['--token', '3']);
   const text = run(['tong-hop', dir]).stdout;
-  assert.match(text, /token: trung vị 2500000002, tổng 5000000004 \(2 ticket có số\)/);
+  assert.match(text, /token: trung vị 2\.500\.000\.002, tổng 5\.000\.000\.004 \(2 ticket có số\)/);
 });
 
 // ---------------------------------------------------------------------------

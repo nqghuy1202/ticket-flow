@@ -198,7 +198,7 @@ function findRepoRoot(start) {
 
 /**
  * Cấu hình của repo cho thư mục lô: `--repo`, hoặc repo chứa thư mục lô. Không có tệp cấu hình thì null.
- * Cấu hình sai ở `field` thì ném UsageError.
+ * Cấu hình sai ở `field` thì ném UsageError; không truyền `field` thì mọi lỗi của cấu hình đều ném.
  */
 function readRepoConfig(dir, values, field) {
   const repo = values.repo !== undefined ? values.repo : findRepoRoot(dir);
@@ -208,7 +208,7 @@ function readRepoConfig(dir, values, field) {
   const file = repo === null ? null : path.join(repo, CONFIG_FILE);
   if (file === null || !fs.existsSync(file)) return null;
   const resolved = resolveConfig(fs.readFileSync(file, 'utf8'));
-  const problem = resolved.config ? resolved.errors?.find((e) => e.field === field) : resolved.errors[0];
+  const problem = resolved.config && field !== undefined ? resolved.errors?.find((e) => e.field === field) : resolved.errors?.[0];
   if (problem) throw new UsageError(`cấu hình ${file} sai: ${problem.field}: ${problem.message}`);
   return resolved.config;
 }
@@ -1759,6 +1759,9 @@ const COMMANDS = {
       const at = resolveAt(values);
       const location = ticketLocation({ mainRoot: main, lotDir, feature, number: formatTicketNumber(number) });
       if (location.error) throw new UsageError(location.error);
+      // Cấu hình repo đọc và kiểm toàn bộ trước mọi thao tác ghi: sai thì thoát mã dùng sai, chưa tạo gì.
+      readRepoConfig(lotDir, {});
+      readRepoConfig(lotDir, { repo: main });
 
       const entry = loadBatchFiles(dir)
         .map(({ name, content }) => ({ name, content, ticket: parseTicket(name, content).ticket }))

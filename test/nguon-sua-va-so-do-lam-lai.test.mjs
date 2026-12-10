@@ -165,7 +165,7 @@ test('tong-hop: giây làm lại 3832 và tỉ lệ 42% trên phần làm 9056',
   assert.equal(out.rework.reworkSeconds, 3832);
   assert.equal(out.rework.workSeconds, 9056);
   assert.equal(out.rework.reworkRate, 0.42);
-  assert.match(ok(['tong-hop', dir]).stdout, /Giây làm lại: 3832 giây \(42% phần làm của lô\)\./);
+  assert.match(ok(['tong-hop', dir]).stdout, /Giây làm lại: 3\.832 giây \(42% phần làm của lô\)\./);
 });
 
 test('tong-hop: lô không có ticket sửa thì giây làm lại chỉ gồm các chặng sửa lại của ticket thường', (t) => {

@@ -319,7 +319,7 @@ test('lệnh bat-dau-phien mẫu đóng chặng còn mở của phiên trước,
   assert.match(again.out, /Không có gì đang mở/);
   assert.match(tf(`giay-chang "${lot}" --ticket 02`).out, /gián đoạn: 3000 \(1 lần/);
   // Phần tổng hợp của lô nêu gián đoạn riêng.
-  assert.match(tf(`tong-hop "${lot}"`).out, /Phần gián đoạn: 3000 giây; số lần lô bị ngắt: 1\./);
+  assert.match(tf(`tong-hop "${lot}"`).out, /Phần gián đoạn: 3\.000 giây; số lần lô bị ngắt: 1\./);
 });
 
 test('số đo của ticket bị ngắt thấp hơn thực tế: phần việc sau mốc cuối cùng trên đĩa bị tính vào gián đoạn, đúng như hướng dẫn nói', (t) => {
