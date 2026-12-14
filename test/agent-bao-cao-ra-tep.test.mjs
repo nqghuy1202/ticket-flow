@@ -50,6 +50,8 @@ test('agent review chỉ được ghi hai thứ: tệp báo cáo và việc ngo�
   assert.match(s, /`ghi-ngoai-muc-tieu`/);
   assert.match(s, /đủ đường dẫn tới tệp công cụ như lời giao việc nêu/);
   assert.match(s, /vẫn không sửa code/);
+  assert.match(s, /thư mục cha của thư mục `bao-cao`[^\n]*KHÔNG phải worktree/);
+  assert.doesNotMatch(rev, /ghi-ngoai-muc-tieu <thư-mục-lô>/);
 });
 
 test('agent review soát phạm vi theo thẻ mục tiêu: "Ngoài phạm vi" và tệp ngoài kế hoạch là lý do trượt, việc đáng làm ghi ngoài mục tiêu', () => {
