@@ -815,7 +815,12 @@ const COMMANDS = {
     run({ target: dir, values }) {
       const { maxCriteria } = resolveMaxCriteria(dir, values);
       const maxTickets = resolveMaxTickets(dir, values);
-      const batch = readBatch(loadBatchFiles(dir), { maxCriteria, maxTickets, goalCard: loadGoalCard(dir) });
+      // Luật lệnh bù: chỉ đọc ba trường của cổng nhẹ (cấu hình hỏng ở ba trường này hay không đọc được thì UsageError như lệnh-con khác).
+      const gateField = (field) => readRepoConfig(dir, values, field);
+      const gateConfig = ['repo.lightCommitGate', 'repo.hookChecks', 'fullCheckCommands'].map(gateField).find((c) => c !== null) ?? null;
+      const lightGate = gateConfig === null ? undefined
+        : { lightCommitGate: gateConfig.repo?.lightCommitGate === true, hookChecks: gateConfig.repo?.hookChecks ?? [], fullCheckCommands: gateConfig.fullCheckCommands ?? [] };
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria, maxTickets, goalCard: loadGoalCard(dir), lightGate });
       return {
         exitCode: batch.ok ? 0 : 1,
         json: { ok: batch.ok, dir, goalCodes: batch.goalCodes, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
@@ -2145,6 +2150,9 @@ const COMMANDS = {
       '--chi-kiem: chỉ kiểm commit và cây sạch (cho lô review từng ticket), trả thieu-commit hay con-thay-doi như trên (cùng mã thoát) hoặc du-dieu-kien (thoát 0), không gộp, không đổi nhánh lô, không ghi gì vào tệp số đo. ' +
       'Sau khi thấy commit mới: worktree chỉ bẩn vì tệp khớp generatedFilePatterns của cấu hình (ở --checkout-chinh) thì trả chúng về như cũ rồi kiểm tiếp; còn tệp khác thì con-thay-doi như trên. ' +
       'Rồi kiểm khi nộp: submitTestCommand với các tệp test kê trong kế hoạch và vùng ảnh hưởng của ticket, submitLintCommand với các tệp ticket đã đổi so với nhánh lô (bỏ tệp đã xoá), chạy ở worktree của ticket, dạng danh sách tham số. ' +
+      'Bộ test tích luỹ: sau tệp test của ticket đang nộp, thêm tệp test (cùng hai nguồn) của mọi ticket khác đã có điểm gộp trong tệp mốc lô, theo thứ tự gộp, bỏ trùng; ' +
+      'tệp của ticket trước không có trong worktree thì bỏ qua, tệp thoát ngoài worktree bị từ chối; kết quả nêu tổng số tệp và số tệp của ticket trước (JSON "submitCheck.test": "earlierFiles", "earlierTickets"), ' +
+      'và khi đỏ ở tệp của ticket trước thì lý do nêu số ticket đó. ' +
       'Phần nào thoát khác 0, không chạy được, hay tệp test thiếu hoặc thoát ngoài worktree thì kiem-khi-nop-do (thoát 8, in phần cuối đầu ra, ghi MỘT lần trượt loại test, không gộp). Trường lệnh trống hay ticket không kê tệp test thì bỏ phần đó, kết quả ghi rõ ("submitCheck", "notChecked"). Thời gian kiểm nằm trong chặng đang mở. ' +
       'Giờ như lệnh-con mo-chang. JSON: "ok", "result", "ticket", "commit" (điểm gộp), "fastForward", "files" (xung đột), "output" (hook), "submitCheck".',
     options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'chi-kiem': { type: 'boolean', default: false }, gio: { type: 'string' } },
@@ -2240,8 +2248,13 @@ const COMMANDS = {
           `Ticket ${name} còn thay đổi chưa commit hay tệp chưa theo dõi trong ${location.worktree}: ${list}. Không gộp.`);
       }
 
-      const planned = loadBatchFiles(dir).map(({ name: n, content }) => parseTicket(n, content).ticket).find((t) => t.number === number);
-      const testFiles = [...new Set([...(planned?.plan?.testFiles ?? []), ...(planned?.impact?.testFiles ?? [])])];
+      const parsedTickets = loadBatchFiles(dir).map(({ name: n, content }) => parseTicket(n, content).ticket);
+      const planned = parsedTickets.find((t) => t.number === number);
+      const testFilesOf = (t) => [...new Set([...(t?.plan?.testFiles ?? []), ...(t?.impact?.testFiles ?? [])])];
+      const testFiles = testFilesOf(planned);
+      // Bộ test tích luỹ: tệp test của mọi ticket khác đã có điểm gộp trong tệp mốc, theo thứ tự gộp (tệp mốc chưa có hay hỏng thì chỉ tệp của ticket đang nộp).
+      const mergedBefore = [...new Set((readMarksFile(dir).marks?.merges ?? []).map((m) => m.ticket))].filter((n) => n !== number);
+      const earlierTests = mergedBefore.map((n) => ({ ticket: n, files: testFilesOf(parsedTickets.find((t) => t.number === n)) }));
       // Tệp đổi ngoài kế hoạch: ghi vào thư mục lô cho lời giao review đọc, không chặn nộp (kể cả --chi-kiem).
       let outside = null;
       const changedNow = changedFiles(location.worktree, location.lotBranch, location.branch);
@@ -2255,6 +2268,7 @@ const COMMANDS = {
         testCommand: configured('submitTestCommand'),
         lintCommand: configured('submitLintCommand'),
         testFiles,
+        earlierTests,
         changed: () => changedFiles(location.worktree, location.lotBranch, location.branch),
       });
       const notChecked = ['test', 'lint'].map((p) => submit.parts[p]).filter((p) => p.status === 'khong-kiem').map((p) => p.note);

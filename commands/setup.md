@@ -90,13 +90,13 @@ Gom thành một lượt hỏi ngắn, mỗi câu có đề xuất sẵn. Chỉ 
     Để trống thì không cần `--set`. Cả bốn trường luôn được trình trong bản cấu hình ở bước 4 để người dùng duyệt.
 14. Ba trường của lượt kiểm, giá trị dò được nằm sẵn trong `config` và `evidence` của bản đề xuất; nêu từng giá trị dò được cùng nguồn rồi hỏi giữ hay đổi (giá trị cũ trong cấu hình thắng giá trị dò được; dò không chắc thì để trống):
     - `typecheckCommand`: lệnh typecheck của repo (chuỗi), để `""` nếu repo không có. Đổi thì `--set 'typecheckCommand=npm run check'`.
-    - `fullCheckCommands`: danh sách lệnh của lượt kiểm đầy đủ (lint, typecheck, test), để `[]` thì lượt kiểm dùng lệnh test cộng lệnh kiểm của hook. Đổi thì `--set 'fullCheckCommands=["npm run lint","npm test"]'`.
+    - `fullCheckCommands`: danh sách lệnh của lượt kiểm đầy đủ (lint, typecheck, test), để `[]` thì lượt kiểm dùng lệnh test cộng lệnh kiểm của hook. Đổi thì `--set 'fullCheckCommands=["npm run lint","npm test"]'`. Khi `repo.lightCommitGate` bật (hay sắp bật) mà `fullCheckCommands` không trống và thiếu lệnh nào của `repo.hookChecks` (so sau khi bỏ khoảng trắng đầu cuối), đề xuất bổ sung đúng các lệnh thiếu vào bản cấu hình trình duyệt, vì lệnh kiểm lô (`kiem`) báo lỗi `thieu-lenh-bu` và lô không chạy khi còn thiếu; `[]` thì không thiếu gì.
     - `depDirs`: thư mục phụ thuộc cần có trong worktree, luôn gồm thư mục ở gốc (đường dẫn tương đối, nằm trong repo). Đổi thì `--set 'depDirs=["node_modules","api/node_modules"]'`.
 
     Cả ba luôn được trình trong bản cấu hình ở bước 4 để người dùng duyệt.
 15. Thời điểm lượt kiểm đầy đủ (`fullCheckTiming`, mặc định `moi-dot`): nêu giá trị đang áp dụng và đề xuất giữ. `moi-dot` là chạy lượt kiểm đầy đủ sau mỗi lần một ticket gộp (lỗi hiện sớm, thủ phạm hẹp); `cuoi-lo` là chạy đúng một lần khi mọi ticket đã gộp (ít lượt hơn, nhanh hơn nhưng lỗi hiện muộn). Trường có tác dụng: lệnh chạy lô đọc nó để quyết lúc kiểm. Đổi thì `--set fullCheckTiming=cuoi-lo`.
 16. Ba trường của kiểm khi nộp ticket; dò được từ script và tệp khai của repo thì đề xuất, không chắc thì để trống (không đoán), và nêu nguồn dò:
-    - `submitTestCommand`: lệnh chạy test theo danh sách tệp (lệnh nhận danh sách tệp nối vào sau), vd `--set 'submitTestCommand=node --test'`; để `""` nếu không có.
+    - `submitTestCommand`: lệnh chạy test theo danh sách tệp (lệnh nhận danh sách tệp nối vào sau), vd `--set 'submitTestCommand=node --test'`; để `""` nếu không có. Nói rõ khi hỏi: để trống thì cổng nộp của ticket không chạy được test nào, kể cả bộ test tích luỹ (tệp test của mọi ticket đã gộp trước trong lô), nên ticket sau làm hỏng ticket trước sẽ không bị chặn lúc nộp.
     - `submitLintCommand`: lệnh lint theo danh sách tệp (nhận danh sách tệp nối vào sau), vd `--set 'submitLintCommand=npx eslint'`; để `""` nếu không có.
     - `generatedFilePatterns`: danh sách mẫu tên tệp do hook hay công cụ sinh ra (không thuộc ticket), vd `--set 'generatedFilePatterns=["*.tsbuildinfo","dist/"]'`; để `[]` nếu không có.
 
