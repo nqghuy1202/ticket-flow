@@ -1,7 +1,7 @@
 // Số đo ký tự công cụ in ra: hàm thuần (dòng nhật ký, gom phiên, trung bình) và công cụ thật trên lô tạm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,4 +105,24 @@ test('lỗi ghi nhật ký (đường dẫn nhật ký là thư mục) không đ
   const r = run(['kiem', dir]);
   assert.equal(r.code, 0);
   assert.match(r.stdout, /01/);
+});
+
+test('nhiều tiến trình cùng thêm dòng nhật ký: đúng N dòng trọn vẹn, tổng ký tự bằng tổng độ dài đầu ra', async (t) => {
+  const dir = makeLot(t, true);
+  const N = 16;
+  const runs = Array.from({ length: N }, () => new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, 'kiem', dir], { cwd: os.tmpdir() });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.on('close', (code) => resolve({ code, out }));
+  }));
+  const results = await Promise.all(runs);
+  assert.ok(results.every((r) => r.code === 0));
+  const raw = fs.readFileSync(path.join(dir, CHARS_LOG_FILE), 'utf8');
+  const lines = raw.split('\n').filter((l) => l !== '');
+  assert.equal(lines.length, N);
+  for (const l of lines) assert.doesNotThrow(() => JSON.parse(l));
+  const entries = parseCharLog(raw);
+  assert.equal(entries.filter((e) => e.event === 'in').length, N);
+  assert.equal(entries.reduce((n, e) => n + e.chars, 0), results.reduce((n, r) => n + r.out.length, 0));
 });
