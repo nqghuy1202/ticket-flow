@@ -50,6 +50,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" frontier <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu <thư mục lô> --json
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" doc-ngoai-muc-tieu <thư mục lô> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" giay-chang <thư mục lô> --ticket <NN> --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-xem <thư mục lô> --lo <tính-năng> --vai-tro them --json
 node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" su-kien-xem <thư mục lô> --lo <tính-năng> --vai-tro du-xac-nhan --json
@@ -74,6 +75,12 @@ Mục kết quả: chỉ đọc đúng các dòng từ `result.start` tới trư
 - `notes` (cùng cấp `summary`): danh sách "Ghi chú đáng thành ticket", mỗi mục có `ticket` và `note`: các ghi chú "để sau" của review đã ghi bằng công cụ; danh sách rỗng ghi "không có".
 - `marks.fullChecks` (khoá `marks`, cùng cấp `summary`): các lượt kiểm sau gộp theo thứ tự chạy, mỗi lượt có `result` (`xanh` hay `do`), `seconds`, `commit` (điểm được kiểm) và `tickets` (các ticket lượt đó phủ; lượt không ghi thông tin phủ thì thiếu hai khoá này: ghi "không ghi ticket phủ", không đoán). `marks` là `null` khi chưa có tệp mốc.
 - `turns` (cùng cấp `summary`): bốn số đo của lượt agent, mỗi số là `{ count, median, total }` với khoá `toolCalls` (lượt gọi công cụ), `tokens`, `commits` và `hookSeconds` (giây hook): trung vị và tổng của lô, `count` là số ticket có số. `median` và `total` là `null` (count 0) là chưa ticket nào có số: ghi "chưa có".
+
+Thẻ mục tiêu của lô: tệp `muc-tieu.md` nằm ở thư mục cha của thư mục lô (cùng chỗ với spec), đọc nguyên văn bằng công cụ đọc tệp (chỉ đọc; không sửa thẻ, không ghi dấu duyệt). Mã mục tiêu của thẻ là khoá `goalCodes` của `kiem`, và dòng "Phục vụ" của từng ticket là khoá `serves` của `tickets[]` trong `kiem`; không tự suy mã hay dòng phục vụ từ markdown. Không có tệp thẻ (và `goalCodes` rỗng hay thiếu) là lô không có thẻ mục tiêu.
+
+`doc-ngoai-muc-tieu` (chỉ đọc): danh sách việc ngoài mục tiêu của lô, đã ghi trong tệp `ngoai-muc-tieu.md` ở thư mục lô. Đầu ra JSON `entries[]`, mỗi mục có `source` (nguồn: review, vòng thử, agent thực hiện hay người điều phối), `ticket` (số ticket liên quan, `null` khi không có) và `text` (một dòng mô tả). Chưa có tệp thì `entries` rỗng (thoát 0). Lệnh này không ghi gì; lệnh xem kết quả không bao giờ ghi vào danh sách đó.
+
+`charSessions` (khoá của `tong-hop`, cùng cấp `summary`): số ký tự công cụ đã in cho phiên chính, mỗi phần tử một phiên làm việc của lô có `session` (số thứ tự phiên), `chars` (tổng ký tự), `passed` (số ticket đạt trong phiên) và `average` (trung bình mỗi ticket, làm tròn xuống, `null` khi phiên chưa có ticket đạt: ghi "chưa có trung bình"). Danh sách rỗng là lô chưa có nhật ký ký tự.
 
 `giay-chang` (chỉ đọc; chạy một lần cho mỗi ticket cần báo, `<NN>` là số ticket): nguồn của bốn số đo lượt và của lần nhắc, lần đánh dấu từng ticket. Khoá `turns` có `toolCalls`, `tokens`, `commits`, `hookSeconds` (số nguyên, in không làm tròn; số chưa ghi là `null` hay thiếu khoá: ghi "chưa có", không đọc thành 0); khoá `stuck` có `nudges` (số lần nhắc) và `flags` (số lần đánh dấu cho người), `null` là ticket không bị nhắc hay đánh dấu lần nào: ghi 0 lần nhắc, 0 lần đánh dấu. Ticket thiếu tệp số đo thì lệnh báo lỗi hay không có số: ghi "chưa có".
 
@@ -189,19 +196,27 @@ Viết báo cáo theo đúng thứ tự dưới đây:
    - **sự kiện gỡ** trong lô (`--vai-tro go`), kèm ticket gỡ (`removedBy`) và `reason`.
 
    Danh sách nào rỗng thì ghi "không có". Đây là điều gói đã học để người dùng duyệt; lệnh này không sửa hay gỡ sự kiện nào.
-5. **Kết quả vòng thử** (từ `bao-cao-thu`, không tự đếm, không đoán; luôn là của cả lô, kể cả khi người dùng chỉ hỏi một ticket). Phải hiện đủ:
+5. **Đối chiếu mục tiêu** (từ thẻ `muc-tieu.md`, `goalCodes` và `serves` của `kiem`, bước 3; luôn là của cả lô, kể cả khi người dùng chỉ hỏi một ticket): trả lời câu "lô có làm đúng việc ban đầu không". Lô không có thẻ mục tiêu thì mục này ghi đúng một câu "lô không có thẻ mục tiêu" và không viết gì thêm. Lô có thẻ thì mỗi dòng mục tiêu của thẻ (mỗi mã M1, M2, … trong mục "Làm gì") có đúng một kết luận thuộc đúng ba loại:
+   - **đạt**: nêu số các ticket đã đạt (`status` là `dat`) có `serves` chứa mã đó, kèm bằng chứng đã xem (thay đổi thật trên nhánh lô ở bước 4, tệp hay kết quả test của ticket); ticket đạt có dòng phục vụ mã đó nhưng không có bằng chứng nào đã xem thì không kết luận đạt;
+   - **chưa đạt**: nêu ticket chưa đạt (hỏng, bị chặn, đang chạy hay chưa chạy) có dòng phục vụ mã đó, hoặc nêu phần còn thiếu của mục tiêu (mã không ticket nào phục vụ cũng là chưa đạt);
+   - **không kiểm được**: nêu lý do (vd phần kiểm cần chạy thật mà lệnh này chỉ đọc, nhánh lô không có, lô có lỗi nên không đọc được `kiem`).
+
+   Mục "Kết quả mong muốn" của thẻ (các dòng (a), (b), …) được đối chiếu từng dòng theo cùng ba loại, mỗi dòng một kết luận kèm ticket hay bằng chứng đã xem. Không tự thêm hay sửa dòng của thẻ, không đổi mã; thẻ sai dạng hay không đọc được thì ghi vào "Không kiểm được" và không đoán.
+6. **Việc ngoài mục tiêu** (từ `doc-ngoai-muc-tieu`, bước 3, dưới đề mục riêng): liệt kê từng mục `entries` kèm nguồn (`source`), số ticket liên quan (`ticket`, bỏ qua khi `null`) và mô tả (`text`); danh sách rỗng ghi "không có". Kèm câu nhắc: đây là ứng viên cho lô sau, không phải việc dở của lô này. Lệnh này không chuyển mục nào thành ticket và không ghi vào danh sách.
+7. **Số đo ký tự theo phiên** (từ `charSessions` của `tong-hop`, bước 3, không tự cộng): mỗi phiên một dòng gồm `session`, `chars` (tổng ký tự), `passed` (số ticket đạt) và `average` (trung bình mỗi ticket; `null` ghi "chưa có trung bình"); danh sách rỗng hay lô có lỗi nên không tính được thì ghi "chưa có". Kèm câu: số này không gồm báo cáo của agent và lời lệnh, chỉ dùng để so giữa các lô.
+8. **Kết quả vòng thử** (từ `bao-cao-thu`, không tự đếm, không đoán; luôn là của cả lô, kể cả khi người dùng chỉ hỏi một ticket). Phải hiện đủ:
    - **số kịch bản đạt, hỏng, chưa thử** (`counts.dat`, `counts.hong`, `counts.chuaThu`, kèm `counts.total`);
    - **lỗi còn mở** (`openErrors`): mỗi mã lỗi nêu các kịch bản đang hỏng vì nó và **ticket sửa đã xử lý** nó (`fixTickets`; rỗng thì ghi chưa có ticket sửa), kèm số ticket sửa so với `maxFixTickets` và ghi rõ khi `limitReached`; không còn lỗi mở thì nói không còn;
    - **lỗi có sẵn hoặc không rõ nguồn** (`preExisting`): nêu riêng, ghi rõ nguồn là có sẵn hay không rõ, và nói chúng không tính vào lỗi còn mở;
    - **lý do vòng thử dừng sớm** nếu đọc ra được theo cách đã nêu ở bước 3 (chạm giới hạn ticket sửa, kịch bản chưa thử kèm lý do, vòng thử chưa ghi xong); không đọc ra thì nói rõ không đọc ra lý do, không đoán;
    - lô không có báo cáo thử (`hasReport` là `false`): ghi "chưa có" cho cả phần này; báo cáo thử hỏng (`bao-cao-thu` thoát 2) hay lô có lỗi (thoát 1): ghi lý do không có số và không điền số nào.
-6. **Nhận định code thật** (bước 5), theo từng ticket.
-7. **Thư mục làm việc** (bước 6).
-8. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
-9. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
+9. **Nhận định code thật** (bước 5), theo từng ticket.
+10. **Thư mục làm việc** (bước 6).
+11. **Ghi chú không chặn:** gom các ghi chú không chặn trong `Nhận xét review` của mọi ticket (ticket đạt vẫn có thể kèm ghi chú), ghi rõ ticket nào.
+12. **Đã kiểm / Không kiểm được:** hai danh sách riêng.
    - Đã kiểm: những gì đã đọc và đối chiếu thật (CLI, nhánh, commit, tệp).
    - Không kiểm được: những gì lệnh này không làm hoặc không đọc được, và lý do. Luôn có dòng: không chạy lại lệnh test (lệnh chỉ đọc), kết quả test là theo mục kết quả của ticket. Thêm các chỗ thiếu: nhánh lô không có, lô có lỗi nên không tính frontier và `tong-hop`, cũng không tính `bao-cao-thu`, lô không có báo cáo thử hoặc báo cáo thử hỏng (kết quả vòng thử là "chưa có"), mức suy luận không đọc được, ticket đang chạy chưa có thay đổi.
-10. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
+13. **Bước tiếp theo** (bước 8), dòng cuối cùng của câu trả lời.
 
 ## Bước 8: dòng "Bước tiếp theo"
 

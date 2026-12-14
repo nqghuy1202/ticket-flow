@@ -143,15 +143,17 @@ test('hướng dẫn nói rõ gói chỉ đo và báo chứ không hứa không 
 
 // ---------- Tiêu chí 3: phiên bản ----------
 
-test('bản kê gói, dòng phiên bản của README (tiếng Việt và tiếng Anh) cùng là 0.8.0', () => {
+// Từ bản 0.9.0 số phiên bản cụ thể do tai-lieu-ban-0-9-0 khoá; ở đây chỉ giữ ý: ba nơi khớp nhau và không cũ hơn 0.8.0.
+test('bản kê gói, dòng phiên bản của README (tiếng Việt và tiếng Anh) khớp nhau và không cũ hơn 0.8.0', () => {
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
-  assert.equal(manifest.version, '0.8.0');
+  const [major, minor] = manifest.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 8, `phiên bản ${manifest.version} cũ hơn 0.8.0`);
   const vi = readme.split('\n').find((l) => l.startsWith('**Phiên bản hiện tại:**'));
-  assert.match(vi ?? '', /^\*\*Phiên bản hiện tại:\*\* 0\.8\.0 /);
+  assert.ok((vi ?? '').startsWith(`**Phiên bản hiện tại:** ${manifest.version} `), `dòng tiếng Việt lệch bản kê (${manifest.version})`);
   const en = readme.split('\n').find((l) => l.startsWith('**Current version:**'));
-  assert.match(en ?? '', /^\*\*Current version:\*\* 0\.8\.0 /);
+  assert.ok((en ?? '').startsWith(`**Current version:** ${manifest.version} `), `dòng tiếng Anh lệch bản kê (${manifest.version})`);
   const market = JSON.parse(read('.claude-plugin/marketplace.json'));
-  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, '0.8.0');
+  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, manifest.version);
 });
 
 // ---------- Tiêu chí 4: bảng cấu hình khớp công cụ cấu hình ----------
@@ -283,7 +285,7 @@ test('bản đồ hệ thống mô tả luồng 0.8.0 ở các vùng đã đổi
   assert.match(area('Lệnh').description, /sửa ghi chú/);
   assert.match(area('Agent').description, /lệch kế hoạch/);
   assert.match(area('Skill').description, /nguồn sửa/);
-  assert.match(area('Tài liệu').description, /luồng 0\.8\.0/);
+  assert.match(area('Tài liệu').description, /luồng 0\.[89]\.0/);
   assert.match(area('Tài liệu').description, /chuyển từ 0\.7\.0/);
   for (const a of areas) for (const f of a.mainFiles ?? []) assert.ok(fs.existsSync(path.join(PACKAGE_ROOT, f)), `${a.name}: tệp chính ${f} không có`);
 });

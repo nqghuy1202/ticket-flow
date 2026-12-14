@@ -23,6 +23,8 @@ Từ bản 0.7 gói đặt đích cho cả lô: một lô cỡ hai chức năng 
 
 Từ bản 0.8 gói nhắm làm đúng ngay lượt đầu: phần suy nghĩ dời lên lúc viết ticket (ba mục mới của ticket và dòng nguồn sửa, mục "Ba mục mới của ticket và nguồn sửa"), công cụ kiểm kế hoạch còn khớp code lúc nhận ticket (mục "Kiểm kế hoạch lúc nhận ticket"), mỗi ticket qua hai lớp kiểm là kiểm khi nộp và kiểm đầy đủ sau gộp có gom nhóm và tìm thủ phạm (mục "Hai lớp kiểm của mỗi ticket"), ghi chú của review được sửa ngay hoặc gom lại để chọn một lần (mục "Ghi chú của review"), lệnh chạy lô hỏi hai câu một lần (mục "Hai câu hỏi một lần của lệnh chạy lô") và tổng kết lô đo việc làm lại (mục "Số đo làm lại và đích 180 giây"). Gói không hứa không lỗi (mục "Gói không hứa không lỗi"). Đang dùng bản 0.7.0 thì đọc mục "Chuyển từ 0.7.0".
 
+Từ bản 0.9 gói giữ lô bám mục tiêu và giữ context phiên điều phối sạch: thẻ mục tiêu được duyệt và khoá, mỗi ticket khai dòng phục vụ, việc ngoài mục tiêu ghi riêng, lời giao và báo cáo của agent đi qua tệp, log lượt kiểm nằm trong tệp, lô có mốc nghỉ sạch, và `/ticket-flow:review` đối chiếu từng dòng mục tiêu kèm số đo ký tự (mục "Giữ mục tiêu và context sạch (bản 0.9.0)"). Đang dùng bản 0.8.0 thì đọc mục "Chuyển từ 0.8.0".
+
 ## 1. Thiết lập một dự án
 
 Mở Claude Code ở gốc repo đích rồi gõ `/ticket-flow:setup`. Lệnh:
@@ -78,6 +80,8 @@ Cấu hình cũ thiếu các trường mới vẫn đọc được và nhận m�
 ## 2. Chặng suy nghĩ: start, to-spec, to-tickets
 
 `/ticket-flow:start` tóm tắt yêu cầu thành ba dòng (chỗ bạn chưa nói ghi "chưa rõ"), kiểm repo đã có cấu hình chưa, rồi grill theo vòng: mỗi câu có đề xuất sẵn, câu nào đọc code trả lời được thì AI tự đọc. Mỗi lượt làm đúng một bước rồi dừng, kết bằng dòng `Bước tiếp theo: …`. Gọi lại `/ticket-flow:start` không kèm gì để đi tiếp giữa chừng; lệnh tự nhận ra bạn đang ở bước nào (chưa grill, đã có spec, đã có ticket, lô đã chạy).
+
+Từ bản 0.9.0, grill kết thúc bằng thẻ mục tiêu: lệnh ghi `muc-tieu.md`, bạn duyệt, rồi gọi `tf-lo duyet-muc-tieu` để khoá thẻ trước khi sang spec hay ticket (mục "Giữ mục tiêu và context sạch (bản 0.9.0)"). Mỗi vòng grill in lại thẻ đang chốt và đánh dấu câu hỏi mở thêm việc ngoài mục tiêu; ràng buộc viết spec và ticket lấy lại được bằng `tf-lo rang-buoc-viet-ticket` nên không mất khi hội thoại bị nén.
 
 Khi grill xong, gõ `/ticket-flow:to-spec` để viết spec, duyệt, rồi `/ticket-flow:to-tickets` để chia ticket. `to-tickets` trình danh sách ticket đề xuất (tiêu đề, bị chặn bởi, việc mang lại) để bạn chỉnh độ mịn và thứ tự chặn trước khi ghi tệp. Tệp nằm ở:
 
@@ -183,7 +187,7 @@ Muốn sửa ticket sau khi lô chạy thì sửa phần mô tả, tiêu chí; �
 /ticket-flow:begin .scratch/xuat-csv/issues
 ```
 
-Một tham số, tuỳ chọn: thư mục lô (bỏ trống thì lấy lô có tệp ticket sửa gần nhất). Số ticket chạy cùng lúc lấy từ `parallel` của cấu hình (mục "Chạy song song, mỗi ticket một worktree"). Phiên của bạn là người điều phối: nó không tự viết code của ticket.
+Một tham số, tuỳ chọn: thư mục lô (bỏ trống thì lấy lô có tệp ticket sửa gần nhất). Số ticket chạy cùng lúc lấy từ `parallel` của cấu hình (mục "Chạy song song, mỗi ticket một worktree"). Phiên của bạn là người điều phối: nó không tự viết code của ticket. Từ bản 0.9.0 người điều phối chỉ chuyển đường dẫn và vài dòng tóm tắt: lời giao việc và báo cáo của agent nằm trong tệp, đầu ra lượt kiểm đầy đủ nằm trong tệp log, và sau mỗi `cleanBreakEvery` ticket đạt có mốc nghỉ sạch để bạn xoá context rồi gọi lại lệnh (mục "Giữ mục tiêu và context sạch (bản 0.9.0)").
 
 **Kiểm trước khi chạy.** Thư mục phải là repo git, có cấu hình, nhánh đích phải tồn tại, lô không có lỗi (thiếu tiêu chí, chặn tới số không có, vòng phụ thuộc, ticket loại `logic` thiếu `## Ví dụ đã chốt`). Thiếu một trong các điều này thì dừng, không chạy ticket nào. Lô có ticket vượt `maxCriteria` tiêu chí chỉ bị cảnh báo. Lệnh test và `repo.hookChecks` đều trống thì hỏi bạn có đi tiếp chỉ với review không (không có lượt kiểm đầy đủ). Rồi nhắc giữ máy thức và ghi mốc bắt đầu lô.
 
@@ -246,12 +250,15 @@ Lệnh chỉ đọc: không sửa tệp, không commit, không gộp, không ch�
 2. **Bảng từng ticket:** trạng thái, test xanh hay đỏ, số lần sửa, nhận xét review, model, lý do khi hỏng hay bị chặn. Ô không có dữ liệu ghi "chưa có".
 3. **Bảng thời gian từng ticket:** số giây của từng chặng (thực hiện, test, review, gộp, sửa lại, sửa ghi chú), tổng, số lần trượt kèm loại lý do. Số lấy nguyên từ `tf-lo tong-hop`, thiếu thì ghi "chưa có".
 4. **Tổng hợp của lô:** thời gian trung bình và trung vị mỗi ticket, tỉ lệ đạt ngay lượt đầu, số lần trượt theo loại, các lý do trượt nhóm theo loại (mục "Lý do trượt và chỗ xem lý do"), ticket chưa có số đo; luôn so với mục tiêu thời gian của ticket (mặc định 180 giây, gồm cả review; mục "Số đo làm lại và đích 180 giây") và của cả lô (mục "Số đo và mục tiêu 600 giây"), kèm trung vị và tổng của bốn số đo lượt agent (mục "Số đo của lượt agent"). Ngay dưới đó là đoạn **Số đo cả lô**: tổng thời gian lô, phần làm, chờ, tạm dừng, gián đoạn cùng số lần lô bị ngắt, thời gian các lượt kiểm đầy đủ và các ticket vượt mục tiêu (đọc ở mục "Số đo mới của lô"). Số nào chưa có ghi "không có", không điền 0. Từ bản 0.8 phần tổng hợp thêm số đo làm lại (số ticket sửa trên tổng ticket cho agent, chia theo nguồn, giây làm lại và tỉ lệ, giây hook so với đích) và danh sách "Ghi chú đáng thành ticket" (mục "Số đo làm lại và đích 180 giây" và mục "Ghi chú của review").
-5. **Kết quả vòng thử:** lấy nguyên từ `bao-cao-thu`, luôn của cả lô, không tự đếm: số kịch bản đạt, hỏng, chưa thử; lỗi còn mở kèm ticket sửa đã xử lý và số ticket sửa so với `maxFixTickets` (ghi rõ khi chạm giới hạn); lỗi có sẵn hoặc không rõ nguồn nêu riêng và không tính vào lỗi còn mở; lý do vòng thử dừng sớm nếu đọc ra được. Lô không có báo cáo thử thì ghi "chưa có", không điền số nào.
-6. **Nhận định code thật:** lệnh xem chính thay đổi trên nhánh lô (diff ba chấm so với nhánh đích, từng commit gộp), không tin báo cáo trong tệp ticket; nói thay đổi có đúng phạm vi ticket không, test có kiểm hành vi thật không, có thay đổi lạ không (hook bị sửa, test bị xoá, tệp bí mật…).
-7. **Thư mục làm việc:** thay đổi trong checkout chính ngoài tệp ticket là thay đổi lạ.
-8. **Ghi chú không chặn** của review, gom theo ticket.
-9. **Đã kiểm / Không kiểm được:** phần "Không kiểm được" là chỗ bạn phải tự xem; luôn có dòng nói lệnh không chạy lại test.
-10. **Bước tiếp theo:** một dòng, theo thứ tự ưu tiên:
+5. **Đối chiếu mục tiêu:** trả lời câu "lô có làm đúng việc ban đầu không". Mỗi dòng mục tiêu của thẻ (M1, M2, …) có đúng một kết luận: **đạt** (kèm số các ticket đã đạt có dòng `Phục vụ` mã đó và bằng chứng lệnh đã xem), **chưa đạt** (nêu ticket chưa đạt hoặc phần còn thiếu) hoặc **không kiểm được** (nêu lý do). Mục "Kết quả mong muốn" của thẻ được đối chiếu từng dòng theo cùng ba loại. Lô không có thẻ thì mục này chỉ có một câu "lô không có thẻ mục tiêu".
+6. **Việc ngoài mục tiêu:** danh sách đọc bằng `tf-lo doc-ngoai-muc-tieu`, dưới đề mục riêng, kèm câu nhắc đây là ứng viên cho lô sau, không phải việc dở của lô này.
+7. **Số đo ký tự theo phiên:** mỗi phiên một dòng (tổng ký tự, số ticket đạt, trung bình mỗi ticket), lấy từ `tf-lo tong-hop`; số này không gồm báo cáo của agent và lời lệnh, chỉ dùng để so giữa các lô.
+8. **Kết quả vòng thử:** lấy nguyên từ `bao-cao-thu`, luôn của cả lô, không tự đếm: số kịch bản đạt, hỏng, chưa thử; lỗi còn mở kèm ticket sửa đã xử lý và số ticket sửa so với `maxFixTickets` (ghi rõ khi chạm giới hạn); lỗi có sẵn hoặc không rõ nguồn nêu riêng và không tính vào lỗi còn mở; lý do vòng thử dừng sớm nếu đọc ra được. Lô không có báo cáo thử thì ghi "chưa có", không điền số nào.
+9. **Nhận định code thật:** lệnh xem chính thay đổi trên nhánh lô (diff ba chấm so với nhánh đích, từng commit gộp), không tin báo cáo trong tệp ticket; nói thay đổi có đúng phạm vi ticket không, test có kiểm hành vi thật không, có thay đổi lạ không (hook bị sửa, test bị xoá, tệp bí mật…).
+10. **Thư mục làm việc:** thay đổi trong checkout chính ngoài tệp ticket là thay đổi lạ.
+11. **Ghi chú không chặn** của review, gom theo ticket.
+12. **Đã kiểm / Không kiểm được:** phần "Không kiểm được" là chỗ bạn phải tự xem; luôn có dòng nói lệnh không chạy lại test.
+13. **Bước tiếp theo:** một dòng, theo thứ tự ưu tiên:
    - thiếu cấu hình: `/ticket-flow:setup`;
    - gọi sai thư mục lô: gọi lại `/ticket-flow:review` với thư mục đúng;
    - có ticket hỏng, bị chặn, thay đổi sai hay lỗi còn mở từ vòng thử (kể cả khi lô chưa xong, hỏng thắng): `/ticket-flow:start <mô tả việc sửa>`; lỗi còn mở đã chạm giới hạn ticket sửa thì cần bạn quyết hướng xử lý;
@@ -646,6 +653,34 @@ Cách đặt (việc của bạn ở repo đích; gói không sửa hook của r
 4. Đặt `repo.lightCommitGate` là `true` (chạy lại `/ticket-flow:setup`, hoặc `--set repo.lightCommitGate=true`).
 
 Kiểm khi nộp và lượt kiểm đầy đủ sau gộp bù lại phần test và typecheck không chạy ở hook của nhánh ticket; repo khai cổng nhẹ thì lời giao việc còn dặn agent chạy test kê trong vùng ảnh hưởng và lint trên các tệp đã sửa trước commit.
+
+## Giữ mục tiêu và context sạch (bản 0.9.0)
+
+Bản 0.9.0 giải hai vấn đề của bản trước: lô đi lệch khỏi việc ban đầu, và phiên điều phối đầy context.
+
+**Thẻ mục tiêu và khoá.** Cuối grill, `/ticket-flow:start` ghi thẻ `muc-tieu.md` vào thư mục cha của thư mục lô (cùng chỗ với spec), gồm bốn mục: "Vấn đề cần giải quyết", "Làm gì" (các dòng mục tiêu `- M1: …`, `- M2: …`), "Kết quả mong muốn" và "Ngoài phạm vi". Bạn duyệt thẻ trước khi viết spec; lệnh ghi nhận duyệt là `tf-lo duyet-muc-tieu <tệp thẻ>`, lưu dấu vân tay của thẻ vào `muc-tieu.duyet.json`. Từ lúc duyệt thẻ bị khoá: `tf-lo kiem` báo lỗi khi thẻ chưa từng duyệt hoặc đã đổi sau khi duyệt, và hết lỗi khi bạn duyệt lại. Lô đi đường nhanh (không có spec) vẫn có thẻ.
+
+**Dòng phục vụ.** Mỗi ticket khai `**Phục vụ:** M1, M2`; lô có thẻ thì ticket thiếu dòng này hay trỏ tới mã không có trong thẻ là lỗi lô, lô không có thẻ chỉ bị một cảnh báo. Ticket sửa cũng phải khai dòng này. Số ticket vượt `maxTickets` bị cảnh báo, và skill chia ticket dừng hỏi bạn (tách lô hay giữ) trước khi trình danh sách.
+
+**Việc ngoài mục tiêu.** Việc đáng làm mà không phục vụ dòng mục tiêu nào được ghi bằng `tf-lo ghi-ngoai-muc-tieu` (nguồn, số ticket liên quan, mô tả một dòng) vào `ngoai-muc-tieu.md` trong thư mục lô; nó không tự thành ticket. Lỗi do chính lô gây ra vẫn được sửa trong lô. `/ticket-flow:review` in danh sách này như ứng viên cho lô sau.
+
+**Lời giao và báo cáo ra tệp.** `tf-lo nhan-ticket` và các lệnh giao việc với `--ra-tep` ghi lời giao vào `loi-giao/` trong thư mục lô và chỉ in đường dẫn kèm bốn dòng tóm tắt; lời giao mang thẻ mục tiêu và đường dẫn đầy đủ của công cụ. Agent ghi báo cáo đầy đủ vào `bao-cao/` và trả tối đa 10 dòng; `tf-lo nhan-bao-cao` in tóm tắt lần đầu và bỏ qua báo cáo gửi lặp.
+
+**Log lượt kiểm.** Lượt kiểm đầy đủ chạy qua `tf-lo xep-hang --nhat-ky <tệp>`: toàn bộ đầu ra vào tệp log, lượt xanh in đúng một dòng, lượt đỏ in tối đa 20 dòng cuối kèm đường dẫn log.
+
+**Mốc nghỉ sạch.** Khi số ticket đạt chạm bội số của `cleanBreakEvery`, `tf-lo kiem-ke-tiep` trả thêm tín hiệu nghỉ. Chế độ `nhac` (mặc định): người điều phối in một dòng nhắc rồi chạy tiếp. Chế độ `dung`: chờ các agent đang chạy xong, không giao thêm, in hướng dẫn xoá context rồi gọi lại lệnh chạy lô; lô chạy tiếp đúng chỗ, kể cả thẻ mục tiêu và các ràng buộc viết ticket (`tf-lo rang-buoc-viet-ticket`).
+
+**Số đo ký tự.** Công cụ cộng số ký tự mọi lệnh con đã in cho phiên chính, theo từng phiên (`tf-lo tong-hop` trả `charSessions`: tổng ký tự, số ticket đạt, trung bình làm tròn xuống). Số này không gồm báo cáo của agent và lời lệnh, chỉ dùng để so giữa các lô.
+
+## Chuyển từ 0.8.0
+
+Bản 0.9.0 không đòi sửa tay gì ở repo đích trước khi chạy; ba điểm chuyển dưới đây đều có đường lui.
+
+1. **Lô đang dở không có thẻ vẫn chạy tiếp.** `tf-lo kiem` chỉ cảnh báo một lần cho cả lô (không thẻ thì không ticket nào bị đòi dòng `Phục vụ`), không chặn lô.
+2. **Ba trường cấu hình mới đều có mặc định:** `maxTickets` (số ticket tối đa của một lô, mặc định 8), `cleanBreakEvery` (số ticket đạt giữa hai mốc nghỉ sạch, mặc định 5) và `cleanBreakMode` (`nhac` hoặc `dung`, mặc định `nhac`). Cấu hình cũ thiếu chúng vẫn hợp lệ; chạy lại `/ticket-flow:setup` để được hỏi từng trường, giá trị cũ của các trường đã có được giữ.
+3. **Thêm thẻ cho lô đang dở, nếu muốn:** viết `muc-tieu.md` cạnh thư mục ticket với bốn mục (mục "Làm gì" có các dòng `- M1: …`), chạy `tf-lo duyet-muc-tieu <tệp thẻ>`, rồi thêm dòng `**Phục vụ:** M1` vào từng ticket. Từ lúc có thẻ, ticket thiếu dòng đó là lỗi lô, và `/ticket-flow:review` có mục "Đối chiếu mục tiêu" cho lô.
+
+Việc nên làm: cập nhật gói (`/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới), rồi chạy một lô thật và đọc ba mục mới của `/ticket-flow:review`.
 
 ## Chuyển từ 0.7.0
 
