@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { checkFixture } from '../lib/check/fixture.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
+import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 
 const FILE = 'commands/start.md';
 const ctx = createContext(PACKAGE_ROOT);
@@ -72,8 +73,9 @@ test('bước 3 gọi skill grilling với bản tóm tắt làm hạt giống, 
   assert.match(s3, /đọc code .*trả lời được thì tự đọc/);
 });
 
-test('bước 4 ghi đủ ràng buộc viết spec và ticket, kể cả hai ràng buộc theo cờ cấu hình', () => {
-  const s4 = section(body(), 'Bước 4');
+test('bước 4 gọi lệnh in ràng buộc, và danh sách đó ghi đủ ràng buộc, kể cả hai ràng buộc theo cờ cấu hình', () => {
+  assert.match(section(body(), 'Bước 4'), /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" rang-buoc-viet-ticket \./);
+  const s4 = formatConstraints(writingConstraints({ ...DEFAULTS, repo: { ...DEFAULTS.repo, docCoupling: true, commitHook: true } }));
   for (const [what, re] of [
     ['lát cắt dọc', /lát cắt dọc tự kiểm được/],
     ['ready-for-agent cần tiêu chí test', /Chỉ đặt `ready-for-agent` khi ticket có ít nhất một tiêu chí `- \[ \]` kiểm được bằng lệnh test/],

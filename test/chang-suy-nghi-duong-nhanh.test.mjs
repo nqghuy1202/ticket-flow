@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { parseTicket } from '../lib/tickets/ticket.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
+import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const start = parseFrontmatter(ctx.read('commands/start.md')).body;
@@ -99,7 +101,9 @@ test('skill ghi luật khi nào cần từng mục mới và mục thay đổi g
 });
 
 test('bước 4 của lệnh khớp luật mới: có ví dụ đã chốt, tài liệu ghép phải sửa, mức gợi ý, không còn giới hạn cứng', () => {
-  const s4 = section(start, 'Bước 4');
+  // Danh sách ràng buộc do `tf-lo rang-buoc-viet-ticket` in; bước 4 của lệnh chỉ gọi lệnh đó.
+  assert.match(section(start, 'Bước 4'), /rang-buoc-viet-ticket \./);
+  const s4 = formatConstraints(writingConstraints({ ...DEFAULTS, repo: { ...DEFAULTS.repo, docCoupling: true, commitHook: true } }));
   assert.match(s4, /chia theo chức năng.*mỗi chức năng một ticket/);
   assert.match(s4, /mục "Ví dụ đã chốt"/);
   assert.match(s4, /mục "Tài liệu ghép phải sửa"/);

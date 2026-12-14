@@ -72,6 +72,8 @@ Do NOT close or modify any parent issue.
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
 
+**Phục vụ:** M1, M2
+
 **Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
 
 **Status:** ready-for-agent
@@ -188,6 +190,7 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
   - Lần sửa chặng suy nghĩ đường nhanh: bỏ mức thời gian cố định cho từng ticket; chia ticket theo chức năng (mỗi chức năng một ticket xuyên các tầng, chỉ tách khi hai phần khai vùng chạm rời nhau); giới hạn số tiêu chí thành mức gợi ý chỉ sinh cảnh báo; mẫu ticket có thêm mục `## Ví dụ đã chốt`, mục `## Tài liệu ghép phải sửa` và dòng `**Lệnh test của vùng:**`, kèm luật khi nào cần từng mục.
   - Mẫu ticket cục bộ có thêm dòng `**Loại việc:**` và các mục `## Hiện trạng phải giữ`, `## Ca hỏng`, `## Danh sách`, `## Sự kiện đã kiểm`, `## Kịch bản thử`, đúng dạng công cụ kiểm lô của gói chấp nhận (loại việc nào cần mục nào, xem khối luật mới ở dưới).
   - Thêm khối luật chia ticket theo loại việc, bằng chứng và người: khai loại việc và ba mục theo loại, mục "Sự kiện đã kiểm" kèm commit (luật không ghi đường dẫn chỉ nới riêng cho mục này), mục "Kịch bản thử" (ticket sửa lỗi ghi các bước gây lỗi cũ), cấm tiêu chí hành vi dạng dò chuỗi trong mã nguồn, gom tiêu chí bố cục không test được vào ticket kiểm mắt chờ vòng tự thử, khai tài liệu dùng chung thành vùng, chia việc soạn review bảo mật và hướng dẫn vận hành cho agent, ticket cần người chỉ ba loại. Luật "avoid specific file paths" của khối này nới riêng cho mục "Sự kiện đã kiểm"; hai mục mới ở dòng dưới được nới thêm.
+  - Thêm khối luật thẻ mục tiêu: mẫu ticket cục bộ có thêm dòng `**Phục vụ:**` (đặt sau `**What to build:**`), kèm luật loại ticket không gắn được dòng mục tiêu nào khỏi lô, luật dừng hỏi người dùng khi lô vượt ngưỡng số ticket `maxTickets`, và việc lấy ràng buộc viết ticket bằng lệnh-con `rang-buoc-viet-ticket` của `tf-lo`.
   - Thêm khối luật kế hoạch thực hiện, vùng ảnh hưởng, mẫu thật và nguồn sửa (lần sửa này): mẫu ticket cục bộ có thêm dòng `**Nguồn sửa:**` (tuỳ chọn, chỉ cho ticket sửa) và ba mục `## Kế hoạch thực hiện`, `## Vùng ảnh hưởng`, `## Mẫu thật đã xem`; khối luật nêu kế hoạch (tệp, ký hiệu, pattern, test kèm đầu vào và kết quả, commit lúc lập), vùng ảnh hưởng kèm cách tìm, mẫu thật không chép dòng dữ liệu, bốn nguồn sửa, ngoại lệ ghi đường dẫn cho hai mục mới, và việc chạy lệnh kiểm sự kiện (nay kiểm cả kế hoạch) tới khi thoát 0 trước khi trình.
 
 Khi chạy trong gói ticket-flow:
@@ -250,3 +253,10 @@ Ràng buộc về cỡ ticket và giao diện (bắt buộc, cùng hiệu lực 
 - **Mức gợi ý số tiêu chí:** ticket đặt `ready-for-agent` nên có tối đa `maxCriteria` tiêu chí `- [ ]` (mặc định 3 khi cấu hình không khai). Đây chỉ là mức gợi ý, không phải trần cứng: vượt thì lệnh kiểm lô của gói chỉ sinh cảnh báo, lô vẫn hợp lệ; ticket của một chức năng đi xuyên các tầng được vượt khi không tách được mà vẫn là lát cắt dọc kiểm được. Ticket ở trạng thái khác không bị xét.
 - **Câu nhắc giao diện phụ thuộc cấu hình:** khi cấu hình nói repo có giao diện web (`repo.webUi` là true), mỗi ticket đổi phần hiển thị có thêm một câu nhắc agent, viết bằng ngôn ngữ tài liệu, ví dụ: "**Giao diện:** làm theo bộ quy tắc giao diện của gói ticket-flow (GD-1 đến GD-5, tệp `docs/quy-tac-giao-dien.md` trong gói); quy tắc riêng của repo thắng khi mâu thuẫn." Ticket không đổi phần hiển thị, hoặc cấu hình nói repo không có giao diện web, thì không thêm câu này.
 - **Thư viện giao diện cần người quyết:** ticket thêm thư viện giao diện vào repo (bộ component, hệ thiết kế, gói CSS hay biểu tượng) là quyết định của người: đặt `**Status:** can-nguoi`, ghi rõ cần quyết thư viện nào và vì sao; không bao giờ đặt `ready-for-agent` cho ticket đó. Dùng lại thư viện đã có trong repo thì không thuộc ràng buộc này.
+
+Luật thẻ mục tiêu (bắt buộc, cùng hiệu lực với các ràng buộc trên):
+
+- **Ràng buộc lấy từ công cụ:** trước khi chia ticket, chạy `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" rang-buoc-viet-ticket .` ở gốc repo đích và làm theo danh sách in ra (theo cấu hình của repo), không dựa vào danh sách chép tay hay trí nhớ của hội thoại.
+- **Dòng phục vụ:** dòng `**Phục vụ:** M1, M2` của mẫu ticket chỉ là ví dụ dạng dòng: thay bằng mã thật của thẻ. Đọc thẻ mục tiêu `<thư mục làm việc>/<tính-năng>/muc-tieu.md` (đã duyệt, không sửa). Mỗi ticket, kể cả ticket sửa, có dòng `**Phục vụ:** M1, M2…` nêu mã các dòng mục tiêu của thẻ mà nó phục vụ; mã phải có trong thẻ.
+- **Loại ticket không gắn được mục tiêu:** ticket không gắn được dòng mục tiêu nào thì loại khỏi lô, không viết tệp cho nó, và nêu cho người dùng ticket nào bị loại cùng lý do.
+- **Dừng hỏi khi vượt ngưỡng:** đếm số ticket sẽ vào lô. Vượt số ticket tối đa `maxTickets` của cấu hình (mặc định 8; chia ra 9 ticket với ngưỡng 8 là vượt) thì dừng và hỏi người dùng tách lô hay xác nhận giữ, trước khi viết bất kỳ tệp ticket nào; chia ra đúng bằng ngưỡng (8 ticket với ngưỡng 8) hoặc ít hơn thì đi tiếp.
