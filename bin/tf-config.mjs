@@ -7,7 +7,11 @@
 //                                                      `downgrades`: mức suy luận chặng thực hiện cũ cao hơn mặc định, cần hỏi có hạ không), không ghi
 //   tf-config write [--set khoá=giá-trị]... [--repo]   ghi đúng bản đề xuất đó (chỉ sau khi người dùng duyệt)
 //
-// Mã thoát: 0 được; 1 repo chưa có cấu hình (show); 2 cấu hình hoặc tham số sai.
+//   tf-config cong-nhe [--ghi | --go] [--json] [--repo] soạn bản sửa hook cho cổng commit nhẹ: xem (mặc định, không ghi),
+//                                                      --ghi (ghi bản sửa, kiểm cú pháp), --go (trả hook về nội dung trước khi sửa)
+//
+// Mã thoát: 0 được; 1 repo chưa có cấu hình (show); 2 cấu hình hoặc tham số sai (cong-nhe: hook hỏng cú pháp sau khi ghi, đã ghi lại như cũ);
+// 3 cong-nhe từ chối, không ghi gì.
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -20,8 +24,8 @@ import {
   parseAssignment,
   resolveConfig,
 } from '../lib/config/index.mjs';
-import { detectRepo } from '../lib/config/detect.mjs';
-import { readConfigFile, snapshotRepo, writeConfigFile } from '../lib/config/disk.mjs';
+import { detectHookChecks, detectRepo } from '../lib/config/detect.mjs';
+import { readConfigFile, runHookGate, snapshotRepo, writeConfigFile } from '../lib/config/disk.mjs';
 
 const out = (text) => process.stdout.write(`${text}\n`);
 const fail = (code, text) => {
@@ -37,6 +41,8 @@ try {
       repo: { type: 'string' },
       json: { type: 'boolean', default: false },
       set: { type: 'string', multiple: true, default: [] },
+      ghi: { type: 'boolean', default: false },
+      go: { type: 'boolean', default: false },
     },
   });
 } catch (e) {
@@ -111,6 +117,37 @@ switch (command) {
     for (const note of p.notes) out(note);
     break;
   }
+  case 'cong-nhe': {
+    if (args.values.ghi && args.values.go) fail(2, '--ghi và --go không dùng cùng nhau.');
+    const mode = args.values.ghi ? 'ghi' : args.values.go ? 'go' : 'xem';
+    const { raw } = readExisting();
+    const snap = snapshotRepo(repo);
+    // Lệnh nặng: repo.hookChecks của cấu hình đã có; chưa có cấu hình thì lấy từ kết quả dò hook.
+    const configured = getPath(raw ?? {}, 'repo.hookChecks');
+    const commands = Array.isArray(configured) ? configured : detectHookChecks(snap);
+    const r = runHookGate(repo, { mode, commands, snap });
+    if (args.values.json) {
+      out(JSON.stringify({ mode, ...r }, null, 2));
+    } else if (r.status === 'tu-choi') {
+      process.stderr.write(`Từ chối, không ghi gì${r.file ? ` (${r.file})` : ''}:\n${r.reasons.map((x) => `- ${x}`).join('\n')}\nSửa hook bằng tay theo hướng dẫn cổng nhẹ của lệnh thiết lập.\n`);
+    } else if (r.status === 'hong-cu-phap') {
+      process.stderr.write(`Hook sau khi sửa hỏng cú pháp shell, đã ghi lại nội dung cũ của ${r.file}:\n${r.error}\n`);
+    } else if (r.status === 'khong-co-gi-de-go') out(`Hook ${r.file} chưa được sửa: không có gì để gỡ.`);
+    else if (r.status === 'da-sua-tu-truoc') out(`Hook ${r.file} đã sửa từ trước: không đổi gì.`);
+    else if (r.status === 'da-go') out(`Đã gỡ ${r.removed} khối bản sửa khỏi ${r.file} (chưa commit; tệp hook là tệp của repo).`);
+    else {
+      out(`${r.status === 'xem' ? 'Bản sửa sẽ áp cho' : 'Đã ghi bản sửa vào'} ${r.file}${r.status === 'xem' ? ' (chế độ xem, chưa ghi gì)' : ' (chưa commit; tệp hook là tệp của repo)'}:`);
+      out('Thêm ở đầu hook (sau dòng shebang nếu có):');
+      for (const l of r.header) out(`  + ${l}`);
+      for (const c of r.changes) {
+        out(`Dòng ${c.line} (lệnh nặng: ${c.command}):`);
+        out(`  trước: ${c.before}`);
+        for (const l of c.after) out(`  sau:   ${l}`);
+      }
+    }
+    if (r.code) process.exit(r.code);
+    break;
+  }
   default:
-    fail(2, `Lệnh-con lạ "${command}". Dùng: show | detect | propose | write.`);
+    fail(2, `Lệnh-con lạ "${command}". Dùng: show | detect | propose | write | cong-nhe.`);
 }
