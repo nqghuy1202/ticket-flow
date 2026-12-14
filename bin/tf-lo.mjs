@@ -20,6 +20,9 @@ import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
 import { filesOutsidePlan } from '../lib/tickets/plan.mjs';
+import { hasHeavyHook } from '../lib/tickets/assignment.mjs';
+import { hookShare } from '../lib/tickets/metrics.mjs';
+import { heavyHookWarning } from '../lib/tickets/canh-bao-hook.mjs';
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
@@ -481,6 +484,47 @@ function formatStaleLot(stale) {
   const line = `Nhánh lô ${stale.lotBranch} đang sau nhánh đích ${stale.targetBranch} ${stale.behind} commit.`;
   if (stale.answer === 'khong-gop') return `${line} Chủ dự án đã trả lời không gộp, không hỏi lại.`;
   return stale.ask ? `${line} Cần hỏi gộp nhánh đích (${stale.behind} commit).` : line;
+}
+
+/** Tên thư mục con của lô chứa tệp ticket (cạnh `spec.md`). */
+const LOT_ISSUES_DIR = 'issues';
+
+/** Tổng giây hook và tỉ lệ hook (`hookShare`) của một thư mục lô; null khi lô chưa có đủ số (không ticket xong nào ghi giây hook và giây thực hiện). */
+function lotHookShare(dir) {
+  const files = loadBatchFiles(dir);
+  const tickets = files.map(({ name, content }) => ({ ...parseTicket(name, content).ticket, file: name }));
+  const share = hookShare(batchMetrics(tickets, files));
+  return share.hookSeconds !== null && share.rate !== null ? { hookSeconds: share.hookSeconds, hookRate: share.rate } : null;
+}
+
+/**
+ * Lô khác (thư mục `issues` của mỗi lô con trong `<repo>/<workDir>`, bỏ lô đang chạy) có tệp số đo sửa gần nhất và đã có số đo hook.
+ * Lô không đọc được hoặc chưa có số đo hook bị bỏ qua, không làm lệnh lỗi.
+ * @returns {{ hookSeconds: number, hookRate: number } | null}
+ */
+function latestLotHook(repoRoot, workDir, currentDir) {
+  const base = path.join(repoRoot, workDir);
+  const current = path.resolve(currentDir);
+  let names;
+  try {
+    names = fs.readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch {
+    return null;
+  }
+  let best = null;
+  for (const name of names) {
+    const dir = path.join(base, name, LOT_ISSUES_DIR);
+    if (path.resolve(dir) === current) continue;
+    try {
+      const mtime = fs.statSync(path.join(dir, TIMELINE_FILE)).mtimeMs;
+      if (best !== null && mtime <= best.mtime) continue;
+      const share = lotHookShare(dir);
+      if (share !== null) best = { mtime, ...share };
+    } catch {
+      // Lô không có tệp số đo hay không đọc được: không phải lô để lấy số đo.
+    }
+  }
+  return best === null ? null : { hookSeconds: best.hookSeconds, hookRate: best.hookRate };
 }
 
 /** Số các ticket có trong thư mục lô (từ tên tệp và tiêu đề ticket). */
@@ -994,6 +1038,7 @@ const COMMANDS = {
           planText: ticket.planText,
           impactText: ticket.impactText,
           samplesText: ticket.realSamplesText,
+          testFiles: [...new Set([...(ticket.plan?.testFiles ?? []), ...(ticket.impact?.testFiles ?? [])])],
           specPath: fs.existsSync(specPath) ? specPath : null,
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],
@@ -1777,7 +1822,10 @@ const COMMANDS = {
       'có trong tệp số đo và tệp mốc lô (lượt kiểm đang mở bị bỏ, không ghi thành một lượt), rồi ghi khoảng từ mốc đó tới giờ hiện tại là gián đoạn ' +
       'cho từng ticket có chặng hay khoảng bị đóng và một lần cho cả lô; gián đoạn không tính vào chặng nào. In những gì đã đóng và số giây gián đoạn. ' +
       'Không có gì đang mở thì không ghi gián đoạn (gọi lặp không ghi thêm). Giờ sớm hơn mốc cuối cùng trên đĩa (nêu cả hai mốc), giờ sai, ' +
-      'tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì. Mở lại cùng chặng sau đó thành một khoảng mới của chặng đó.',
+      'tệp số đo hay tệp mốc hỏng thì thoát 2, không ghi gì. Mở lại cùng chặng sau đó thành một khoảng mới của chặng đó. ' +
+      'Có --repo mà repo có hook commit, repo.hookChecks không trống và cờ cổng nhẹ (repo.lightCommitGate) tắt thì in thêm đúng MỘT dòng cảnh báo hook nặng ' +
+      '(mỗi commit của agent chạy cả bộ lệnh nặng của hook, cách bật cổng nhẹ bằng lệnh thiết lập), kèm tổng giây hook và tỉ lệ hook của lô khác có tệp số đo sửa gần nhất ' +
+      'trong thư mục làm việc của repo khi có; JSON có khoá "heavyHook" ({ warn, hookSeconds, hookRate, checks, line }, "line" là dòng cảnh báo, hai số là null khi không có lô nào khác có số đo) hoặc null khi không cảnh báo.',
     options: { gio: { type: 'string' }, repo: { type: 'string' } },
     run({ target: dir, values }) {
       const at = resolveAt(values);
@@ -1791,10 +1839,22 @@ const COMMANDS = {
       // Nhánh lô lỗi thời: chỉ từ lần chạy thứ hai của lô và khi có --repo; chỉ git cục bộ, lỗi thì báo không tính được.
       const stale = startedBatch || values.repo === undefined ? null : staleLotStatus(dir, values, marks?.staleLotAnswer ?? null);
       const staleText = stale === null ? '' : `\n${formatStaleLot(stale)}`;
+      // Hook nặng mà cổng nhẹ tắt: chỉ khi có --repo và repo có cấu hình; kèm số đo hook của lô khác gần nhất nếu có.
+      // --repo không phải thư mục hay cấu hình hỏng ở các trường này thì coi như không có cấu hình: không cảnh báo, không làm hỏng lệnh bắt đầu phiên.
+      let repoConfig = null;
+      if (values.repo !== undefined) {
+        try {
+          repoConfig = readRepoConfig(dir, values, 'repo.hookChecks');
+        } catch (err) {
+          if (!(err instanceof UsageError)) throw err;
+        }
+      }
+      const heavyHook = repoConfig === null ? null : heavyHookWarning(repoConfig, hasHeavyHook(repoConfig.repo) ? latestLotHook(path.resolve(values.repo), repoConfig.workDir, dir) : null);
+      const heavyText = heavyHook === null ? '' : `\n${heavyHook.line}`;
       return {
         exitCode: 0,
-        json: { ok: true, dir, at, startedBatch, closed, interruption, files, ...(stale === null ? {} : { staleLot: stale }) },
-        text: formatSession(started, at) + staleText,
+        json: { ok: true, dir, at, startedBatch, closed, interruption, files, ...(stale === null ? {} : { staleLot: stale }), heavyHook },
+        text: formatSession(started, at) + staleText + heavyText,
       };
     },
   },

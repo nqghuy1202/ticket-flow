@@ -109,7 +109,7 @@ Khi chạy lại một lô đã bị ngắt (lô đã có mốc bắt đầu t�
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" cach-review "<lô>" --json
    ```
 6. Lệnh của lượt kiểm đầy đủ trống (mục "Thời điểm lượt kiểm đầy đủ"): nói rõ lô không có lệnh nào để kiểm nên sẽ không có lượt kiểm đầy đủ cuối lô, lô chỉ qua cổng commit và review; hỏi người dùng có đi tiếp không.
-7. Nhắc giữ máy thức rồi bắt đầu phiên bằng công cụ đọc lô. In đúng MỘT dòng: "Lô có thể chạy lâu: hãy giữ máy thức (đừng để máy ngủ) tới khi lô xong; ticket-flow không tự đổi cài đặt máy." Gói không tự đổi cài đặt nguồn hay giấc ngủ của máy, người dùng tự giữ máy thức. Rồi chạy lệnh `bat-dau-phien` (bắt đầu phiên bằng công cụ đọc lô, ở MỌI lần chạy lệnh này; lần đầu ghi mốc bắt đầu lô, chạy lại thì giữ mốc cũ; đầu ra JSON có khoá `staleLot` dùng ở bước 2 mục 6; chi tiết ở mục "Số đo của lô, chờ, tạm dừng và phát hiện treo" của tệp số đo và mốc):
+7. Nhắc giữ máy thức rồi bắt đầu phiên bằng công cụ đọc lô. In đúng MỘT dòng: "Lô có thể chạy lâu: hãy giữ máy thức (đừng để máy ngủ) tới khi lô xong; ticket-flow không tự đổi cài đặt máy." Gói không tự đổi cài đặt nguồn hay giấc ngủ của máy, người dùng tự giữ máy thức. Rồi chạy lệnh `bat-dau-phien` (bắt đầu phiên bằng công cụ đọc lô, ở MỌI lần chạy lệnh này; lần đầu ghi mốc bắt đầu lô, chạy lại thì giữ mốc cũ; đầu ra JSON có khoá `staleLot` dùng ở bước 2 mục 6 và khoá `heavyHook`: khác null thì chuyển nguyên dòng `heavyHook.line` (cảnh báo hook nặng) cho người dùng, một lần; chi tiết ở mục "Số đo của lô, chờ, tạm dừng và phát hiện treo" của tệp số đo và mốc):
 
    ```sh
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bat-dau-phien "<lô>" --repo "<gốc>" --json
