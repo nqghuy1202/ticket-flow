@@ -164,7 +164,8 @@ for (const form of ['thuc-hien', 'sua-lai']) {
 test('cổng commit nhẹ bật mà repo không có lệnh typecheck: chỉ nói tự chạy test liên quan, không nhắc typecheck', (t) => {
   const out = gateOutput(t, { light: true, typecheck: '' });
   assert.match(out, /tự chạy test liên quan[^\n]*hàng đợi lệnh nặng/);
-  assert.ok(!/typecheck/i.test(out), 'không được nhắc typecheck');
+  // Dòng báo cáo cố định `Lệnh nặng đã chạy: test … lần, typecheck … lần` luôn có; chỉ soát phần còn lại.
+  assert.ok(!/typecheck/i.test(out.replace(/`Lệnh nặng đã chạy:[^`]*`/g, '')), 'không được nhắc typecheck');
 });
 
 test('lời giao dạng thực hiện nêu worktree của ticket là nơi làm việc và dặn commit đúng một lần', (t) => {

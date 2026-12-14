@@ -109,7 +109,7 @@ Khi chạy lại một lô đã bị ngắt (lô đã có mốc bắt đầu t�
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" cach-review "<lô>" --json
    ```
 6. Lệnh của lượt kiểm đầy đủ trống (mục "Thời điểm lượt kiểm đầy đủ"): nói rõ lô không có lệnh nào để kiểm nên sẽ không có lượt kiểm đầy đủ cuối lô, lô chỉ qua cổng commit và review; hỏi người dùng có đi tiếp không.
-7. Nhắc giữ máy thức rồi bắt đầu phiên bằng công cụ đọc lô. In đúng MỘT dòng: "Lô có thể chạy lâu: hãy giữ máy thức (đừng để máy ngủ) tới khi lô xong; ticket-flow không tự đổi cài đặt máy." Gói không tự đổi cài đặt nguồn hay giấc ngủ của máy, người dùng tự giữ máy thức. Rồi chạy lệnh `bat-dau-phien` (bắt đầu phiên bằng công cụ đọc lô, ở MỌI lần chạy lệnh này; lần đầu ghi mốc bắt đầu lô, chạy lại thì giữ mốc cũ; đầu ra JSON có khoá `staleLot` dùng ở bước 2 mục 6; chi tiết ở mục "Số đo của lô, chờ, tạm dừng và phát hiện treo" của tệp số đo và mốc):
+7. Nhắc giữ máy thức rồi bắt đầu phiên bằng công cụ đọc lô. In đúng MỘT dòng: "Lô có thể chạy lâu: hãy giữ máy thức (đừng để máy ngủ) tới khi lô xong; ticket-flow không tự đổi cài đặt máy." Gói không tự đổi cài đặt nguồn hay giấc ngủ của máy, người dùng tự giữ máy thức. Rồi chạy lệnh `bat-dau-phien` (bắt đầu phiên bằng công cụ đọc lô, ở MỌI lần chạy lệnh này; lần đầu ghi mốc bắt đầu lô, chạy lại thì giữ mốc cũ; đầu ra JSON có khoá `staleLot` dùng ở bước 2 mục 6 và khoá `heavyHook`: khác null thì chuyển nguyên dòng `heavyHook.line` (cảnh báo hook nặng) cho người dùng, một lần; chi tiết ở mục "Số đo của lô, chờ, tạm dừng và phát hiện treo" của tệp số đo và mốc):
 
    ```sh
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bat-dau-phien "<lô>" --repo "<gốc>" --json
@@ -171,7 +171,7 @@ Khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cuoi-lo` (báo cáo
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" nhan-bao-cao "<lô>" --ticket <NN> --dang <dạng>
    ```
 
-   Rồi ghi số đo của lượt đúng MỘT lần (`ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>`, số nào không có thì bỏ tuỳ chọn); báo cáo có lỗi hook hay lỗi test thì ghi dấu bằng `phat-hien-ket`.
+   Rồi ghi số đo của lượt đúng MỘT lần (`ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số> --lan-test <số> --lan-typecheck <số>`, số nào không có thì bỏ tuỳ chọn; hai số cuối lấy từ khoá `testRuns` và `typecheckRuns` của `nhan-bao-cao --json`); báo cáo có lỗi hook hay lỗi test thì ghi dấu bằng `phat-hien-ket`.
 2. Nộp ticket bằng MỘT lệnh (thư mục lô đang ở nhánh lô và sạch). Lô review từng ticket thì lần đầu thêm `--chi-kiem` (chỉ kiểm, không gộp), gộp ở lần nộp thứ hai sau khi review đạt:
 
    ```sh
@@ -232,7 +232,7 @@ Khi frontier báo `done`, không còn agent nào chạy và vòng tự thử đ�
 
 1. Mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model) từ `kiem "<lô>" --json` và `frontier "<lô>" --json` (khoá `summary`).
 2. Kết quả lượt kiểm đầy đủ cuối (lệnh đã chạy, ticket nó phủ; lô không có lệnh kiểm thì ghi "không có lượt kiểm đầy đủ"), cách review đã dùng, kết quả vòng tự thử từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu "<lô>" --json`, và việc ngoài mục tiêu đã ghi.
-3. Số đo của lô từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json` (so với đích của lô; giá trị `null` ghi "chưa có", không đọc thành 0).
+3. Số đo của lô từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json` (so với đích của lô; giá trị `null` ghi "chưa có", không đọc thành 0), kèm khối `heavy` (lệnh nặng: commit qua hook nặng, lần agent chạy test và typecheck, lượt kiểm đầy đủ, tổng giây hook và tỉ lệ hook) và dòng gợi ý cổng nhẹ nếu có, lấy nguyên từ công cụ.
 4. Dọn thư mục lô bằng `git worktree remove "<worktree-lô>"` (không `--force`) CHỈ khi mọi ticket đã gộp; còn ticket hỏng, bị chặn hay cần người thì giữ thư mục lô và nhánh ticket của chúng. Nhánh lô `lo/<f>` luôn giữ.
 5. Nhắc: nhánh đích chưa bị đụng, chưa push gì; gộp nhánh lô vào nhánh đích và push là quyết định của người dùng.
 6. Dòng cuối: `Bước tiếp theo: /ticket-flow:review <thư mục lô>`.

@@ -83,7 +83,8 @@ test('lệnh thiết lập có hướng dẫn cổng commit nhẹ theo tên nhá
   assert.match(guide, /ticket\/<tính-năng>\/<NN>/);
   assert.match(guide, /bỏ qua test và typecheck/);
   assert.match(guide, /nhánh khác[^\n]*giữ cổng đầy đủ/);
-  assert.match(guide, /Gói không sửa hook của repo đích/);
+  assert.match(guide, /Gói chỉ sửa hook khi chủ dự án duyệt bản sửa ở lệnh thiết lập; lệnh chạy lô không bao giờ sửa hay bỏ qua hook/);
+  assert.doesNotMatch(guide, /Gói không sửa hook của repo đích/);
 });
 
 test('lệnh thiết lập hỏi thời điểm kiểm đầy đủ theo nghĩa mới, không còn câu nói không hỏi nó', () => {

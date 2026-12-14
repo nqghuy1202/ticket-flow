@@ -23,11 +23,12 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" kiem-su-kien "<lô>/<tệp>" --repo "
 Mỗi lần agent thực hiện, sửa lại hay review trả về, gọi ĐÚNG MỘT lần (ngay sau `dong-chang` của lượt đó; không gọi lại khi agent gửi lặp báo cáo, vì lệnh cộng dồn các lần gọi như các lượt):
 
 ```sh
-node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số> --lan-test <số> --lan-typecheck <số>
 ```
 
 - `--goi-cong-cu` và `--token`: chép đúng số lượt gọi công cụ và số token trong phần thống kê mà công cụ gọi agent con (hay công cụ nhắn tin, khi tiếp tục agent cũ) trả về cho lượt vừa xong, không làm tròn; thống kê chỉ cho số cộng dồn của agent thì lấy hiệu với số đã ghi cho các lượt trước của agent đó.
 - `--commit` và `--giay-hook`: lấy từ báo cáo của agent (mục số lần commit của lượt và thời gian mỗi lần commit): số lần commit, và tổng thời gian các lần commit đổi ra số giây nguyên. Lượt review không có commit nên bỏ hai tuỳ chọn này.
+- `--lan-test` và `--lan-typecheck`: số lần agent chạy lệnh test và typecheck trong lượt, lấy từ khoá `testRuns` và `typecheckRuns` của `nhan-bao-cao --json` (từ dòng `Lệnh nặng đã chạy: test <N> lần, typecheck <M> lần` của báo cáo); khoá là `null` (báo cáo thiếu dòng hay sai dạng) thì bỏ tuỳ chọn, không điền 0. Tệp ticket cũ chỉ có bốn số đầu vẫn đọc được, hai số mới là "chưa có".
 - Số nào thống kê hay báo cáo không có thì bỏ tuỳ chọn đó, không điền 0 và không đoán; phải còn ít nhất một số.
 
 ### Lỗi lặp: ghi dấu và làm theo câu trả lời

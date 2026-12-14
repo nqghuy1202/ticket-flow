@@ -47,6 +47,7 @@ Thư mục phụ thuộc (vd `node_modules`) của worktree là liên kết do n
 5. Chạy test gọn: chỉ chạy test của phần bạn chạm tới, và chạy lại cho tới khi xanh. Xác định test liên quan theo một trong hai cách:
    - Lời giao việc có phần trích bản đồ hệ thống: dùng lệnh test của vùng mà ticket chạm (ghi trong phần trích).
    - Không có phần trích: chạy các tệp test bạn thêm hoặc sửa, cùng các test nằm cạnh code đã sửa.
+   - Lời giao việc in sẵn một dòng "Lệnh test của ticket" (lệnh test theo tệp kèm các tệp test của ticket): chạy đúng dòng lệnh đó cho việc test, nguyên văn, và không chạy lệnh test đầy đủ; dòng này thay hai cách xác định ở trên.
 
    Không chạy cả bộ test của repo và không chạy riêng các lệnh mà hook commit chạy; người điều phối kiểm phần đó ở cổng kiểm của lô. Hook tự chạy các lệnh đó khi bạn commit, nên không chạy tay các lệnh mà hook commit sẽ chạy (chạy trước chỉ tốn thời gian và dễ sinh tệp lạ). Hook báo lỗi lúc commit thì sửa nguyên nhân rồi commit lại. Không có lệnh nào chạy được cho phần đã chạm thì nói rõ trong báo cáo.
 6. Tự soát bốn mặt trước khi commit, đọc lại thay đổi của chính mình theo từng mặt và sửa điều tìm thấy:
@@ -58,6 +59,7 @@ Thư mục phụ thuộc (vd `node_modules`) của worktree là liên kết do n
 8. Lập bảng tự soát theo từng tiêu chí trước khi commit: mỗi dòng gồm tiêu chí, test chứng minh nó (tệp và tên test) và cột "đã thấy đỏ khi chưa có thay đổi" (có, kèm lý do đỏ; hoặc không, kèm lý do). Dòng nào thiếu test hoặc chưa thấy đỏ thì làm nốt trước khi commit. Bảng có thêm một dòng cho từng dòng của bảng ca hỏng và từng ví dụ đã chốt của ticket (khi có), cùng cột "đã thấy đỏ". Bảng này đi nguyên vào báo cáo.
 9. Soát tệp trước khi commit bằng `git status`: tệp do hook sinh ra, tệp do trình định dạng, lệnh test hay công cụ build tạo ra, tệp khóa, và mọi tệp bạn đổi ngoài ý muốn đều phải được trả về như cũ (tệp đã theo dõi: `git checkout -- <tệp>`; tệp mới sinh ra mà ticket không cần: xóa). Chỉ commit tệp thuộc ticket. Hook sinh tệp lúc commit thì trả lại các tệp đó rồi commit lại, không để chúng lọt vào commit.
 10. Commit trên nhánh ticket đúng một lần cho mỗi lượt làm, theo quy ước commit của repo (ngôn ngữ commit được giao, kể cả dòng đồng tác giả nếu repo dùng). Ghi lại giờ trước và sau mỗi lần gọi lệnh commit để báo thời gian. Không để thay đổi chưa commit.
+    - Khi lời giao việc có lời dặn hook nặng (hook có lệnh nặng, cổng commit nhẹ tắt): gom mọi thay đổi, kể cả các tài liệu ghép ticket đã kê, trước lần commit đầu; hook chặn thì đọc hết các lỗi hook nêu, sửa hết rồi mới commit lại, không commit thử từng lỗi một.
 11. Khi được gửi lại lỗi (test đỏ, review trượt, xung đột khi gộp): sửa đúng lỗi được nêu rồi tạo commit MỚI (không sửa lịch sử đã commit), đúng một commit cho lượt sửa đó; chạy lại các test liên quan tới phần vừa sửa.
 
 ## Báo cáo
@@ -67,6 +69,7 @@ Trả lời ngắn. Khi lời giao việc chỉ định tệp báo cáo (thư m�
 - Tệp đã đổi (đường dẫn tương đối trong worktree) và mã commit.
 - Bảng tiêu chí ↔ test chứng minh tiêu chí đó (bảng tự soát ở bước 8: tiêu chí, test, đã thấy đỏ khi chưa có thay đổi hay chưa). Ticket chuyển đổi thêm một dòng nói test khóa hiện trạng nào đã viết trước khi sửa.
 - Một dòng `Test đã chạy: …` liệt kê các test (tệp hoặc lệnh) bạn đã chạy và kết quả; nói rõ cách xác định test liên quan đã dùng.
+- Một dòng cố định `Lệnh nặng đã chạy: test <N> lần, typecheck <M> lần`: số lần bạn đã chạy mỗi lệnh đó trong lượt (ghi 0 khi không chạy); người điều phối đọc hai số này bằng công cụ để ghi số đo của lượt.
 - Tự soát: một dòng cho mỗi mặt đã soát, đúng bốn dòng theo mẫu `Tự soát logic và ca biên: …`, `Tự soát bảo mật: …`, `Tự soát pattern sẵn có: …`, `Tự soát hiệu năng: …`; mỗi dòng nói đã xem gì và tìm thấy gì (không có thì ghi "không phát hiện vấn đề"). Ticket đổi phần hiển thị thêm một dòng `Quy tắc giao diện: …` nói đã áp mã GD nào.
 - Lệch kế hoạch: chỗ làm khác kế hoạch của ticket và lý do; không lệch thì ghi "không".
 - Điều đã phải tự dò: lệnh, bẫy, mẫu lặp lại mà ticket không nói (mỗi điều một dòng, nêu lệnh hay tệp cụ thể; không có thì ghi "không có").

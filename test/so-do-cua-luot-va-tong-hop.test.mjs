@@ -52,12 +52,12 @@ test('ghi-luot cộng dồn bốn số của nhiều lượt và đọc lại b�
   ok(luot(dir, 1, '--goi-cong-cu', '20', '--token', '150000'));
   const last = luot(dir, 1, '--goi-cong-cu', '30', '--token', '200000', '--commit', '1', '--giay-hook', '6', '--json');
   ok(last);
-  assert.deepEqual(json(last).turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14 });
+  assert.deepEqual(json(last).turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14, testRuns: null, typecheckRuns: null });
   const timeline = JSON.parse(read(dir, TIMELINE_FILE));
   assert.deepEqual(timeline.tickets['1'].turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14 });
   const read1 = run(['giay-chang', dir, '--ticket', '1', '--json']);
   ok(read1);
-  assert.deepEqual(json(read1).turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14 });
+  assert.deepEqual(json(read1).turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14, testRuns: null, typecheckRuns: null });
   const text = run(['giay-chang', dir, '--ticket', '1']).stdout;
   assert.match(text, /lượt gọi công cụ 170, token 1250000, commit 2, giây hook 14/);
 });
@@ -66,10 +66,10 @@ test('ghi-luot: số nào chưa có lần ghi nào vẫn là null (chưa có), k
   const dir = makeBatch(t);
   ok(luot(dir, 1, '--token', '5'));
   const r = run(['giay-chang', dir, '--ticket', '1', '--json']);
-  assert.deepEqual(json(r).turns, { toolCalls: null, tokens: 5, commits: null, hookSeconds: null });
+  assert.deepEqual(json(r).turns, { toolCalls: null, tokens: 5, commits: null, hookSeconds: null, testRuns: null, typecheckRuns: null });
   assert.match(run(['giay-chang', dir, '--ticket', '1']).stdout, /lượt gọi công cụ chưa có, token 5, commit chưa có, giây hook chưa có/);
   // Ticket khác chưa ghi gì: cả bốn là null.
-  assert.deepEqual(json(run(['giay-chang', dir, '--ticket', '2', '--json'])).turns, { toolCalls: null, tokens: null, commits: null, hookSeconds: null });
+  assert.deepEqual(json(run(['giay-chang', dir, '--ticket', '2', '--json'])).turns, { toolCalls: null, tokens: null, commits: null, hookSeconds: null, testRuns: null, typecheckRuns: null });
 });
 
 test('ghi-luot: số rất lớn (token hàng triệu, hàng tỉ) ghi và cộng đúng, không làm tròn', (t) => {
@@ -131,7 +131,7 @@ test('ghi ghi tổng bốn số vào mục kết quả (kịch bản hai lượt
   ok(r);
   const content = read(dir, '01-t.md');
   assert.ok(content.includes('- Số đo lượt agent: lượt gọi công cụ 170, token 1250000, commit 2, giây hook 14'), content);
-  assert.deepEqual(readTurnMetrics(content), { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14 });
+  assert.deepEqual(readTurnMetrics(content), { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14, testRuns: null, typecheckRuns: null });
   assert.deepEqual(json(r).turns, { toolCalls: 170, tokens: 1250000, commits: 2, hookSeconds: 14 });
 });
 
@@ -141,7 +141,7 @@ test('ghi: số không có lần ghi nào hiện "chưa có" trong mục kết q
   ok(run(['ghi', path.join(dir, '01-t.md'), '--trang-thai', 'dat']));
   const content = read(dir, '01-t.md');
   assert.ok(content.includes('- Số đo lượt agent: lượt gọi công cụ chưa có, token 7, commit chưa có, giây hook chưa có'), content);
-  assert.deepEqual(readTurnMetrics(content), { toolCalls: null, tokens: 7, commits: null, hookSeconds: null });
+  assert.deepEqual(readTurnMetrics(content), { toolCalls: null, tokens: 7, commits: null, hookSeconds: null, testRuns: null, typecheckRuns: null });
 });
 
 test('ghi: ticket không có lần ghi lượt nào thì mục kết quả không có dòng số đo lượt và đọc ra bốn null', (t) => {
@@ -149,7 +149,7 @@ test('ghi: ticket không có lần ghi lượt nào thì mục kết quả khôn
   ok(run(['ghi', path.join(dir, '01-t.md'), '--trang-thai', 'dat']));
   const content = read(dir, '01-t.md');
   assert.ok(!content.includes('Số đo lượt agent'), content);
-  assert.deepEqual(readTurnMetrics(content), { toolCalls: null, tokens: null, commits: null, hookSeconds: null });
+  assert.deepEqual(readTurnMetrics(content), { toolCalls: null, tokens: null, commits: null, hookSeconds: null, testRuns: null, typecheckRuns: null });
 });
 
 // ---------------------------------------------------------------------------
@@ -198,7 +198,7 @@ test('lô cũ (không tệp số đo, mục kết quả không có số đo lư�
   const r = run(['tong-hop', dir, '--json']);
   ok(r);
   const out = json(r);
-  for (const key of ['toolCalls', 'tokens', 'commits', 'hookSeconds']) assert.deepEqual(out.turns[key], { count: 0, median: null, total: null });
+  for (const key of ['toolCalls', 'tokens', 'commits', 'hookSeconds', 'testRuns', 'typecheckRuns']) assert.deepEqual(out.turns[key], { count: 0, median: null, total: null });
   assert.equal(out.summary.finished, 1);
   const text = run(['tong-hop', dir]).stdout;
   assert.match(text, /Số đo lượt agent, lượt gọi công cụ: chưa có\./);
@@ -210,7 +210,7 @@ test('lô cũ: giay-chang vẫn chạy, số đo lượt là chưa ghi', (t) => 
   const dir = makeBatch(t);
   const r = run(['giay-chang', dir, '--ticket', '1', '--json']);
   ok(r);
-  assert.deepEqual(json(r).turns, { toolCalls: null, tokens: null, commits: null, hookSeconds: null });
+  assert.deepEqual(json(r).turns, { toolCalls: null, tokens: null, commits: null, hookSeconds: null, testRuns: null, typecheckRuns: null });
   assert.match(run(['giay-chang', dir, '--ticket', '1']).stdout, /số đo lượt agent: chưa ghi/);
 });
 

@@ -179,7 +179,8 @@ test('lệnh typecheck của cấu hình được in đúng lệnh, chạy đún
   }
   const without = makeRepo(t);
   const r = assign('thuc-hien', without.ticketFile);
-  assert.doesNotMatch(r.out, /typecheck/i);
+  // Dòng báo cáo cố định `Lệnh nặng đã chạy: test … lần, typecheck … lần` luôn có; chỉ soát phần còn lại.
+  assert.doesNotMatch(r.out.replace(/`Lệnh nặng đã chạy:[^`]*`/g, ''), /typecheck/i);
 });
 
 test('mục sự kiện đã xác nhận lấy từ sổ của repo: chỉ sự kiện đã xác nhận; không có thì bỏ mục', (t) => {

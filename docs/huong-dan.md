@@ -672,6 +672,30 @@ Bản 0.9.0 giải hai vấn đề của bản trước: lô đi lệch khỏi v
 
 **Số đo ký tự.** Công cụ cộng số ký tự mọi lệnh con đã in cho phiên chính, theo từng phiên (`tf-lo tong-hop` trả `charSessions`: tổng ký tự, số ticket đạt, trung bình làm tròn xuống). Số này không gồm báo cáo của agent và lời lệnh, chỉ dùng để so giữa các lô.
 
+## Kiểm nặng một lần mỗi lô (bản 0.10.0)
+
+Bản 0.10.0 giải một vấn đề: lô chậm vì lệnh nặng chạy quá nhiều lần. Mục tiêu là lệnh test đầy đủ chạy đúng một lần cho cả lô (hai lần nếu lượt kiểm cuối đỏ một lần), mà độ chính xác không giảm.
+
+**Vì sao hook nặng làm lô chậm.** Hook commit của repo đích thường chạy lint, typecheck và cả bộ test ở mỗi commit. Mỗi ticket commit 3 đến 9 lần vì bị hook chặn rồi commit lại, nên một lô 4 ticket với 20 lần commit có thể chạy cả bộ tới 20 lần, cộng một lượt kiểm cuối. Ở ba lô đã đo, phần hook chiếm từ vài chục phút mỗi lô, hơn hẳn thời gian dò code (khoảng 4 phút) và bước gộp (0 giây).
+
+**Bật cổng commit nhẹ bằng lệnh thiết lập.** `/ticket-flow:setup` dò hook commit của repo rồi chạy `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-config.mjs" cong-nhe` ở chế độ xem (không ghi gì). Lệnh in bản sửa: tệp hook, từng dòng sẽ đổi (trước và sau) và lệnh nặng tương ứng. Nhánh dạng `ticket/*` bỏ qua lint, typecheck và lệnh test; mọi phần kiểm nhẹ của hook (ghép tài liệu, quét bí mật) giữ nguyên; nhánh lô và nhánh đích chạy đủ như cũ. Bạn duyệt bản sửa; chỉ khi bạn đồng ý, lệnh thiết lập mới chạy `cong-nhe --ghi` để ghi vào tệp hook (chưa commit, tệp hook là tệp của repo, bạn tự commit) và đặt `repo.lightCommitGate` là `true`. Không được duyệt thì không sửa hook và không đặt cờ. Muốn trả hook về như cũ thì chạy `cong-nhe --go`. Gói không sửa hook khi chưa được duyệt, và lệnh chạy lô (`/ticket-flow:begin`) không bao giờ sửa hay bỏ qua hook.
+
+**Các ca công cụ từ chối ghi.** Lệnh `cong-nhe --ghi` từ chối (thoát 3, không ghi gì) khi: không có lệnh nặng nào để bọc; tệp hook là cấu hình của công cụ quản hook khác (lefthook, pre-commit framework); lệnh nặng nằm trên dòng mở cấu trúc nhiều dòng hoặc dòng nối bằng dấu gạch chéo ngược, không bọc được từng dòng; hay không tìm thấy dòng câu lệnh đơn gọi đúng lệnh nặng. Hook sau khi sửa mà hỏng cú pháp shell thì công cụ ghi lại nội dung cũ (thoát 2). Ca từ chối thì sửa hook bằng tay theo cùng ý: trong hook đọc tên nhánh bằng `git rev-parse --abbrev-ref HEAD`, nhánh khớp `ticket/*` thì bỏ qua các lệnh nặng, rồi đặt `repo.lightCommitGate` (mục "Cổng commit nhẹ ở repo đích").
+
+**Luật lệnh bù cuối lô.** Khi cổng nhẹ bật, phần hook đã bỏ được bù đúng một lần mỗi lô: lượt kiểm đầy đủ cuối lô phải gồm mọi lệnh hook bỏ qua trên nhánh ticket (lấy từ `repo.hookChecks`). Thiếu lệnh nào trong `fullCheckCommands` thì `tf-lo kiem` báo lỗi `thieu-lenh-bu` nêu đúng lệnh thiếu, trước khi lô chạy. Ví dụ: hook bỏ qua `npm run lint`, `npm run typecheck`, `npm test` mà lượt kiểm chỉ khai `npm test` thì báo thiếu hai lệnh đầu và lô không chạy.
+
+**Bộ test tích luỹ ở cổng nộp.** Phần test của kiểm khi nộp chạy lệnh test theo tệp (`submitTestCommand`) với tệp test của ticket đang nộp (kế hoạch và các dòng "phải giữ" của vùng ảnh hưởng), rồi thêm tệp test của mọi ticket đã gộp trước đó trong lô, bỏ trùng. Lô 4 ticket, mỗi ticket 2 tệp riêng: ticket 1 chạy 2 tệp, ticket 2 chạy 4, ticket 3 chạy 6, ticket 4 chạy 8. Đỏ thì chính agent của ticket đang nộp sửa. Lệnh test theo tệp trống thì cổng nộp không chạy được test nào và nói rõ như vậy. Giới hạn đã biết: bộ tích luỹ chỉ bắt được lỗi khi nhánh ticket đang nộp đã chứa thay đổi của ticket trước (nhánh cắt sau khi ticket đó gộp); phần còn lại do lượt kiểm đầy đủ sau gộp bắt.
+
+**Agent không chạy lệnh nặng.** Agent thực hiện chỉ chạy các tệp test của ticket bằng lệnh test theo tệp và typecheck tối đa một lần; agent review không chạy lint, typecheck hay cả bộ test. Lời giao do công cụ sinh nêu sẵn lệnh cho từng agent.
+
+**Đọc khối số đo lệnh nặng.** Tổng kết lô (`tf-lo tong-hop`, khoá `heavy`) nêu số lần lệnh nặng đã chạy theo nguồn: `hookCommits` (commit đi qua hook nặng; 0 khi cổng nhẹ bật), `agentTestRuns` và `agentTypecheckRuns` (agent tự chạy), `fullChecks` (lượt kiểm đầy đủ), cùng `hookSeconds` (tổng giây hook) và `hookRate` (phần của nó trong thời gian thực hiện). Số nào là `null` là chưa có, không phải 0. Ngưỡng gợi ý: khi tổng giây hook của lô gần nhất từ 20% tổng giây thực hiện trở lên (tính cả đúng 20%) mà cổng nhẹ chưa bật thì công cụ gợi ý bật. Ví dụ: 1.151 trên 5.582 giây (20,6%) và 1.000 trên 5.000 giây (đúng 20%) thì gợi ý; 900 trên 5.000 giây (18%) thì không.
+
+**Cảnh báo đầu lô.** Khi cổng nhẹ chưa bật mà hook nặng, lệnh chạy lô in một dòng "Cảnh báo hook nặng" ở đầu lô, kèm số đo hook của lô gần nhất nếu có, và lời giao dặn agent gom mọi thay đổi (kể cả tài liệu ghép ticket đã kê) rồi commit một lần mỗi lượt.
+
+## Chuyển từ 0.9.0
+
+Bản 0.10.0 không có trường cấu hình mới. Repo đã có cấu hình chạy như cũ cho tới khi chủ dự án bật cổng nhẹ: hook không bị đụng, `repo.lightCommitGate` vẫn `false`, và lệnh kiểm chỉ thêm cảnh báo đầu lô khi hook nặng. Muốn bật cổng nhẹ thì chạy lại `/ticket-flow:setup`, duyệt bản sửa hook, và bảo đảm lượt kiểm đầy đủ khai đủ lệnh trong `repo.hookChecks`. Cập nhật gói bằng `/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới.
+
 ## Chuyển từ 0.8.0
 
 Bản 0.9.0 không đòi sửa tay gì ở repo đích trước khi chạy; ba điểm chuyển dưới đây đều có đường lui.
