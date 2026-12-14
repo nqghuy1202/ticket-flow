@@ -23,6 +23,8 @@ import { filesOutsidePlan } from '../lib/tickets/plan.mjs';
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
+import { cleanBreakSignal } from '../lib/tickets/moc-nghi.mjs';
+import { CHARS_LOG_FILE, formatCharSessions, parseCharLog, passLine, printLine, sessionLine, summarizeSessions } from '../lib/tickets/ky-tu-in.mjs';
 import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 import {
   ASSIGNMENT_FORMS,
@@ -355,6 +357,35 @@ function resolveTargetSeconds(file, values) {
   const config = readRepoConfig(path.dirname(path.resolve(file)), values, 'ticketTargetSeconds');
   if (config === null) return { targetSeconds: DEFAULTS.ticketTargetSeconds, source: 'mặc định' };
   return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Tín hiệu nghỉ sạch của lô: số ticket cho agent đã đạt, khoảng và chế độ của cấu hình, mốc đã ghi nhận trong tệp mốc. */
+function cleanBreakState(dir, values, marks) {
+  const config = readRepoConfig(dir, values, 'cleanBreakEvery') ?? DEFAULTS;
+  const passed = readAgentTickets(dir).filter((t) => t.status === 'dat').length;
+  return cleanBreakSignal({ passed, every: config.cleanBreakEvery, mode: config.cleanBreakMode, recorded: marks?.cleanBreakAt ?? null });
+}
+
+/** Đọc nhật ký ký tự của lô (chỉ đọc): chưa có hay không đọc được thì danh sách rỗng; dòng hỏng bị bỏ qua. */
+function readCharLog(dir) {
+  try {
+    return parseCharLog(fs.readFileSync(path.join(dir, CHARS_LOG_FILE), 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Thêm vào nhật ký ký tự của lô (mỗi dòng một lần thêm trọn dòng, không đọc rồi ghi lại cả tệp).
+ * Chỉ khi lô đã có tệp mốc; lỗi ghi chỉ báo ở đầu ra lỗi, không đổi mã thoát.
+ */
+function appendCharLog(dir, lines) {
+  try {
+    if (!fs.existsSync(path.join(dir, MARKS_FILE))) return;
+    fs.appendFileSync(path.join(dir, CHARS_LOG_FILE), lines.join(''));
+  } catch (err) {
+    process.stderr.write(`Cảnh báo: không ghi được nhật ký ký tự: ${err.code ?? err.message}\n`);
+  }
 }
 
 /** Đọc tệp mốc của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
@@ -1154,11 +1185,13 @@ const COMMANDS = {
         lightCommitGate: reworkConfig.lightCommitGate,
         reviews: marks?.reviews ?? [],
       });
+      const charSessions = summarizeSessions(readCharLog(dir));
       return {
         exitCode: 0,
         json: {
           ok: true,
           dir,
+          charSessions,
           tickets: entries.map((e) => ({
             number: e.number,
             file: e.file,
@@ -1182,6 +1215,7 @@ const COMMANDS = {
           formatTurnsSummary(turns),
           formatReworkSummary(rework),
           formatBatchNotes(notes),
+          ...formatCharSessions(charSessions),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
           ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
@@ -1687,7 +1721,25 @@ const COMMANDS = {
       const timing = readRepoConfig(dir, values, 'fullCheckTiming')?.fullCheckTiming ?? DEFAULTS.fullCheckTiming;
       const running = timeline?.fullCheckStartedAt !== undefined ? { tickets: timeline.fullCheckOpen?.tickets } : null;
       const next = nextCheck({ merges: marks.merges ?? [], checks: marks.fullChecks, running, timing, agentTickets: readAgentTickets(dir).map((t) => t.number).filter((n) => n !== null) });
-      return { exitCode: 0, json: { ok: true, ...next, timing }, text: formatNextCheck(next) };
+      const cleanBreak = cleanBreakState(dir, values, marks);
+      const restText = cleanBreak.signal ? `\nĐến mốc nghỉ sạch ${cleanBreak.point} ticket đạt (chế độ ${cleanBreak.mode}); ghi nhận bằng ghi-moc-nghi.` : '';
+      return { exitCode: 0, json: { ok: true, ...next, timing, cleanBreak }, text: formatNextCheck(next) + restText };
+    },
+  },
+  'ghi-moc-nghi': {
+    usage: 'ghi-moc-nghi <thư-mục-lô> [--repo <thư-mục-repo>] [--json]',
+    description:
+      `Ghi nhận mốc nghỉ sạch đến hạn hiện tại vào ${MARKS_FILE} (trường cleanBreakAt) để kiem-ke-tiep không nhắc lại. ` +
+      'Chưa có mốc mới đến hạn thì thoát 0 và tệp mốc không đổi. Tệp mốc hỏng thì thoát 2, không ghi đè.',
+    options: { repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const marks = readMarksForWrite(dir);
+      const state = cleanBreakState(dir, values, marks);
+      if (!state.signal) return { exitCode: 0, json: { ok: true, dir, changed: false, cleanBreak: state }, text: `Chưa có mốc nghỉ sạch mới (đã ghi nhận ${state.recorded}, đến hạn ${state.due}), tệp mốc giữ nguyên.` };
+      const updated = updateMarks(marks, { cleanBreakAt: state.point });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, changed: true, point: state.point }, text: `Đã ghi nhận mốc nghỉ sạch ${state.point} (${file}).` };
     },
   },
   'bat-dau-phien': {
@@ -2455,7 +2507,7 @@ const COMMANDS = {
   },
   'xep-hang': {
     queue: true,
-    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
+    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] [--nhat-ky <tệp>] -- <lệnh> [tham số…]',
     description:
       'Ghi thư mục khoá toàn máy. Chạy một lệnh nặng qua hàng đợi chung của cả máy: mọi session dùng chung một thư mục khoá ' +
       '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì heavySlots trong cấu hình, mặc định 1; trường này tách khỏi parallel là số ticket chạy cùng lúc); ' +
@@ -2463,8 +2515,10 @@ const COMMANDS = {
       `in ra stderr số giây đã chờ; có --lo thì nối số giây đó vào danh sách chờ hàng đợi trong ${MARKS_FILE} của thư mục lô (tong-hop cộng ở khoá "batch.queueWaitSeconds"; không ghi được thì chỉ báo lỗi, lệnh vẫn chạy); ` +
       'luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
       'Không truyền lệnh hay --so-cho sai thì thoát 2; thư mục khoá không dùng được thì báo lỗi nêu đường dẫn, thoát 1, không chạy lệnh; ' +
-      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh.',
-    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' } },
+      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh. ' +
+      '--nhat-ky <tệp>: toàn bộ đầu ra chuẩn và đầu ra lỗi của lệnh ghi vào tệp đó (đường dẫn nguyên văn, không qua shell); lệnh thoát 0 thì in đúng một dòng (xanh, số giây, đường dẫn tệp), ' +
+      'thoát khác 0 thì in tối đa 20 dòng cuối của tệp kèm mã thoát và đường dẫn; mã thoát của xep-hang vẫn là mã thoát của lệnh. Thư mục của tệp không tồn tại thì thoát 2, không chạy lệnh.',
+    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' }, 'nhat-ky': { type: 'string' } },
   },
 };
 
@@ -2512,6 +2566,7 @@ async function runQueue(rest) {
   let slots;
   let timeoutSeconds;
   let lotDir = null;
+  let logFile = null;
   try {
     const parsed = parseArgs({ args: rest.slice(0, sep), options: { ...COMMON_OPTIONS, ...COMMANDS['xep-hang'].options }, allowPositionals: true, strict: true });
     if (parsed.positionals.length > 0) throw new UsageError(`Tham số thừa trước "--": ${parsed.positionals.join(' ')}`);
@@ -2526,6 +2581,12 @@ async function runQueue(rest) {
       lotDir = path.resolve(values.lo);
       if (!(fs.existsSync(lotDir) && fs.statSync(lotDir).isDirectory())) throw new UsageError(`--lo không phải thư mục: ${values.lo}`);
     }
+    if (values['nhat-ky'] !== undefined) {
+      logFile = path.resolve(values['nhat-ky']);
+      const parent = path.dirname(logFile);
+      if (!(fs.existsSync(parent) && fs.statSync(parent).isDirectory())) throw new UsageError(`--nhat-ky: thư mục của tệp không tồn tại: ${parent}`);
+      if (fs.existsSync(logFile) && fs.statSync(logFile).isDirectory()) throw new UsageError(`--nhat-ky phải là tệp, không phải thư mục: ${logFile}`);
+    }
   } catch (err) {
     return fail(err.message);
   }
@@ -2535,7 +2596,7 @@ async function runQueue(rest) {
     writeMarksFile(lotDir, updated.marks);
   };
   const dir = values['thu-muc-khoa'] !== undefined ? path.resolve(values['thu-muc-khoa']) : defaultLockDir();
-  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited });
+  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited, logFile });
 }
 
 function main(argv) {
@@ -2589,8 +2650,18 @@ function main(argv) {
     process.exitCode = result.exitCode;
     return;
   }
-  process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
+  const printed = values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`;
+  process.stdout.write(printed);
   process.exitCode = result.exitCode;
+  if (!isMap) {
+    const lotDir = wantsFile ? path.dirname(path.resolve(target)) : target;
+    const at = Math.floor(Date.now() / 1000);
+    const lines = [];
+    if (name === 'bat-dau-phien' && result.exitCode === 0) lines.push(sessionLine(at));
+    if (name === 'ghi' && result.exitCode === 0 && values['trang-thai'] === 'dat') lines.push(passLine(at));
+    lines.push(printLine({ at, command: name, chars: printed.length }));
+    appendCharLog(lotDir, lines);
+  }
 }
 
 main(process.argv.slice(2));
