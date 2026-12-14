@@ -11,12 +11,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { readExtraMetrics, readMetrics } from '../lib/tickets/index.mjs';
-import { readSplit } from '../lib/check/tep-tach.mjs';
+import { readSplit, readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 const MEASURE_HEADING = 'Số đo của lô, chờ, tạm dừng và phát hiện treo';
 // Vòng kiểm treo, tạm dừng và chạy lại sau khi bị ngắt nằm ở hai tệp tách (lời chính chỉ giữ câu dẫn): tệp treo và
 // tạm dừng có hai mục `## `, tệp chạy lại là cả tệp.

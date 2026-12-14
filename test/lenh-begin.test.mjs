@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { TICKET_STATUSES } from '../lib/tickets/index.mjs';
 import { RESULT_FIELDS } from '../lib/tickets/write.mjs';
@@ -25,7 +26,8 @@ const frontmatter = (file) => {
   assert.ok(fm.ok, `${file}: ${fm.error}`);
   return fm;
 };
-const body = () => frontmatter(FILE).body;
+/** Lời chính mở rộng bằng các tệp tách của phần dài (văn bản đầy đủ của từng bước). */
+const body = () => readMainWithSplits(ctx);
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
 function section(text, heading) {
@@ -280,7 +282,7 @@ test('nhánh lô cắt từ nhánh đích (dùng tiếp khi chạy lại); mỗi
 // đầu ra; nội dung thật của đầu ra (worktree tuyệt đối, ticket, ticket song song, lệnh test, ngôn ngữ, hook, ghép tài liệu,
 // commit trên nhánh ticket, diff ba chấm của lời giao review) được canh ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs
 // bằng cách chạy thật các lệnh lấy từ văn bản.
-test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có đường dẫn tuyệt đối của thư mục lô, ticket, lệnh test, ngôn ngữ, hook, ghép tài liệu, chỉ dẫn của dạng; người điều phối đưa nguyên đầu ra', () => {
+test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có đường dẫn tuyệt đối của thư mục lô, ticket, lệnh test, ngôn ngữ, hook, ghép tài liệu, chỉ dẫn của dạng; người điều phối ghi ra tệp rồi giao bằng lời ngắn cố định', () => {
   const s = section(body(), 'Lời giao việc do công cụ sinh');
   assert.doesNotMatch(s, /ticket đang chạy song song/);
   for (const [what, re] of [
@@ -289,7 +291,7 @@ test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có
     ['lệnh test, ngôn ngữ, hook', /cấu hình liên quan \(lệnh test, ngôn ngữ, hook commit và lệnh kiểm của hook/],
     ['ghép tài liệu', /`repo\.docCoupling` bật/],
     ['chỉ dẫn cố định của từng dạng', /chỉ dẫn cố định của từng dạng/],
-    ['đưa nguyên đầu ra', /đưa NGUYÊN đầu ra cho agent/],
+    ['ghi lời giao ra tệp, gọi agent bằng lời ngắn cố định', /tuỳ chọn `--ra-tep`[\s\S]*lời ngắn cố định|MỘT lời ngắn cố định/],
   ]) assert.match(s, re, `lời giao việc thiếu: ${what}`);
 });
 
@@ -322,7 +324,7 @@ test('trượt thì trả lại chính agent thực hiện kèm lý do cụ th�
   assert.match(s6, new RegExp(`\`maxFixAttempts\` của cấu hình \\(mặc định ${DEFAULTS.maxFixAttempts}\\)`));
   assert.match(s6, /CHÍNH agent thực hiện của ticket đó, làm việc trong `<worktree>` của ticket \(tiếp tục agent cũ bằng công cụ nhắn tin/);
   assert.match(s6, /commit MỚI/);
-  assert.match(s6, /CHÍNH agent review cũ.*kiểm lại đúng các ca/);
+  assert.match(s6, /dạng `review-lai`[^\n]*kiểm lại đúng các ca/);
   assert.match(s6, /Review lại chỉ phần sửa/);
   // Lời dặn "gộp `lo/<f>` vào nhánh ticket, giải xung đột…" không còn do người điều phối viết: nằm trong đầu ra dạng sua-lai,
   // canh bằng đầu ra thật ở lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs. Ở văn bản chỉ còn lý do truyền cho từng loại trượt.

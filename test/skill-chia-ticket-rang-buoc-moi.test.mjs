@@ -13,7 +13,8 @@ const start = text.search(/^## ticket-flow\s*$/m);
 const section = text.slice(start);
 const original = text.slice(0, start);
 /** Khối ba ràng buộc mới (các dòng gạch đầu dòng sau tiêu đề của khối). */
-const block = section.slice(section.indexOf('Ràng buộc về cỡ ticket và giao diện'));
+const blockFrom = section.slice(section.indexOf('Ràng buộc về cỡ ticket và giao diện'));
+const block = blockFrom.slice(0, blockFrom.indexOf('Luật thẻ mục tiêu'));
 const bullets = block.split('\n').filter((l) => /^- \*\*/.test(l));
 /** Phần "Thay đổi so với bản gốc": từ dòng đó tới dòng trống đầu tiên. */
 const changes = section.slice(section.indexOf('Thay đổi so với bản gốc')).split('\n\n')[0];

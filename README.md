@@ -4,9 +4,9 @@
 
 Plugin Claude Code đóng gói quy trình **grill → spec → ticket → giao agent → review**, chạy trọn trong phiên Claude Code, dùng chung cho mọi dự án. Bạn mô tả việc cần làm bằng một dòng; gói hỏi vặn cho rõ (grill), viết spec (việc chỉ chạm một vùng đi đường nhanh, chỉ một ticket), chia ticket theo chức năng, giao các ticket không đụng vùng cho agent chạy song song, mỗi ticket một worktree riêng, có cổng kiểm hai tầng (từng ticket qua kiểm khi nộp, commit và review độc lập; cả lô qua lượt kiểm đầy đủ chạy nền sau gộp, gom nhóm và chỉ ra đúng ticket gây lỗi), gộp vào một nhánh chung của lô, rồi báo kết quả trung thực kèm số đo việc làm lại. Gói nhắm làm đúng ngay lượt đầu nhưng không hứa không lỗi: nó đo và báo. Gói không bao giờ push hay đụng nhánh đích: đưa code đi là quyết định của bạn.
 
-**Phiên bản hiện tại:** 0.8.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
+**Phiên bản hiện tại:** 0.9.0 (khai ở `.claude-plugin/plugin.json`; mỗi lần phát hành tăng số này và dòng này cùng lúc, bộ kiểm đỏ nếu hai nơi lệch nhau).
 
-Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, tệp số đo của lô và các lệnh ghi mốc, bắt đầu phiên và gián đoạn và chạy lại sau khi bị ngắt, lý do trượt, đường nhanh và đường đầy đủ của chặng suy nghĩ, chia ticket theo chức năng, ba mục mới của ticket và nguồn sửa, kiểm kế hoạch lúc nhận ticket, hai lớp kiểm của mỗi ticket, ghi chú của review, hai câu hỏi một lần của lệnh chạy lô, số đo làm lại và đích 180 giây, gói không hứa không lỗi, hai cách review, hàng đợi lệnh nặng toàn máy, lời lệnh chạy lô tách thành lời chính và bốn tệp tình huống, chạy song song mỗi ticket một worktree, sổ sự kiện và kiểm sự kiện, phát hiện kẹt, số đo của lượt agent, năm trường cấu hình mới, cổng commit nhẹ ở repo đích, chuyển từ 0.7.0, chuyển từ 0.6.0 lên 0.7.0, nâng cấp lên 0.6.0, nâng cấp lên 0.5.0, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
+Hướng dẫn chi tiết (thiết lập, định dạng ticket, loại việc và các mục mới của ticket, luật test chứng minh hành vi, lời giao việc do công cụ sinh, `/ticket-flow:begin` làm gì, vòng tự thử cuối lô và báo cáo thử, môi trường thử và giới hạn ticket sửa, ba loại ticket cần người, tệp số đo của lô và các lệnh ghi mốc, bắt đầu phiên và gián đoạn và chạy lại sau khi bị ngắt, lý do trượt, đường nhanh và đường đầy đủ của chặng suy nghĩ, chia ticket theo chức năng, ba mục mới của ticket và nguồn sửa, kiểm kế hoạch lúc nhận ticket, hai lớp kiểm của mỗi ticket, ghi chú của review, hai câu hỏi một lần của lệnh chạy lô, số đo làm lại và đích 180 giây, gói không hứa không lỗi, hai cách review, hàng đợi lệnh nặng toàn máy, lời lệnh chạy lô tách thành lời chính và bốn tệp tình huống, chạy song song mỗi ticket một worktree, sổ sự kiện và kiểm sự kiện, phát hiện kẹt, số đo của lượt agent, năm trường cấu hình mới, cổng commit nhẹ ở repo đích, giữ mục tiêu và context sạch (bản 0.9.0), chuyển từ 0.8.0, chuyển từ 0.7.0, chuyển từ 0.6.0 lên 0.7.0, nâng cấp lên 0.6.0, nâng cấp lên 0.5.0, đọc báo cáo, tự gộp, bộ quy tắc giao diện, số đo, cổng kiểm hai tầng, vùng chạm, bản đồ hệ thống, phát hiện treo, chạy nhiều phiên cùng lúc, an toàn, những việc gói không làm, danh sách kiểm trước lô đầu): [docs/huong-dan.md](docs/huong-dan.md).
 
 ## Cài
 
@@ -69,6 +69,23 @@ Ví dụ một dòng cho mỗi lệnh:
 - **Bốn trường cấu hình mới:** `ticketTargetSeconds` (180), `silenceThresholdSeconds` (600), `repo.docUpdateTiming` (`cung-commit`), `repo.systemMap` (`null`); mặc định của `ticketTargetSeconds` được hạ xuống 180 ở bản 0.8. Mức suy luận mặc định của chặng thực hiện là `medium`. Repo đang dùng bản trước chạy lại `/ticket-flow:setup` để nhận chúng.
 - **Chạy nhiều phiên cùng lúc:** nên giữ máy thức; nhiều lô cùng chạy làm chậm nhau; lượt kiểm đầy đủ và typecheck của agent xếp hàng chung toàn máy qua `tf-lo xep-hang`.
 
+## Giữ mục tiêu và context sạch (bản 0.9.0)
+
+Bản 0.9.0 giải hai vấn đề: lô hay đi lệch khỏi việc ban đầu, và phiên điều phối hay đầy context (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
+
+- **Thẻ mục tiêu và khoá:** cuối grill, gói ghi thẻ `muc-tieu.md` cạnh thư mục ticket (vấn đề cần giải quyết, các dòng mục tiêu M1, M2, …, kết quả mong muốn, ngoài phạm vi). Bạn duyệt thẻ bằng `tf-lo duyet-muc-tieu`; từ lúc duyệt thẻ bị khoá, sửa thẻ thì `tf-lo kiem` báo lỗi cho tới khi duyệt lại.
+- **Dòng phục vụ:** mỗi ticket (kể cả ticket sửa) khai `**Phục vụ:** M1, …`; ticket thiếu dòng này hay trỏ tới mã không có trong thẻ là lỗi lô.
+- **Việc ngoài mục tiêu:** việc phát sinh mà không phục vụ mục tiêu nào được ghi vào danh sách riêng (`tf-lo ghi-ngoai-muc-tieu`), không tự thành ticket; `/ticket-flow:review` in danh sách đó như ứng viên cho lô sau.
+- **Lời giao và báo cáo ra tệp:** lời giao việc ghi vào tệp trong thư mục lô, người điều phối chỉ nhận đường dẫn và vài dòng tóm tắt; agent ghi báo cáo đầy đủ ra tệp và trả tối đa 10 dòng, báo cáo gửi lặp được bỏ qua.
+- **Log lượt kiểm:** đầu ra của lượt kiểm đầy đủ ghi vào tệp log; lượt xanh in một dòng, lượt đỏ in tối đa 20 dòng cuối kèm đường dẫn log.
+- **Mốc nghỉ sạch:** sau mỗi `cleanBreakEvery` ticket đạt, lệnh chạy lô nhắc (hoặc dừng ở điểm an toàn) để bạn xoá context rồi gọi lại lệnh mà lô chạy tiếp đúng chỗ.
+- **Số đo ký tự:** công cụ cộng số ký tự nó đã in cho phiên chính theo từng phiên; `/ticket-flow:review` in mỗi phiên một dòng, số này không gồm báo cáo của agent và lời lệnh, chỉ để so giữa các lô.
+- **Báo cáo cuối lô đối chiếu mục tiêu:** mục "Đối chiếu mục tiêu" cho mỗi dòng mục tiêu và mỗi dòng kết quả mong muốn một kết luận (đạt kèm ticket chứng minh, chưa đạt, không kiểm được); lô không có thẻ ghi "lô không có thẻ mục tiêu".
+
+## Chuyển từ 0.8.0
+
+Lô đang dở không có thẻ vẫn chạy tiếp: `tf-lo kiem` chỉ bị cảnh báo (một cảnh báo cho cả lô), không chặn. Ba trường cấu hình mới đều có mặc định, nên cấu hình cũ thiếu chúng vẫn hợp lệ: `maxTickets` (số ticket tối đa của một lô, mặc định 8), `cleanBreakEvery` (số ticket đạt giữa hai mốc nghỉ sạch, mặc định 5) và `cleanBreakMode` (`nhac` hoặc `dung`, mặc định `nhac`). Muốn thêm thẻ cho lô đang dở: viết `muc-tieu.md` cạnh thư mục ticket với bốn mục (mục "Làm gì" có các dòng M1, M2, …), chạy `tf-lo duyet-muc-tieu <tệp thẻ>`, rồi thêm dòng `**Phục vụ:** M1` vào từng ticket; từ lúc có thẻ, ticket thiếu dòng đó là lỗi lô. Chi tiết ở mục "Chuyển từ 0.8.0" của [hướng dẫn](docs/huong-dan.md).
+
 ## Đúng ngay lượt đầu (bản 0.8.0)
 
 Bản 0.8.0 nhắm mỗi ticket làm một lần là xong, và lỗi lộ ngay ở ticket gây ra nó. Gói không hứa không lỗi: cái gói cam kết là hai số đo ở mỗi lô, tỉ lệ đạt lượt đầu và tỉ lệ làm lại, để bạn thấy chất lượng có lên thật hay không (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
@@ -94,6 +111,9 @@ Các trường cấu hình mới hoặc đổi trong `.claude/ticket-flow.json`:
 | `generatedFilePatterns` | Mẫu tên tệp do hook hay công cụ sinh ra, được trả về như cũ khi nộp | `[]` |
 | `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, giây, gồm cả review (đổi từ 600 xuống 180) | 180 |
 | `fullCheckTiming` | Thời điểm kiểm đầy đủ: `moi-dot` (sau mỗi lần gộp) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp); có tác dụng trở lại | `moi-dot` |
+| `maxTickets` | Số ticket tối đa của một lô (số nguyên dương) | 8 |
+| `cleanBreakEvery` | Khoảng ticket đạt giữa hai mốc nghỉ sạch (số nguyên dương) | 5 |
+| `cleanBreakMode` | Chế độ mốc nghỉ: `nhac` (chỉ nhắc rồi chạy tiếp) hoặc `dung` (dừng hẳn ở điểm an toàn) | `nhac` |
 
 Bảng đầy đủ mọi trường ở [hướng dẫn](docs/huong-dan.md).
 
@@ -198,7 +218,7 @@ Skill `grilling`, `to-spec`, `to-tickets` và hai tệp mô tả tracker, nhãn 
 
 A Claude Code plugin that packages the **grill → spec → ticket → agent → review** workflow. It runs entirely inside a Claude Code session and is shared across all your projects. You describe the work in one line; the plugin interrogates the idea until it is clear (grill), writes a spec (work that touches a single area takes the fast path: one ticket, no spec), splits the work into tickets by feature, hands tickets that do not share an area to agents running in parallel, one worktree per ticket, behind a two-tier gate (each ticket: a clean new commit, a submit check and an independent review; the whole batch: a full check that runs in the background after merges, groups waiting tickets and pins down the ticket that broke it), merges everything into one shared batch branch, and reports the result honestly with rework metrics. It aims for right-the-first-time but does not promise zero defects: it measures and reports. The plugin never pushes and never touches the target branch: shipping code is your decision.
 
-**Current version:** 0.8.0 (declared in `.claude-plugin/plugin.json`; every release bumps that number and the version line of this file together, and the package check fails when they differ).
+**Current version:** 0.9.0 (declared in `.claude-plugin/plugin.json`; every release bumps that number and the version line of this file together, and the package check fails when they differ).
 
 The detailed guide is written in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md). It covers setup, the ticket format, work kinds, the behaviour-proving test rule, tool-generated assignments, what `/ticket-flow:begin` does, the end-of-batch self-test round, batch metrics, the two review modes, the machine-wide heavy command queue, parallel runs, upgrading, safety, and the checklist before a first batch.
 
@@ -234,6 +254,23 @@ Plugin commands are always called with the plugin prefix: `/ticket-flow:<command
 
 Each turn of the thinking stage ends with one `Bước tiếp theo: …` ("Next step") line naming the exact command to type next. `to-spec`, `to-tickets` and `grilling` are skills of the plugin and can be called directly like commands.
 
+## Goals kept and context kept clean (0.9.0)
+
+Version 0.9.0 addresses two problems: batches drift away from the original request, and the orchestrating session fills up with context. The detailed guide is in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md).
+
+- **Goal card and lock:** at the end of the grill the plugin writes a goal card `muc-tieu.md` next to the ticket folder (problem, numbered goal lines M1, M2, ..., desired results, out of scope). You approve it with `tf-lo duyet-muc-tieu`; once approved the card is locked, and editing it makes `tf-lo kiem` fail until you approve again.
+- **Serves line:** every ticket (fix tickets too) declares `**Phục vụ:** M1, ...`; a ticket without it, or pointing at a code that is not in the card, is a batch error.
+- **Out-of-goal items:** work that turns up but serves no goal is recorded in a separate list (`tf-lo ghi-ngoai-muc-tieu`) and never becomes a ticket on its own; `/ticket-flow:review` prints the list as candidates for a later batch.
+- **Assignment and report files:** the assignment is written to a file in the batch folder and the orchestrator only receives the path and a few summary lines; the agent writes its full report to a file and replies with at most 10 lines, and a repeated report is ignored.
+- **Check log:** the output of the full check goes to a log file; a green run prints one line, a red run prints at most the last 20 lines plus the log path.
+- **Clean break:** after every `cleanBreakEvery` passed tickets the batch command reminds you (or stops at a safe point) so you can clear the context and call the command again; the batch resumes where it was.
+- **Character count:** the tool adds up the characters it printed for the main session, per session; `/ticket-flow:review` prints one line per session, and the number excludes agent reports and command text, so it is only for comparing batches.
+- **Goal comparison in the final report:** a "Đối chiếu mục tiêu" section gives each goal line and each desired-result line one verdict (achieved with the proving tickets, not achieved, cannot be checked); a batch without a card says "lô không có thẻ mục tiêu".
+
+## Coming from 0.8.0
+
+A batch in progress without a card keeps running: `tf-lo kiem` gives only a warning (one for the whole batch) and does not block. The three new configuration fields all have a default, so an older configuration without them stays valid: `maxTickets` (most tickets in one batch, default 8), `cleanBreakEvery` (passed tickets between two clean breaks, default 5) and `cleanBreakMode` (`nhac` or `dung`, default `nhac`). To add a card to a batch in progress: write `muc-tieu.md` next to the ticket folder with its four sections (the "Làm gì" section holds the lines M1, M2, ...), run `tf-lo duyet-muc-tieu <card file>`, then add a `**Phục vụ:** M1` line to each ticket; from then on a ticket without that line is a batch error. Details are in the "Chuyển từ 0.8.0" section of the guide.
+
 ## Right the first time (0.8.0)
 
 Version 0.8.0 aims for one pass per ticket, with defects surfacing at the ticket that causes them. The plugin does not promise zero defects: what it commits to is two numbers per batch, the first-pass rate and the rework rate, so you can see whether quality really improves. The detailed guide is in Vietnamese: [docs/huong-dan.md](docs/huong-dan.md).
@@ -259,6 +296,9 @@ New or changed fields in `.claude/ticket-flow.json`:
 | `generatedFilePatterns` | File name patterns produced by hooks or tools, restored when submitting | `[]` |
 | `ticketTargetSeconds` | Per-ticket time target in seconds, including review (changed from 600 to 180) | 180 |
 | `fullCheckTiming` | When the full check runs: `moi-dot` (after every merge) or `cuoi-lo` (once, when every ticket is merged); effective again | `moi-dot` |
+| `maxTickets` | Maximum number of tickets in one batch (positive integer) | 8 |
+| `cleanBreakEvery` | Number of passed tickets between two clean breaks (positive integer) | 5 |
+| `cleanBreakMode` | Clean break mode: `nhac` (only remind, keep going) or `dung` (stop at a safe point) | `nhac` |
 
 ## A two-feature batch in 10 minutes (0.7.0)
 

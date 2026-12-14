@@ -217,7 +217,8 @@ test('lệnh kiem: cảnh báo từng ticket sẵn sàng giao agent không khai 
   const text = run(['kiem', dir]);
   assert.equal(text.code, 0, text.stdout + text.stderr);
   assert.match(text.stdout, /Lô hợp lệ\./);
-  assert.match(text.stdout, /Cảnh báo \(2/);
+  // 2 cảnh báo vùng + 1 cảnh báo lô không có thẻ mục tiêu.
+  assert.match(text.stdout, /Cảnh báo \(3/);
   const warnSection = text.stdout.slice(text.stdout.indexOf('Cảnh báo'));
   assert.match(warnSection, /02-t\.md\n\s+- .*Vùng chạm/);
   assert.match(warnSection, /03-t\.md\n\s+- .*Vùng chạm/);
@@ -228,7 +229,7 @@ test('lệnh kiem: cảnh báo từng ticket sẵn sàng giao agent không khai 
   const out = JSON.parse(machine.stdout);
   assert.equal(out.ok, true);
   assert.deepEqual(out.errors, []);
-  assert.deepEqual(out.warnings.map((w) => [w.file, w.code]), [['02-t.md', 'thieu-vung'], ['03-t.md', 'thieu-vung']]);
+  assert.deepEqual(out.warnings.filter((w) => w.code !== 'khong-co-the').map((w) => [w.file, w.code]), [['02-t.md', 'thieu-vung'], ['03-t.md', 'thieu-vung']]);
   assert.deepEqual(out.tickets.map((x) => x.areas), [['A'], [], [], [], []]);
 });
 
@@ -236,8 +237,8 @@ test('lệnh kiem: lô khai đủ vùng không có cảnh báo; cảnh báo khô
   const ok = makeDir(t, { '01': { areas: 'A' }, '02': { areas: 'B' } });
   const r = run(['kiem', ok]);
   assert.equal(r.code, 0);
-  assert.doesNotMatch(r.stdout, /Cảnh báo/);
-  assert.deepEqual(JSON.parse(run(['kiem', ok, '--json']).stdout).warnings, []);
+  assert.doesNotMatch(r.stdout, /Vùng chạm/);
+  assert.deepEqual(JSON.parse(run(['kiem', ok, '--json']).stdout).warnings.filter((w) => w.code !== 'khong-co-the'), []);
 
   const bad = makeDir(t, { '01': { blocked: '09' } });
   const x = run(['kiem', bad]);

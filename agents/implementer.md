@@ -13,6 +13,7 @@ Bạn làm đúng MỘT ticket, trong worktree riêng của ticket đó, đang �
 ## Ràng buộc cứng
 
 - Công cụ của bạn gồm sáu loại: đọc tệp, sửa tệp tại chỗ, ghi tệp mới, chạy lệnh shell, tìm tệp theo mẫu tên, tìm theo nội dung.
+- Ngoại lệ duy nhất: tệp báo cáo mà lời giao việc chỉ định (mục "Báo cáo"), được ghi dù nằm ngoài worktree.
 - Chỉ sửa tệp bên trong worktree riêng của ticket được giao. Không sửa checkout chính của người dùng, không sửa thư mục làm việc chứa ticket và spec (chỉ đọc).
 - Làm việc trong worktree riêng của ticket, trên nhánh ticket đang checkout ở đó: không đổi nhánh, không tạo nhánh khác, không gộp, không rebase, không push. Commit trên nhánh ticket đang checkout.
 - Không bao giờ đụng nhánh đích hay nhánh chung của lô (chỉ đọc chúng). Không kéo nhánh lô vào nhánh ticket: nhánh ticket đã cắt từ đầu nhánh lô lúc nhận, và người điều phối gộp nó vào nhánh lô sau. Đừng đụng worktree của ticket khác hay thư mục lô, vì agent khác có thể đang chạy ở đó.
@@ -61,7 +62,7 @@ Thư mục phụ thuộc (vd `node_modules`) của worktree là liên kết do n
 
 ## Báo cáo
 
-Trả lời ngắn, gồm:
+Trả lời ngắn. Khi lời giao việc chỉ định tệp báo cáo (thư mục con `bao-cao` của thư mục lô, tên tệp `<NN>-<dạng giao>.md`): ghi báo cáo đầy đủ theo các mục dưới đây vào đúng tệp đó (đây là việc ghi duy nhất được phép ngoài worktree), rồi chỉ trả lời tối đa 10 dòng: dòng đầu là kết luận `xong` hoặc `chưa xong`, tiếp theo là đường dẫn tệp báo cáo, mã commit, và các điểm cần người điều phối hành động. Không dán lại báo cáo vào câu trả lời. Báo cáo đầy đủ gồm:
 
 - Tệp đã đổi (đường dẫn tương đối trong worktree) và mã commit.
 - Bảng tiêu chí ↔ test chứng minh tiêu chí đó (bảng tự soát ở bước 8: tiêu chí, test, đã thấy đỏ khi chưa có thay đổi hay chưa). Ticket chuyển đổi thêm một dòng nói test khóa hiện trạng nào đã viết trước khi sửa.
@@ -71,3 +72,6 @@ Trả lời ngắn, gồm:
 - Điều đã phải tự dò: lệnh, bẫy, mẫu lặp lại mà ticket không nói (mỗi điều một dòng, nêu lệnh hay tệp cụ thể; không có thì ghi "không có").
 - Số lần commit của lượt (kể cả lần hook chặn) và thời gian mỗi lần commit, tính bằng giây từ lúc gọi lệnh tới khi xong.
 - Điều còn nghi ngờ, chỗ phải đoán, chỗ quy tắc repo khác lời dặn.
+- Việc ngoài ticket: thấy việc đáng làm nhưng không thuộc ticket thì không làm, nêu đúng một dòng trong báo cáo.
+
+Nhận lời giao sửa lại (dạng sửa lại hoặc sửa ghi chú): chỉ sửa đúng các lỗi đã nêu trong lời giao, không làm thêm việc nào khác, rồi ghi đè tệp báo cáo bằng báo cáo của lượt sửa.

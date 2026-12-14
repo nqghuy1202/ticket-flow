@@ -42,5 +42,7 @@ Khi chạy trong gói ticket-flow:
 - Hỏi bằng ngôn ngữ hội thoại của cấu hình. Diễn đạt mỗi câu sao cho người dùng trả lời "đồng ý" (hoặc từ tương đương trong ngôn ngữ hội thoại) là nhận đề xuất của bạn.
 - Dùng từ của tệp thuật ngữ và tôn trọng các ADR trong thư mục ADR, nếu dự án có.
 - Ví dụ số cho mỗi quy tắc có đơn vị, mốc hay biên: trước khi coi grill là xong, mỗi quy tắc có đơn vị (giây, ngày, tiền, phần trăm...), mốc (ngưỡng, hạn, giờ cắt) hay biên (nhỏ nhất, lớn nhất, bao gồm hay không bao gồm đầu mút) phải có một ví dụ số cụ thể (đầu vào và kết quả) do người dùng xác nhận. Tự đề xuất ví dụ rồi hỏi người dùng xác nhận hoặc sửa; chưa xác nhận thì nhánh đó chưa xong. Các ví dụ đã xác nhận được ghi lại để ticket logic chép vào mục "Ví dụ đã chốt".
+- Bám thẻ mục tiêu: từ vòng thứ hai, mỗi vòng mở đầu bằng việc in lại thẻ mục tiêu đang chốt (vấn đề, các dòng mục tiêu có mã M1, M2…, kết quả mong muốn, ngoài phạm vi) để người dùng thấy mình đang ở đâu so với việc ban đầu.
+- Câu hỏi nào mở thêm việc không thuộc dòng mục tiêu nào thì gắn nhãn `[ngoài mục tiêu]` ở đầu câu, để người dùng biết khi nào phạm vi đang bị kéo rộng và quyết nhận hay bỏ.
 - Không tự commit, push hay deploy.
 - Quy tắc trong tệp hướng dẫn của repo đích (ví dụ `CLAUDE.md`, `AGENTS.md`) luôn thắng nội dung skill này.

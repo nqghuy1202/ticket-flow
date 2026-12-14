@@ -10,13 +10,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
-import { SPLIT_SCENARIOS, pointerPath, readSplit } from '../lib/check/tep-tach.mjs';
+import { SPLIT_SCENARIOS, pointerPath, readSplit, readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 const SPLIT = readSplit(ctx);
+
+/** Nội dung tệp lời giao mà lệnh sinh lời giao đã ghi (đầu ra chuẩn nêu đường dẫn ở dòng "Lời giao đã ghi vào tệp: …"). */
+function writtenAssignment(out) {
+  const m = /Lời giao đã ghi vào tệp: (.+)/.exec(out);
+  assert.ok(m, `đầu ra không nêu tệp lời giao: ${out}`);
+  return fs.readFileSync(m[1].trim(), 'utf8');
+}
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
 const FEATURE = 'tinh-nang';
 
@@ -141,7 +148,7 @@ test('luồng của lệnh theo đúng thứ tự: đọc cấu hình và kiểm
     at('Bước 3', 'tf-lo.mjs" nhan-ticket "<lô>"'),
     at('Bước 4', 'tf-lo.mjs" nop-ticket "<lô>"'),
     at('Bước 5', 'tf-lo.mjs" cach-review "<lô>" --json'),
-    at('Bước 5', 'xep-hang --lo "<lô>" -- <lệnh>'),
+    at('Bước 5', 'xep-hang --lo "<lô>" --nhat-ky "<lô>/nhat-ky-kiem.log" -- <lệnh>'),
     at('Bước 5', 'Mốc lô xanh'),
     at('Bước 8', 'tf-lo.mjs" tong-hop "<lô>" --json'),
   ];
@@ -228,7 +235,9 @@ test('chạy thật: lệnh nhận ticket của văn bản nhận từng ticket 
   for (const nn of ['01', '02']) {
     const r = env.run(env.fill(recv, nn));
     assert.equal(r.code, 0, r.out + r.err);
-    assert.ok(r.out.includes(env.wt(nn)) && r.out.includes(`ticket/${FEATURE}/${nn}`) && r.out.includes(`lo/${FEATURE}`), 'lời giao việc có worktree và nhánh');
+    assert.match(recv, / --ra-tep$/, 'lệnh nhận ticket ghi lời giao ra tệp');
+    const assignment = writtenAssignment(r.out);
+    assert.ok(assignment.includes(env.wt(nn)) && assignment.includes(`ticket/${FEATURE}/${nn}`) && assignment.includes(`lo/${FEATURE}`), 'lời giao việc (trong tệp) có worktree và nhánh');
     assert.equal(git(env.wt(nn), 'rev-parse', '--abbrev-ref', 'HEAD'), `ticket/${FEATURE}/${nn}`);
     assert.equal(git(env.wt(nn), 'rev-parse', 'HEAD'), env.lotHead(), 'nhánh ticket cắt từ đầu nhánh lô');
     assert.equal(fs.readlinkSync(path.join(env.wt(nn), 'node_modules')), path.join(env.main, 'node_modules'), 'phụ thuộc liên kết từ checkout chính');
@@ -358,9 +367,11 @@ test('chạy thật: lệnh giao-viec-lo của văn bản in lời giao review c
   const [cmd] = toolCommands('giao-viec-lo');
   const r = env.run(env.fill(cmd));
   assert.equal(r.code, 0, r.err);
-  assert.ok(r.out.includes(`lo/${FEATURE}`), 'lời giao có nhánh lô');
-  assert.ok(r.out.includes('01-viec-01.md') || r.out.includes('Việc 01'), 'lời giao có ticket 01');
-  assert.ok(r.out.includes('01-viec-02.md') || r.out.includes('Việc 02'), 'lời giao có ticket 02');
+  assert.match(cmd, / --ra-tep$/, 'lệnh giao review cả lô ghi lời giao ra tệp');
+  const assignment = writtenAssignment(r.out);
+  assert.ok(assignment.includes(`lo/${FEATURE}`), 'lời giao có nhánh lô');
+  assert.ok(assignment.includes('01-viec-01.md') || assignment.includes('Việc 01'), 'lời giao có ticket 01');
+  assert.ok(assignment.includes('01-viec-02.md') || assignment.includes('Việc 02'), 'lời giao có ticket 02');
   assert.equal(r.err, '');
   const ca = section(TEXT, 'Bước 5').split('\n').find((l) => l.startsWith('   - `ca-lo`'));
   assert.ok(ca, 'thiếu mục ca-lo');
@@ -379,7 +390,7 @@ test('chạy thật: lệnh giao-viec-lo của văn bản in lời giao review c
 // ---------- Tiêu chí 5: đúng một lượt kiểm đầy đủ qua hàng đợi; mốc lô xanh; tổng kết so với đích ----------
 
 test('chạy thật: lệnh hàng đợi của văn bản chạy lệnh được truyền trong thư mục lô, trả mã thoát của lệnh, không qua shell; ghi khoá vào thư mục tạm', (t) => {
-  const [queue] = [...section(TEXT, 'Bước 5').matchAll(/cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" -- <lệnh> \[tham số…\]/g)].map((m) => m[0]);
+  const [queue] = [...section(TEXT, 'Bước 5').matchAll(/cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" --nhat-ky "<lô>\/nhat-ky-kiem\.log" -- <lệnh> \[tham số…\]/g)].map((m) => m[0]);
   assert.ok(queue, 'bước 5 thiếu lệnh hàng đợi');
   const env = setup(t, { tickets: 1 });
   const home = path.join(env.base, 'home');
@@ -387,7 +398,10 @@ test('chạy thật: lệnh hàng đợi của văn bản chạy lệnh được
   const withCommand = (shellCommand) => env.fill(queue.replace('<lệnh> [tham số…]', shellCommand));
   const green = env.run(withCommand(`node -e "process.stdout.write(process.cwd())"`), { env: { HOME: home } });
   assert.equal(green.code, 0, green.err);
-  assert.equal(fs.realpathSync(green.out.trim()), fs.realpathSync(env.lot), 'lệnh chạy trong thư mục lô');
+  // Có --nhat-ky: đầu ra của lệnh vào tệp nhật ký, đầu ra chuẩn chỉ còn một dòng nói xanh và đường dẫn tệp.
+  const logFile = path.join(env.batch, 'nhat-ky-kiem.log');
+  assert.match(green.out, /nhat-ky-kiem\.log/);
+  assert.equal(fs.realpathSync(fs.readFileSync(logFile, 'utf8').trim()), fs.realpathSync(env.lot), 'lệnh chạy trong thư mục lô');
   const red = env.run(withCommand(`node -e "process.exit(3)"`), { env: { HOME: home } });
   assert.equal(red.code, 3, 'lệnh đỏ thì hàng đợi trả đúng mã thoát để người điều phối thấy lượt đỏ');
   // Lệnh của văn bản truyền thư mục lô ticket, nên mỗi lần chạy nối số giây chờ hàng đợi vào mốc lô và tổng hợp đọc được.
@@ -425,8 +439,8 @@ test('chạy thật: mốc lô xanh chốt tổng thời gian lô; tổng hợp 
 // ---------- Tiêu chí 6: tệp tách và giới hạn cứng ----------
 
 test('bốn tệp tách được cập nhật cho nhiều worktree và vẫn được lời chính trỏ tới; giới hạn cứng giữ đủ bảy ý', () => {
-  assert.equal(SPLIT_SCENARIOS.length, 4);
-  for (const s of SPLIT_SCENARIOS) {
+  assert.equal(SPLIT_SCENARIOS.length, 13, 'bốn tệp tình huống và chín tệp phần dài của lời chính');
+  for (const s of SPLIT_SCENARIOS.slice(0, 4)) {
     assert.ok(ctx.exists(s.file), `thiếu ${s.file}`);
     assert.ok(TEXT.includes(pointerPath(s.file)), `lời chính không trỏ tới ${s.file}`);
   }

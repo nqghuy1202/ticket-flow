@@ -19,9 +19,13 @@ import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
+import { filesOutsidePlan } from '../lib/tickets/plan.mjs';
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
+import { cleanBreakSignal } from '../lib/tickets/moc-nghi.mjs';
+import { CHARS_LOG_FILE, formatCharSessions, parseCharLog, passLine, printLine, sessionLine, summarizeSessions } from '../lib/tickets/ky-tu-in.mjs';
+import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -107,6 +111,11 @@ import {
   silentAgents,
   staleAreas,
   readBatch,
+  GOAL_APPROVAL_FILE,
+  GOAL_CARD_FILE,
+  formatApproval,
+  goalApprovalState,
+  parseGoalCard,
   finishBatchReview,
   startBatchReview,
   updateMarks,
@@ -119,6 +128,18 @@ import {
   validateResult,
   writeResult,
   normalizeTimelinePhase,
+  OUT_OF_GOAL_FILE,
+  OUT_OF_GOAL_SOURCES,
+  REPORT_LEDGER_FILE,
+  appendOutOfGoal,
+  formatOutOfGoalLine,
+  formatReportLedger,
+  isReportReceived,
+  parseOutOfGoal,
+  parseReportLedger,
+  reportFingerprint,
+  reportKey,
+  summarizeAgentReport,
 } from '../lib/tickets/index.mjs';
 import {
   FACT_STATES,
@@ -234,6 +255,24 @@ function resolveMaxCriteria(dir, values) {
   return { maxCriteria: config.maxCriteria, source: `cấu hình ${CONFIG_FILE}` };
 }
 
+/** Số ticket tối đa của một lô (`maxTickets`): cấu hình của repo (`--repo` hoặc repo chứa thư mục lô), không có thì mặc định. */
+function resolveMaxTickets(dir, values) {
+  const config = readRepoConfig(dir, values, 'maxTickets');
+  return config === null ? DEFAULTS.maxTickets : config.maxTickets;
+}
+
+/**
+ * Thẻ mục tiêu của lô (`muc-tieu.md` ở thư mục cha của thư mục ticket, cùng chỗ với spec) và tệp duyệt cạnh nó.
+ * @returns {{ text: string, approvalText: string | null } | null} null khi lô không có thẻ.
+ */
+function loadGoalCard(dir) {
+  const card = path.resolve(dir, '..', GOAL_CARD_FILE);
+  if (!fs.existsSync(card) || !fs.statSync(card).isFile()) return null;
+  const approval = path.join(path.dirname(card), GOAL_APPROVAL_FILE);
+  const approvalText = fs.existsSync(approval) && fs.statSync(approval).isFile() ? fs.readFileSync(approval, 'utf8') : null;
+  return { text: fs.readFileSync(card, 'utf8'), approvalText };
+}
+
 /**
  * Mục tiêu thời gian ticket và cổng commit nhẹ của repo cho phần số đo làm lại của `tong-hop` (cùng cách tìm repo như đích của lô).
  * @returns {{ ticketTargetSeconds: number, lightCommitGate: boolean }}
@@ -318,6 +357,35 @@ function resolveTargetSeconds(file, values) {
   const config = readRepoConfig(path.dirname(path.resolve(file)), values, 'ticketTargetSeconds');
   if (config === null) return { targetSeconds: DEFAULTS.ticketTargetSeconds, source: 'mặc định' };
   return { targetSeconds: config.ticketTargetSeconds, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Tín hiệu nghỉ sạch của lô: số ticket cho agent đã đạt, khoảng và chế độ của cấu hình, mốc đã ghi nhận trong tệp mốc. */
+function cleanBreakState(dir, values, marks) {
+  const config = readRepoConfig(dir, values, 'cleanBreakEvery') ?? DEFAULTS;
+  const passed = readAgentTickets(dir).filter((t) => t.status === 'dat').length;
+  return cleanBreakSignal({ passed, every: config.cleanBreakEvery, mode: config.cleanBreakMode, recorded: marks?.cleanBreakAt ?? null });
+}
+
+/** Đọc nhật ký ký tự của lô (chỉ đọc): chưa có hay không đọc được thì danh sách rỗng; dòng hỏng bị bỏ qua. */
+function readCharLog(dir) {
+  try {
+    return parseCharLog(fs.readFileSync(path.join(dir, CHARS_LOG_FILE), 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Thêm vào nhật ký ký tự của lô (mỗi dòng một lần thêm trọn dòng, không đọc rồi ghi lại cả tệp).
+ * Chỉ khi lô đã có tệp mốc; lỗi ghi chỉ báo ở đầu ra lỗi, không đổi mã thoát.
+ */
+function appendCharLog(dir, lines) {
+  try {
+    if (!fs.existsSync(path.join(dir, MARKS_FILE))) return;
+    fs.appendFileSync(path.join(dir, CHARS_LOG_FILE), lines.join(''));
+  } catch (err) {
+    process.stderr.write(`Cảnh báo: không ghi được nhật ký ký tự: ${err.code ?? err.message}\n`);
+  }
 }
 
 /** Đọc tệp mốc của thư mục lô: null nếu chưa có tệp; tệp hỏng thì { error }. */
@@ -627,6 +695,51 @@ const UI_RULES_PATH = path.join(import.meta.dirname, '..', 'docs', 'quy-tac-giao
 
 const isAbsolutePath = (p) => path.isAbsolute(p) && !/(^|[\\/])\.\.([\\/]|$)/.test(p);
 
+/** Đường dẫn tuyệt đối của tệp lệnh này: ghi vào mọi lời giao để agent gọi đúng công cụ của gói đang chạy. */
+const TOOL_PATH = path.resolve(import.meta.filename);
+
+/** Thư mục con của thư mục lô: lời giao ra tệp, báo cáo của agent, danh sách tệp đổi ngoài kế hoạch (tệp lô chỉ đọc tên dạng ticket nên không bị lẫn). */
+const ASSIGNMENT_DIR = 'loi-giao';
+const REPORT_DIR = 'bao-cao';
+const OUTSIDE_PLAN_DIR = 'ngoai-ke-hoach';
+
+/** Tên tệp theo ticket: số hai chữ số, hoặc tên tệp ticket bỏ đuôi khi ticket không có số. */
+const ticketKey = (ticket, file) => (ticket.number === null || ticket.number === undefined ? path.basename(file, '.md') : formatTicketNumber(ticket.number));
+
+/** Tệp danh sách tệp đổi ngoài kế hoạch của một ticket (nop-ticket ghi, lời giao review đọc). */
+const outsidePlanFile = (dir, key) => path.join(path.resolve(dir), OUTSIDE_PLAN_DIR, `${key}.json`);
+
+function writeOutsidePlan(dir, key, result) {
+  const file = outsidePlanFile(dir, key);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+}
+
+/** Danh sách đã ghi cho ticket; chưa có hay hỏng thì null (lời giao review không in khối). */
+function readOutsidePlan(dir, key) {
+  try {
+    const data = JSON.parse(fs.readFileSync(outsidePlanFile(dir, key), 'utf8'));
+    return data && typeof data.counted === 'boolean' && Array.isArray(data.files) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Đường dẫn tệp báo cáo và tệp lời giao cho khoá `name` (vd `01-thuc-hien`, `lo-review`). */
+const reportFile = (dir, name) => path.join(path.resolve(dir), REPORT_DIR, `${name}.md`);
+const assignmentFile = (dir, name) => path.join(path.resolve(dir), ASSIGNMENT_DIR, `${name}.md`);
+
+/**
+ * Ghi lời giao vào tệp (lượt sau ghi đè lượt trước) và dựng kết quả của lệnh: đường dẫn cộng bốn dòng tóm tắt.
+ * @returns {{ file: string, summary: string }}
+ */
+function writeAssignmentFile(dir, name, text, summaryLines) {
+  const file = assignmentFile(dir, name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n`);
+  return { file, summary: [`Lời giao đã ghi vào tệp: ${file}`, ...summaryLines].join('\n') };
+}
+
 /**
  * Cấu hình đầy đủ cho lời giao việc: `--repo`, hoặc repo chứa tệp ticket. Có tệp cấu hình thì phải hợp lệ trọn vẹn
  * (sai ở trường nào cũng ném UsageError); không có thì dùng mặc định và nói rõ trong nguồn.
@@ -685,17 +798,63 @@ const COMMANDS = {
       'Ticket sửa sinh từ vòng thử khai "**Sinh từ vòng thử:** có" và "**Mã lỗi gốc:** <mã>" (JSON có "fromTestRound", "originError"); ' +
       'thiếu mã lỗi gốc, có mã mà không khai sinh từ vòng thử, hay giá trị có/không sai (kể cả dòng "**Chờ vòng tự thử:**" của ticket kiểm mắt, JSON "awaitsSelfTest") là lỗi lô. ' +
       'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
+      `Thẻ mục tiêu "${GOAL_CARD_FILE}" cạnh thư mục ticket: khi lô có thẻ, thẻ sai dạng, chưa duyệt (xem duyet-muc-tieu), đã đổi sau khi duyệt, ` +
+      'ticket thiếu dòng "**Phục vụ:** M1, …" hay trỏ tới mã không có trong thẻ là lỗi lô; lô không có thẻ thì một cảnh báo. ' +
+      'Số tệp ticket vượt maxTickets của cấu hình thì cảnh báo. JSON có "goalCodes" (mã của thẻ) và "serves" của từng ticket. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
     options: LIMIT_OPTIONS,
     run({ target: dir, values }) {
       const { maxCriteria } = resolveMaxCriteria(dir, values);
-      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      const maxTickets = resolveMaxTickets(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria, maxTickets, goalCard: loadGoalCard(dir) });
       return {
         exitCode: batch.ok ? 0 : 1,
-        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
+        json: { ok: batch.ok, dir, goalCodes: batch.goalCodes, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
       };
+    },
+  },
+  'duyet-muc-tieu': {
+    usage: 'duyet-muc-tieu <tệp-thẻ> [--json]',
+    description:
+      `Ghi nhận người dùng đã duyệt thẻ mục tiêu: lưu dấu vân tay (băm nội dung thẻ) vào ${GOAL_APPROVAL_FILE} cạnh thẻ. ` +
+      'Thẻ sai dạng (thiếu mục, mục "Làm gì" không có dòng mã, mã trùng, rỗng) thì không ghi gì, in lỗi và thoát 1. ' +
+      'Duyệt lại thẻ không đổi thì không ghi lại, thoát 0.',
+    target: 'file',
+    options: {},
+    run({ target: file }) {
+      const text = fs.readFileSync(file, 'utf8');
+      const card = parseGoalCard(text);
+      if (!card.ok) {
+        const lines = card.errors.map((e) => `  - ${e.message}`);
+        return { exitCode: 1, json: { ok: false, file, errors: card.errors }, text: `Thẻ mục tiêu sai dạng, không ghi dấu duyệt:\n${lines.join('\n')}` };
+      }
+      const approval = path.join(path.dirname(file), GOAL_APPROVAL_FILE);
+      const body = formatApproval(text);
+      const unchanged = fs.existsSync(approval) && goalApprovalState(text, fs.readFileSync(approval, 'utf8')) === 'da-duyet';
+      if (!unchanged) fs.writeFileSync(approval, body);
+      return {
+        exitCode: 0,
+        json: { ok: true, file, approval, codes: card.codes, written: !unchanged },
+        text: `${unchanged ? 'Thẻ đã duyệt từ trước, giữ nguyên' : 'Đã ghi dấu duyệt'}: ${approval} (mục tiêu ${card.codes.join(', ')})`,
+      };
+    },
+  },
+  'rang-buoc-viet-ticket': {
+    usage: 'rang-buoc-viet-ticket <thư-mục-repo> [--json]',
+    description:
+      'Chỉ đọc. In các ràng buộc viết spec và ticket theo cấu hình của repo (thư mục repo là tham số): danh sách đánh số, có lệnh test, thư mục làm việc, ' +
+      'mức gợi ý số tiêu chí (`maxCriteria`), ngưỡng số ticket của một lô (`maxTickets`) và dòng phục vụ; ràng buộc về tài liệu ghép chỉ có khi `repo.docCoupling` bật, ' +
+      'ràng buộc về hook commit chỉ có khi `repo.commitHook` bật. Repo chưa có cấu hình thì thoát 1 kèm lời bảo chạy /ticket-flow:setup. JSON: "constraints" (n, text).',
+    options: {},
+    run({ target: dir }) {
+      const config = readRepoConfig(dir, { repo: dir });
+      if (config === null) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'repo chưa có cấu hình' }, text: `Repo chưa có cấu hình ticket-flow (không thấy ${CONFIG_FILE} trong ${dir}).\nChạy lệnh /ticket-flow:setup để tạo.` };
+      }
+      const constraints = writingConstraints(config);
+      return { exitCode: 0, json: { ok: true, dir, constraints }, text: formatConstraints(constraints) };
     },
   },
   'kiem-su-kien': {
@@ -745,11 +904,14 @@ const COMMANDS = {
     target: 'file',
     assignment: true,
     usage:
-      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
-      '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
+      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu|review-lai> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
+      '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--ra-tep] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc, không gọi git, không xem đồng hồ, không gọi mạng. In sẵn lời giao việc ở ba dạng: "thuc-hien" (cho agent thực hiện), ' +
-      '"review" (cho agent review), "sua-lai" (cho lượt sửa lại). Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
+      'Không gọi git, không xem đồng hồ, không gọi mạng; chỉ đọc, trừ khi có --ra-tep. In sẵn lời giao việc ở các dạng: "thuc-hien" (cho agent thực hiện), ' +
+      '"review" (cho agent review), "sua-lai" (cho lượt sửa lại), "review-lai" (review sau lượt sửa lại: --ly-do-truot BẮT BUỘC, chỉ soát lỗi cũ đã hết chưa và lần sửa có làm hỏng thêm không). ' +
+      `--ra-tep: ghi lời giao vào ${ASSIGNMENT_DIR}/<NN>-<dạng>.md trong thư mục lô (lượt sau ghi đè), đầu ra chuẩn chỉ còn đường dẫn tệp và bốn dòng tóm tắt; lời giao nêu tệp báo cáo ${REPORT_DIR}/<NN>-<dạng>.md ` +
+      'và dặn ghi báo cáo đầy đủ vào đó, trả lời tối đa 10 dòng. Mọi lời giao ghi đường dẫn tuyệt đối của công cụ này; lô có thẻ mục tiêu thì thêm khối "Mục tiêu của lô"; ' +
+      'dạng review và review-lai thêm khối "Tệp đổi ngoài kế hoạch" khi nop-ticket đã ghi danh sách. Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
       'của tệp ticket, worktree, nhánh lô, nhánh ticket, các trường cấu hình liên quan (lệnh test, hook commit, quy tắc tài liệu ghép, chế độ sửa tài liệu ghép, ' +
       'cờ Astryx và giao diện web; cấu hình lấy từ --repo hoặc repo chứa tệp ticket, không có thì mặc định) và chỉ dẫn cố định của dạng đó. ' +
       '--worktree là đường dẫn tuyệt đối của thư mục lô nơi agent làm việc. Dạng thực hiện và sửa lại có thêm mục sự kiện đã xác nhận lấy từ sổ sự kiện của repo (bỏ mục khi không có) ' +
@@ -771,6 +933,7 @@ const COMMANDS = {
       'ghi-chu': { type: 'string', multiple: true },
       'trich-them': { type: 'string' },
       'ban-do': { type: 'string' },
+      'ra-tep': { type: 'boolean', default: false },
       repo: { type: 'string' },
     },
     removed: REMOVED_OPTIONS['giao-viec'],
@@ -782,15 +945,17 @@ const COMMANDS = {
         if (values[option] === undefined || values[option].trim() === '') throw new UsageError(`Thiếu --${option} (${label}).`);
       }
       if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
-      if (form === 'review') {
+      const isReview = form === 'review' || form === 'review-lai';
+      if (isReview) {
         for (const option of ['trich-them', 'ban-do']) {
-          if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng review.`);
+          if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng ${form}.`);
         }
       }
-      if (form === 'sua-lai' && (values['ly-do-truot'] === undefined || values['ly-do-truot'].trim() === '')) {
-        throw new UsageError('Dạng sua-lai cần --ly-do-truot (lý do trượt, không được trống).');
+      const needsFailure = form === 'sua-lai' || form === 'review-lai';
+      if (needsFailure && (values['ly-do-truot'] === undefined || values['ly-do-truot'].trim() === '')) {
+        throw new UsageError(`Dạng ${form} cần --ly-do-truot (lý do trượt, không được trống).`);
       }
-      if (form !== 'sua-lai' && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai.');
+      if (!needsFailure && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai và review-lai.');
       const notes = values['ghi-chu'] ?? [];
       if (form === 'sua-ghi-chu' && notes.every((n) => n.trim() === '')) throw new UsageError('Dạng sua-ghi-chu cần ít nhất một --ghi-chu (không được trống).');
       if (form !== 'sua-ghi-chu' && notes.length > 0) throw new UsageError('--ghi-chu chỉ dùng cho dạng sua-ghi-chu.');
@@ -800,8 +965,10 @@ const COMMANDS = {
       const ticketText = fs.readFileSync(ticketPath, 'utf8');
       const { ticket } = parseTicket(path.basename(ticketPath), ticketText);
       const { config, source, repo } = loadAssignmentConfig(ticketDir, values);
-      const map = form === 'review' ? { state: 'none', reason: 'dạng review không dùng phần trích bản đồ' } : loadAssignmentMap(ticketDir, values, config, repo);
+      const map = isReview ? { state: 'none', reason: 'dạng review không dùng phần trích bản đồ' } : loadAssignmentMap(ticketDir, values, config, repo);
       const specPath = path.resolve(ticketDir, '..', 'spec.md');
+      const key = ticketKey(ticket, ticketPath);
+      const reportPath = values['ra-tep'] ? reportFile(ticketDir, `${key}-${form}`) : null;
 
       let text;
       try {
@@ -818,7 +985,7 @@ const COMMANDS = {
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],
           ticketBranch: values['nhanh-ticket'],
-          facts: form === 'review' ? [] : confirmedFacts(ticketDir),
+          facts: isReview ? [] : confirmedFacts(ticketDir),
           failureReason: values['ly-do-truot'],
           notes,
           config,
@@ -826,10 +993,18 @@ const COMMANDS = {
           map,
           extra: values['trich-them'],
           uiRulesPath: UI_RULES_PATH,
+          goalText: loadGoalCard(ticketDir)?.text ?? null,
+          toolPath: TOOL_PATH,
+          reportPath,
+          outsidePlan: isReview ? readOutsidePlan(ticketDir, key) : null,
         });
       } catch (err) {
         if (err instanceof RangeError) throw new UsageError(err.message);
         throw err;
+      }
+      if (values['ra-tep']) {
+        const written = writeAssignmentFile(ticketDir, `${key}-${form}`, text, [`Ticket: ${key}`, `Dạng giao: ${form}`, `Số tiêu chí: ${ticket.criteria.length}`, `Tệp báo cáo: ${reportPath}`]);
+        return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, file: written.file, report: reportPath, text: written.summary }, text: written.summary };
       }
       return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, text }, text };
     },
@@ -837,18 +1012,21 @@ const COMMANDS = {
   'giao-viec-lo': {
     assignment: true,
     usage:
-      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--repo <thư-mục-repo>] [--json]',
+      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--ra-tep] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc, không gọi git. In lời giao review CẢ LÔ: nguyên văn mọi ticket cho agent của lô (bỏ mục "## Kết quả"; ticket cần người không có trong lời giao), ' +
       'chỉ dẫn xem thay đổi bằng diff ba chấm giữa nhánh đích và nhánh lô, yêu cầu ghi số ticket ở mỗi dòng tiêu chí và mỗi dòng lỗi phải sửa, ' +
       'và lời dặn không chạy test trong thư mục lô (lượt kiểm đầy đủ đang chạy ở đó). --worktree là đường dẫn tuyệt đối của thư mục lô (worktree của nhánh lô). ' +
-      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao.',
+      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao. ' +
+      `--ra-tep: ghi lời giao vào ${ASSIGNMENT_DIR}/lo-review.md trong thư mục lô, đầu ra chuẩn chỉ còn đường dẫn tệp và bốn dòng tóm tắt; lời giao nêu tệp báo cáo ${REPORT_DIR}/lo-review.md và dặn trả lời tối đa 10 dòng. ` +
+      'Lời giao ghi đường dẫn tuyệt đối của công cụ, khối "Mục tiêu của lô" khi lô có thẻ, và khối "Tệp đổi ngoài kế hoạch" theo danh sách nop-ticket đã ghi.',
     options: {
       worktree: { type: 'string' },
       'nhanh-lo': { type: 'string' },
       'nhanh-dich': { type: 'string' },
       'ly-do-truot': { type: 'string' },
       'trich-them': { type: 'string' },
+      'ra-tep': { type: 'boolean', default: false },
       repo: { type: 'string' },
     },
     run({ target: dir, values }) {
@@ -865,8 +1043,9 @@ const COMMANDS = {
       }
       const { config, source } = loadAssignmentConfig(dir, values);
       const specPath = path.resolve(dir, '..', 'spec.md');
+      const reportPath = values['ra-tep'] ? reportFile(dir, 'lo-review') : null;
       const text = buildBatchReviewAssignment({
-        tickets,
+        tickets: tickets.map((t) => ({ ...t, outsidePlan: readOutsidePlan(dir, ticketKey(t, t.file)) })),
         batchDir: path.resolve(dir),
         specPath: fs.existsSync(specPath) ? specPath : null,
         worktree: values.worktree,
@@ -874,7 +1053,15 @@ const COMMANDS = {
         targetBranch: values['nhanh-dich'],
         config,
         configSource: source,
+        goalText: loadGoalCard(dir)?.text ?? null,
+        toolPath: TOOL_PATH,
+        reportPath,
       });
+      if (values['ra-tep']) {
+        const criteria = tickets.reduce((n, t) => n + t.criteria.length, 0);
+        const written = writeAssignmentFile(dir, 'lo-review', text, [`Số ticket: ${tickets.length}`, 'Dạng giao: review-lo', `Số tiêu chí: ${criteria}`, `Tệp báo cáo: ${reportPath}`]);
+        return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), file: written.file, report: reportPath, text: written.summary }, text: written.summary };
+      }
       return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), text }, text };
     },
   },
@@ -998,11 +1185,13 @@ const COMMANDS = {
         lightCommitGate: reworkConfig.lightCommitGate,
         reviews: marks?.reviews ?? [],
       });
+      const charSessions = summarizeSessions(readCharLog(dir));
       return {
         exitCode: 0,
         json: {
           ok: true,
           dir,
+          charSessions,
           tickets: entries.map((e) => ({
             number: e.number,
             file: e.file,
@@ -1026,6 +1215,7 @@ const COMMANDS = {
           formatTurnsSummary(turns),
           formatReworkSummary(rework),
           formatBatchNotes(notes),
+          ...formatCharSessions(charSessions),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
           ...(timelineError ? [`Tệp số đo không đọc được, bỏ qua gián đoạn: ${timelineError}`] : []),
         ].join('\n'),
@@ -1161,6 +1351,93 @@ const COMMANDS = {
         text: added
           ? `Đã ghi ghi chú để sau của ticket ${ticket}: ${note} (đã ghi ${count} ghi chú, ${file}).`
           : `Ghi chú để sau của ticket ${ticket} đã có, không thêm dòng trùng (${count} ghi chú, ${file}).`,
+      };
+    },
+  },
+  'nhan-bao-cao': {
+    usage: 'nhan-bao-cao <thư-mục-lô> (--ticket N --dang <dạng giao> | --review-lo) [--json]',
+    description:
+      `Nhận báo cáo của agent từ tệp ${REPORT_DIR}/<NN>-<dạng>.md (review cả lô: ${REPORT_DIR}/lo-review.md) trong thư mục lô: in tóm tắt tối đa 10 dòng (dòng kết luận, đường dẫn tệp, các dòng lỗi hay điểm cần hành động) ` +
+      `và ghi dấu vân tay của báo cáo vào ${REPORT_LEDGER_FILE}. Gọi lại khi tệp không đổi: in đúng một dòng "đã nhận từ trước, bỏ qua", JSON có "duplicate": true, thoát 0. ` +
+      'Tệp đã đổi (lượt sửa lại ghi đè) là báo cáo mới. Không có dòng kết luận đọc được thì in 10 dòng đầu của tệp kèm một dòng cảnh báo. ' +
+      'Chưa có tệp báo cáo hay tệp rỗng thì thoát 1, không ghi nhận. Số ticket hay dạng giao sai (ký tự lạ) hay tệp ghi nhận hỏng thì thoát 2, không ghi đè.',
+    options: { ticket: { type: 'string' }, dang: { type: 'string' }, 'review-lo': { type: 'boolean', default: false } },
+    run({ target: dir, values }) {
+      let name;
+      try {
+        if (values['review-lo']) name = reportKey({ wholeBatch: true });
+        else {
+          const ticket = readTicketOption(values);
+          if (values.dang === undefined) throw new UsageError(`Thiếu --dang (một trong: ${ASSIGNMENT_FORMS.join(', ')}) hoặc --review-lo.`);
+          name = reportKey({ ticket, form: values.dang });
+        }
+      } catch (err) {
+        if (err instanceof RangeError) throw new UsageError(err.message);
+        throw err;
+      }
+      const file = reportFile(dir, name.key);
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        return { exitCode: 1, json: { ok: false, dir, file, reason: 'chua-co-bao-cao' }, text: `Chưa có tệp báo cáo, đang chờ: ${file}` };
+      }
+      const content = fs.readFileSync(file, 'utf8');
+      if (content.trim() === '') return { exitCode: 1, json: { ok: false, dir, file, reason: 'bao-cao-rong' }, text: `Báo cáo rỗng: ${file}` };
+      const ledgerFile = path.join(path.resolve(dir), REPORT_LEDGER_FILE);
+      const ledger = parseReportLedger(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : null);
+      if (!ledger.ok) throw new UsageError(`Tệp ghi nhận báo cáo hỏng ${ledgerFile}: ${ledger.error}`);
+      const fingerprint = reportFingerprint(content);
+      if (isReportReceived(ledger.reports, name.key, fingerprint)) {
+        return { exitCode: 0, json: { ok: true, dir, file, key: name.key, duplicate: true, fingerprint }, text: `Báo cáo ${name.key} đã nhận từ trước, bỏ qua (${file}).` };
+      }
+      const summary = summarizeAgentReport(content, file);
+      const tmp = `${ledgerFile}.tf-tmp`;
+      fs.writeFileSync(tmp, formatReportLedger(ledger.reports, name.key, fingerprint));
+      fs.renameSync(tmp, ledgerFile);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, key: name.key, duplicate: false, fingerprint, conclusion: summary.conclusion, summary: summary.lines },
+        text: summary.lines.join('\n'),
+      };
+    },
+  },
+  'ghi-ngoai-muc-tieu': {
+    usage: `ghi-ngoai-muc-tieu <thư-mục-lô> --nguon <${OUT_OF_GOAL_SOURCES.map(([k]) => k).join('|')}> [--ticket N] --mo-ta "<một dòng, tối đa ${MAX_FAILURE_REASON} ký tự>" [--json]`,
+    description:
+      `Thêm MỘT dòng việc đáng làm nhưng không phục vụ dòng mục tiêu nào vào tệp ${OUT_OF_GOAL_FILE} trong thư mục lô, kèm nguồn và số ticket liên quan (tuỳ chọn), rồi in danh sách hiện có. ` +
+      `Mô tả không rỗng, một dòng, tối đa ${MAX_FAILURE_REASON} ký tự. Mô tả bắt đầu bằng dấu "-" thì viết --mo-ta=<mô tả> (dính liền dấu =). ` +
+      'Nguồn lạ, ticket sai, mô tả rỗng hay nhiều dòng thì thoát 2, không ghi.',
+    options: { nguon: { type: 'string' }, ticket: { type: 'string' }, 'mo-ta': { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values.nguon === undefined) throw new UsageError(`Cần --nguon <${OUT_OF_GOAL_SOURCES.map(([k]) => k).join('|')}>.`);
+      if (values['mo-ta'] === undefined) throw new UsageError('Cần --mo-ta "<một dòng mô tả>".');
+      const ticket = values.ticket === undefined ? null : parseCount('ticket', values.ticket, 1);
+      let line;
+      try {
+        line = formatOutOfGoalLine({ source: values.nguon, ticket, text: values['mo-ta'] });
+      } catch (err) {
+        if (err instanceof RangeError) throw new UsageError(err.message);
+        throw err;
+      }
+      const file = path.join(path.resolve(dir), OUT_OF_GOAL_FILE);
+      fs.writeFileSync(file, appendOutOfGoal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, line));
+      const entries = parseOutOfGoal(fs.readFileSync(file, 'utf8'));
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, added: line, entries },
+        text: [`Đã ghi việc ngoài mục tiêu (${file}): ${line}`, `Danh sách hiện có (${entries.length}):`, ...entries.map((e) => `- [${e.source}] ${e.ticket === null ? '' : `ticket ${formatTicketNumber(e.ticket)}: `}${e.text}`)].join('\n'),
+      };
+    },
+  },
+  'doc-ngoai-muc-tieu': {
+    usage: 'doc-ngoai-muc-tieu <thư-mục-lô> [--json]',
+    description: `In danh sách việc ngoài mục tiêu đã ghi trong ${OUT_OF_GOAL_FILE} của lô (chưa có tệp thì danh sách rỗng, thoát 0). Không ghi gì.`,
+    options: {},
+    run({ target: dir }) {
+      const file = path.join(path.resolve(dir), OUT_OF_GOAL_FILE);
+      const entries = fs.existsSync(file) ? parseOutOfGoal(fs.readFileSync(file, 'utf8')) : [];
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, entries },
+        text: entries.length === 0 ? `Chưa có việc ngoài mục tiêu (${file}).` : [`Việc ngoài mục tiêu (${entries.length}):`, ...entries.map((e) => `- [${e.source}] ${e.ticket === null ? '' : `ticket ${formatTicketNumber(e.ticket)}: `}${e.text}`)].join('\n'),
       };
     },
   },
@@ -1444,7 +1721,25 @@ const COMMANDS = {
       const timing = readRepoConfig(dir, values, 'fullCheckTiming')?.fullCheckTiming ?? DEFAULTS.fullCheckTiming;
       const running = timeline?.fullCheckStartedAt !== undefined ? { tickets: timeline.fullCheckOpen?.tickets } : null;
       const next = nextCheck({ merges: marks.merges ?? [], checks: marks.fullChecks, running, timing, agentTickets: readAgentTickets(dir).map((t) => t.number).filter((n) => n !== null) });
-      return { exitCode: 0, json: { ok: true, ...next, timing }, text: formatNextCheck(next) };
+      const cleanBreak = cleanBreakState(dir, values, marks);
+      const restText = cleanBreak.signal ? `\nĐến mốc nghỉ sạch ${cleanBreak.point} ticket đạt (chế độ ${cleanBreak.mode}); ghi nhận bằng ghi-moc-nghi.` : '';
+      return { exitCode: 0, json: { ok: true, ...next, timing, cleanBreak }, text: formatNextCheck(next) + restText };
+    },
+  },
+  'ghi-moc-nghi': {
+    usage: 'ghi-moc-nghi <thư-mục-lô> [--repo <thư-mục-repo>] [--json]',
+    description:
+      `Ghi nhận mốc nghỉ sạch đến hạn hiện tại vào ${MARKS_FILE} (trường cleanBreakAt) để kiem-ke-tiep không nhắc lại. ` +
+      'Chưa có mốc mới đến hạn thì thoát 0 và tệp mốc không đổi. Tệp mốc hỏng thì thoát 2, không ghi đè.',
+    options: { repo: { type: 'string' } },
+    run({ target: dir, values }) {
+      const marks = readMarksForWrite(dir);
+      const state = cleanBreakState(dir, values, marks);
+      if (!state.signal) return { exitCode: 0, json: { ok: true, dir, changed: false, cleanBreak: state }, text: `Chưa có mốc nghỉ sạch mới (đã ghi nhận ${state.recorded}, đến hạn ${state.due}), tệp mốc giữ nguyên.` };
+      const updated = updateMarks(marks, { cleanBreakAt: state.point });
+      if (!updated.ok) throw new UsageError(updated.errors.join('; '));
+      const file = writeMarksFile(dir, updated.marks);
+      return { exitCode: 0, json: { ok: true, dir, file, changed: true, point: state.point }, text: `Đã ghi nhận mốc nghỉ sạch ${state.point} (${file}).` };
     },
   },
   'bat-dau-phien': {
@@ -1733,7 +2028,7 @@ const COMMANDS = {
     },
   },
   'nhan-ticket': {
-    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--gio <epoch giây>] [--json]',
+    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--ra-tep] [--gio <epoch giây>] [--json]',
     description:
       'Ghi tệp ticket, tệp số đo và tạo worktree, nhánh git. Nhận một ticket thay chuỗi lệnh rời của người điều phối, làm lần lượt: kiểm tên tính năng (thư mục cha của <thư-mục-lô>) và số ticket ' +
       'theo mẫu ký tự cho phép (ngoài mẫu thì thoát 2, không chạy lệnh git nào); kiểm ticket có trong lô và ở trạng thái sẵn sàng hay đang chạy; kiểm nhánh lô lo/<tính-năng> có thật; ' +
@@ -1742,8 +2037,9 @@ const COMMANDS = {
       'đường dẫn phải nằm trong <thư-mục-cha-repo>/<tên-repo>-worktrees (không thì thoát 2); dựng phụ thuộc cho worktree đó (như dung-thu-muc-lo; lỗi thì in lỗi, giữ worktree, thoát 1); ' +
       'ghi trạng thái đang chạy; mở chặng thực hiện (không mở lại khi đang mở); in lời giao việc dạng thực hiện trỏ vào worktree của ticket (như giao-viec). ' +
       'Chạy lại cho ticket đã nhận không tạo gì thêm và thoát 0. Mọi lệnh git truyền tham số dạng danh sách, không qua shell. ' +
+      '--ra-tep: như giao-viec --ra-tep, lời giao ghi vào tệp và đầu ra chuẩn chỉ còn đường dẫn tệp cùng bốn dòng tóm tắt (JSON thêm "file"). ' +
       'Giờ như lệnh-con mo-chang. JSON: "ok", "action" (tao-moi, gan-nhanh-co hay da-co), "worktree", "branch", "text" (lời giao việc).',
-    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, gio: { type: 'string' } },
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'ra-tep': { type: 'boolean', default: false }, gio: { type: 'string' } },
     run({ target: dir, values }) {
       const stop = (exitCode, message, extra = {}) => ({ exitCode, json: { ok: false, error: message, ...extra }, text: message });
       for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
@@ -1807,11 +2103,11 @@ const COMMANDS = {
 
       const assignment = COMMANDS['giao-viec'].run({
         target: ticketFile,
-        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main },
+        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main, 'ra-tep': values['ra-tep'] === true },
       });
       return {
         exitCode: 0,
-        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, text: assignment.text },
+        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, ...(assignment.json.file ? { file: assignment.json.file } : {}), text: assignment.text },
         text: assignment.text,
       };
     },
@@ -1925,6 +2221,14 @@ const COMMANDS = {
 
       const planned = loadBatchFiles(dir).map(({ name: n, content }) => parseTicket(n, content).ticket).find((t) => t.number === number);
       const testFiles = [...new Set([...(planned?.plan?.testFiles ?? []), ...(planned?.impact?.testFiles ?? [])])];
+      // Tệp đổi ngoài kế hoạch: ghi vào thư mục lô cho lời giao review đọc, không chặn nộp (kể cả --chi-kiem).
+      let outside = null;
+      const changedNow = changedFiles(location.worktree, location.lotBranch, location.branch);
+      if (changedNow.ok && planned) {
+        outside = filesOutsidePlan(changedNow.files, planned);
+        writeOutsidePlan(dir, name, outside);
+      }
+      const outsideNote = outside === null ? '' : outside.counted ? ` Tệp đổi ngoài kế hoạch: ${outside.files.length}${outside.files.length > 0 ? ` (${outside.files.join(', ')})` : ''}.` : ` Tệp đổi ngoài kế hoạch: không tính (${outside.note}).`;
       const submit = runSubmitChecks({
         worktree: location.worktree,
         testCommand: configured('submitTestCommand'),
@@ -1941,7 +2245,8 @@ const COMMANDS = {
         return rejected(8, 'kiem-khi-nop-do', 'test', `kiểm khi nộp đỏ (phần ${part}): ${failed.reason}${failed.output ? ` — ${failed.output}` : ''}`,
           `Ticket ${name}: kiểm khi nộp đỏ ở phần ${part} (${failed.reason}). Không gộp.\n${failed.output ?? ''}`.trimEnd(), { ...submitJson, part });
       }
-      const checkNote = submitText ? ` Kiểm khi nộp: ${submitText}.` : '';
+      const checkNote = `${submitText ? ` Kiểm khi nộp: ${submitText}.` : ''}${outsideNote}`;
+      submitJson.outsidePlan = outside;
       if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).${checkNote}`, { onlyCheck: true, ...submitJson, notChecked });
       closeOpen();
 
@@ -2202,7 +2507,7 @@ const COMMANDS = {
   },
   'xep-hang': {
     queue: true,
-    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] -- <lệnh> [tham số…]',
+    usage: 'xep-hang [--so-cho N] [--thu-muc-khoa <thư-mục>] [--cho-toi-da <giây>] [--lo <thư-mục-lô>] [--repo <thư-mục-repo>] [--nhat-ky <tệp>] -- <lệnh> [tham số…]',
     description:
       'Ghi thư mục khoá toàn máy. Chạy một lệnh nặng qua hàng đợi chung của cả máy: mọi session dùng chung một thư mục khoá ' +
       '(mặc định ~/.ticket-flow/hang-doi, tự tạo; đổi bằng --thu-muc-khoa). Tại một thời điểm chỉ có --so-cho lệnh chạy (không có thì heavySlots trong cấu hình, mặc định 1; trường này tách khỏi parallel là số ticket chạy cùng lúc); ' +
@@ -2210,8 +2515,10 @@ const COMMANDS = {
       `in ra stderr số giây đã chờ; có --lo thì nối số giây đó vào danh sách chờ hàng đợi trong ${MARKS_FILE} của thư mục lô (tong-hop cộng ở khoá "batch.queueWaitSeconds"; không ghi được thì chỉ báo lỗi, lệnh vẫn chạy); ` +
       'luôn trả chỗ khi xong, kể cả khi lệnh lỗi hay bị ngắt; chỗ của tiến trình đã chết được nhận lại. ' +
       'Không truyền lệnh hay --so-cho sai thì thoát 2; thư mục khoá không dùng được thì báo lỗi nêu đường dẫn, thoát 1, không chạy lệnh; ' +
-      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh.',
-    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' } },
+      'lệnh không chạy được thì báo lỗi nêu tên lệnh và thoát 127; --cho-toi-da quá hạn thì thoát 75, không chạy lệnh. ' +
+      '--nhat-ky <tệp>: toàn bộ đầu ra chuẩn và đầu ra lỗi của lệnh ghi vào tệp đó (đường dẫn nguyên văn, không qua shell); lệnh thoát 0 thì in đúng một dòng (xanh, số giây, đường dẫn tệp), ' +
+      'thoát khác 0 thì in tối đa 20 dòng cuối của tệp kèm mã thoát và đường dẫn; mã thoát của xep-hang vẫn là mã thoát của lệnh. Thư mục của tệp không tồn tại thì thoát 2, không chạy lệnh.',
+    options: { 'so-cho': { type: 'string' }, 'thu-muc-khoa': { type: 'string' }, 'cho-toi-da': { type: 'string' }, lo: { type: 'string' }, repo: { type: 'string' }, 'nhat-ky': { type: 'string' } },
   },
 };
 
@@ -2259,6 +2566,7 @@ async function runQueue(rest) {
   let slots;
   let timeoutSeconds;
   let lotDir = null;
+  let logFile = null;
   try {
     const parsed = parseArgs({ args: rest.slice(0, sep), options: { ...COMMON_OPTIONS, ...COMMANDS['xep-hang'].options }, allowPositionals: true, strict: true });
     if (parsed.positionals.length > 0) throw new UsageError(`Tham số thừa trước "--": ${parsed.positionals.join(' ')}`);
@@ -2273,6 +2581,12 @@ async function runQueue(rest) {
       lotDir = path.resolve(values.lo);
       if (!(fs.existsSync(lotDir) && fs.statSync(lotDir).isDirectory())) throw new UsageError(`--lo không phải thư mục: ${values.lo}`);
     }
+    if (values['nhat-ky'] !== undefined) {
+      logFile = path.resolve(values['nhat-ky']);
+      const parent = path.dirname(logFile);
+      if (!(fs.existsSync(parent) && fs.statSync(parent).isDirectory())) throw new UsageError(`--nhat-ky: thư mục của tệp không tồn tại: ${parent}`);
+      if (fs.existsSync(logFile) && fs.statSync(logFile).isDirectory()) throw new UsageError(`--nhat-ky phải là tệp, không phải thư mục: ${logFile}`);
+    }
   } catch (err) {
     return fail(err.message);
   }
@@ -2282,7 +2596,7 @@ async function runQueue(rest) {
     writeMarksFile(lotDir, updated.marks);
   };
   const dir = values['thu-muc-khoa'] !== undefined ? path.resolve(values['thu-muc-khoa']) : defaultLockDir();
-  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited });
+  process.exitCode = await runQueued({ dir, slots, command: rest.slice(sep + 1), timeoutSeconds, onWaited, logFile });
 }
 
 function main(argv) {
@@ -2336,8 +2650,18 @@ function main(argv) {
     process.exitCode = result.exitCode;
     return;
   }
-  process.stdout.write(values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`);
+  const printed = values.json ? `${JSON.stringify(result.json, null, 2)}\n` : `${result.text}\n`;
+  process.stdout.write(printed);
   process.exitCode = result.exitCode;
+  if (!isMap) {
+    const lotDir = wantsFile ? path.dirname(path.resolve(target)) : target;
+    const at = Math.floor(Date.now() / 1000);
+    const lines = [];
+    if (name === 'bat-dau-phien' && result.exitCode === 0) lines.push(sessionLine(at));
+    if (name === 'ghi' && result.exitCode === 0 && values['trang-thai'] === 'dat') lines.push(passLine(at));
+    lines.push(printLine({ at, command: name, chars: printed.length }));
+    appendCharLog(lotDir, lines);
+  }
 }
 
 main(process.argv.slice(2));

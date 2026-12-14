@@ -17,6 +17,7 @@ import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
 import { SPLIT_SCENARIOS } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { BATCH_ERROR_CODES } from '../lib/tickets/batch.mjs';
+import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 import { TICKET_KINDS, normalizeKind } from '../lib/tickets/ticket.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
@@ -25,7 +26,7 @@ const read = (f) => ctx.read(f);
 const readBegin = () => [read('commands/begin.md'), ...SPLIT_SCENARIOS.map((s) => read(s.file))].join('\n');
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.8.0';
+const EXPECTED_VERSION = '0.9.0';
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (không tính dòng trong khối code). */
 function section(text, heading) {
@@ -374,7 +375,8 @@ test('mục lời giao việc nêu đúng luật của lệnh begin: đưa nguy�
   assert.match(s, /Người điều phối không tự soạn lời giao việc/);
   assert.match(begin, /Người điều phối KHÔNG tự soạn lời giao việc/);
   assert.match(s, /đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu/);
-  assert.match(begin, /đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu/);
+  // Lệnh begin nay ghi lời giao ra tệp (`--ra-tep`) và gọi agent bằng lời ngắn cố định; hướng dẫn cập nhật ở ticket phát hành.
+  assert.match(begin, /tuỳ chọn `--ra-tep`[\s\S]*không chép nội dung lời giao vào lời gọi agent/);
   assert.match(s, /Người điều phối không thêm sự kiện về code/);
   assert.match(begin, /Không thêm sự kiện về code vào lời giao việc/);
   assert.match(s, /Ticket thiếu hay sai thì dừng ticket đó, không vá bằng lời giao việc/);
@@ -525,7 +527,8 @@ test('mục ba loại ticket cần người khớp skill chia ticket và lệnh 
   assert.match(s, /ticket `can-nguoi` riêng bị chặn bởi ticket soạn/);
   assert.match(s, /ghi loại ngay đầu phần `What to build`/);
   assert.match(skill, /Ghi loại của ticket cần người ngay đầu "What to build"/);
-  assert.match(read('commands/start.md'), /ticket cần người chỉ gồm ba loại: duyệt, kiểm mắt sau vòng tự thử, việc ngoài repo/);
+  // Danh sách ràng buộc nay do `tf-lo rang-buoc-viet-ticket` in, không còn chép trong lời lệnh start.
+  assert.match(formatConstraints(writingConstraints(DEFAULTS)), /ticket cần người chỉ gồm ba loại: duyệt, kiểm mắt sau vòng tự thử, việc ngoài repo/);
   // Danh sách ràng buộc viết ticket trong hướng dẫn trỏ tới các mục mới.
   const constraints = section(guide, '4. Ràng buộc khi viết ticket');
   for (const n of [14, 15, 16, 17]) assert.ok(constraints.split('\n').some((l) => l.startsWith(`${n}. `)), `thiếu ràng buộc ${n}`);
@@ -610,7 +613,7 @@ function versionProblems(versions, expected) {
   return problems;
 }
 
-test('số phiên bản của gói là 0.8.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.9.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');

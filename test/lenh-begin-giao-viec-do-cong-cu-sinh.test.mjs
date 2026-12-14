@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { CODES } from '../lib/check/rules/quy-tac-giao-dien.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
@@ -19,7 +20,7 @@ const bodyOf = (file) => {
   assert.ok(fm.ok, `${file}: ${fm.error}`);
   return fm.body;
 };
-const BEGIN = bodyOf('commands/begin.md');
+const BEGIN = readMainWithSplits(ctx);
 const REVIEWER = bodyOf('agents/reviewer.md');
 const HEADING = 'Lời giao việc do công cụ sinh';
 
@@ -146,7 +147,9 @@ const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k
 function sh(command) {
   const env = { ...cleanEnv(), CLAUDE_PLUGIN_ROOT: PACKAGE_ROOT, PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}` };
   const r = spawnSync('sh', ['-c', command], { cwd: os.tmpdir(), env, encoding: 'utf8' });
-  return { status: r.status, out: r.stdout, err: r.stderr };
+  // Lệnh có `--ra-tep` ghi lời giao vào tệp và chỉ in đường dẫn: nội dung lời giao là nội dung tệp đó.
+  const written = /^Lời giao đã ghi vào tệp: (.+)$/m.exec(r.stdout ?? '');
+  return { status: r.status, out: written ? fs.readFileSync(written[1].trim(), 'utf8') : r.stdout, err: r.stderr, summary: r.stdout };
 }
 
 /** Thay chỗ giữ chỗ của lệnh bằng giá trị của lô tạm; còn sót chỗ giữ chỗ nào thì lỗi (shell sẽ hiểu `<` là chuyển hướng). */
@@ -183,15 +186,17 @@ function runForm(form, lot, { extra = '', text = BEGIN, values = {} } = {}) {
 
 // ---------- Tiêu chí 1: ba lệnh trong văn bản chạy thật ----------
 
-test('bốn lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản và chạy thật trên lô tạm: cả bốn dạng in ra lời giao việc', (t) => {
+test('năm lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản và chạy thật trên lô tạm: cả năm dạng ghi lời giao ra tệp (--ra-tep)', (t) => {
   const commands = giaoViecCommands(BEGIN);
-  assert.deepEqual(commands.map((c) => c.form).sort(), ['review', 'sua-ghi-chu', 'sua-lai', 'thuc-hien'], 'đúng bốn lệnh, mỗi dạng một lệnh');
+  assert.deepEqual(commands.map((c) => c.form).sort(), ['review', 'review-lai', 'sua-ghi-chu', 'sua-lai', 'thuc-hien'], 'đúng năm lệnh, mỗi dạng một lệnh');
+  for (const c of commands) assert.match(c.command, / --ra-tep$/, `${c.form}: lệnh ghi lời giao ra tệp`);
   const { lot, ticketFile } = makeRepo(t, { config: FULL_CONFIG, ticket: `${TICKET}\n${RESULT_BLOCK}` });
   const titles = {
     'thuc-hien': '# Lời giao việc cho agent thực hiện',
     review: '# Lời giao việc cho agent review',
     'sua-lai': '# Lời giao việc cho lượt sửa lại',
     'sua-ghi-chu': '# Lời giao việc cho lượt sửa ghi chú',
+    'review-lai': '# Lời giao việc cho agent review lại (sau lượt sửa lại)',
   };
   for (const { form } of commands) {
     const r = runForm(form, lot);
@@ -199,6 +204,8 @@ test('bốn lệnh giao-viec ghi trong lệnh chạy lô, lấy từ văn bản 
     assert.ok(r.out.startsWith(titles[form]), `${form}: đầu ra phải mở bằng tiêu đề của dạng, được: ${r.out.slice(0, 60)}`);
     for (const v of [WORKTREE, 'lo/lo-thu', 'ticket/lo-thu/03', ticketFile, '- [ ] Tiêu chí một', '- [ ] Tiêu chí hai']) assert.ok(r.out.includes(v), `${form}: thiếu ${v}`);
     assert.equal(r.err, '', `${form}: không in gì ra stderr`);
+    assert.match(r.summary, /^Lời giao đã ghi vào tệp: .+\n/, `${form}: đầu ra chuẩn chỉ nêu tệp lời giao`);
+    assert.ok(r.summary.length < 600 && !r.summary.includes('- [ ] Tiêu chí một'), `${form}: đầu ra chuẩn không chép nội dung lời giao`);
   }
   // Dạng sửa lại mang lý do trượt nguyên văn; hai dạng kia không có khối lý do.
   assert.ok(runForm('sua-lai', lot).out.includes('Test A đỏ: mong 1, nhận 2'));
@@ -247,8 +254,8 @@ test('tham số thêm trong văn bản chạy thật: --trich-them có ở dạn
 // ---------- Tiêu chí 2: luật cho người điều phối ----------
 
 const RULES = [
-  { label: 'đưa nguyên đầu ra của công cụ cho agent', tests: [/lấy lời giao việc do công cụ sinh rồi đưa NGUYÊN đầu ra cho agent/, /không sửa, không rút gọn, không thêm hay bớt câu/] },
-  { label: 'người điều phối không thêm sự kiện về code', tests: [/Không thêm sự kiện về code vào lời giao việc/, /Mọi sự kiện về code nằm trong tệp ticket/, /không viết thêm câu nào trước, giữa hay sau đầu ra/] },
+  { label: 'ghi lời giao ra tệp rồi gọi agent bằng lời ngắn cố định, không chép nội dung lời giao', tests: [/gọi lệnh con sinh lời giao với tuỳ chọn `--ra-tep`/, /không chép nội dung lời giao vào lời gọi agent/, /không thêm, không sửa, không bớt chữ nào/] },
+  { label: 'người điều phối không thêm sự kiện về code', tests: [/Không thêm sự kiện về code vào lời giao việc/, /Mọi sự kiện về code nằm trong tệp ticket/, /không viết thêm câu nào vào tệp lời giao/] },
   { label: 'thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', tests: [/Thấy ticket thiếu hay sai thì DỪNG ticket đó và báo người dùng; KHÔNG vá bằng lời giao việc/] },
   { label: 'nêu các trường hợp ticket thiếu hay sai', tests: [/lệnh `giao-viec` thoát khác 0 vì chính tệp ticket/, /lệch với code thật/, /agent thực hiện báo ticket lệch code/, /mục "Đối chiếu sự kiện" của kết luận review/] },
   { label: 'cách xử lý: không giao, ghi cần người kèm lý do, giữ worktree và nhánh ticket, nói với người dùng', tests: [/không giao agent và không giao lượt kế tiếp/, /--trang-thai can-nguoi --ly-do/, /giữ worktree và nhánh ticket nếu đã có \(bước 3 mục 6\)/, /nói với người dùng ticket nào sai ở đâu/] },
@@ -258,7 +265,7 @@ const RULES = [
 
 test('lệnh chạy lô cấm người điều phối thêm sự kiện về code và nêu cách xử lý khi ticket thiếu hay sai', () => {
   assertDetects(section(BEGIN, HEADING), RULES, [
-    ['đưa nguyên đầu ra của công cụ cho agent', 'đưa NGUYÊN đầu ra cho agent', 'tóm tắt đầu ra cho agent'],
+    ['ghi lời giao ra tệp rồi gọi agent bằng lời ngắn cố định, không chép nội dung lời giao', 'không chép nội dung lời giao vào lời gọi agent', 'chép tóm tắt lời giao vào lời gọi agent'],
     ['người điều phối không thêm sự kiện về code', 'Không thêm sự kiện về code vào lời giao việc', 'Thêm sự kiện về code vào lời giao việc'],
     ['thấy ticket thiếu hay sai thì dừng ticket đó và báo người dùng, không vá bằng lời giao việc', 'KHÔNG vá bằng lời giao việc', 'vá bằng lời giao việc'],
     ['nêu các trường hợp ticket thiếu hay sai', 'lệch với code thật', 'khác'],
@@ -446,11 +453,11 @@ test('lệnh chạy lô không còn danh sách hướng dẫn tự soạn lời 
   const s = section(BEGIN, HEADING);
   assert.match(s, /Người điều phối KHÔNG tự soạn lời giao việc/);
   // Ba chỗ giao việc đều dùng đầu ra của công cụ.
-  assert.match(item(section(BEGIN, 'Bước 3'), 5), /in lời giao việc dạng `thuc-hien`/);
-  assert.match(item(section(BEGIN, 'Bước 3'), 5), /đưa NGUYÊN đầu ra \(lời giao việc, mục "Lời giao việc do công cụ sinh"\)/);
+  assert.match(item(section(BEGIN, 'Bước 3'), 5), /ghi lời giao việc dạng `thuc-hien` vào tệp/);
+  assert.match(item(section(BEGIN, 'Bước 3'), 5), /Gọi agent `ticket-flow:implementer` chạy NỀN[^\n]*lời ngắn cố định[^\n]*không chép nội dung lời giao vào lời gọi/);
   assert.match(item(section(BEGIN, 'Bước 5'), 2), /lời giao `review` do công cụ sinh/);
   assert.match(item(section(BEGIN, 'Bước 5'), 2), /lời giao `giao-viec-lo`/);
-  assert.match(item(section(BEGIN, 'Bước 6'), 2), /NGUYÊN đầu ra của lệnh `giao-viec` dạng `sua-lai`/);
+  assert.match(item(section(BEGIN, 'Bước 6'), 2), /tệp do lệnh `giao-viec` dạng `sua-lai` ghi \(`--ra-tep`/);
   // Mọi chỗ trong văn bản nhắc "lời giao việc" cũ theo tên mục đều trỏ đúng mục còn tồn tại.
   for (const m of BEGIN.matchAll(/mục "(Lời giao việc[^"]*)"/g)) assert.equal(m[1], HEADING, `trỏ tới mục không còn: ${m[1]}`);
 });

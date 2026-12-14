@@ -24,7 +24,7 @@ const ctx = createContext(PACKAGE_ROOT);
 const read = (f) => ctx.read(f);
 const guide = read('docs/huong-dan.md');
 const readme = read('README.md');
-const EXPECTED_VERSION = '0.8.0';
+const EXPECTED_VERSION = '0.9.0';
 const HELP = spawnSync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs'), '--help'], { cwd: os.tmpdir(), encoding: 'utf8' }).stdout;
 
 const H = {
@@ -440,7 +440,7 @@ function declaredVersions() {
   return found;
 }
 
-test('số phiên bản của gói là 0.8.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
+test('số phiên bản của gói là 0.9.0 ở mọi nơi khai phiên bản và các nơi khớp nhau', () => {
   const versions = declaredVersions();
   assert.ok(versions.some(([f]) => f === '.claude-plugin/plugin.json'), 'bản kê plugin phải khai phiên bản');
   assert.ok(versions.some(([f]) => f === 'README.md'), 'README phải khai phiên bản hiện tại');

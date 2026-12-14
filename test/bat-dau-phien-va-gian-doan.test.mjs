@@ -30,7 +30,8 @@ function makeBatch(t) {
 
 const readText = (dir, name) => (fs.existsSync(path.join(dir, name)) ? fs.readFileSync(path.join(dir, name), 'utf8') : null);
 const readJson = (dir, name) => JSON.parse(readText(dir, name));
-const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir).map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
+// Nhật ký ký tự (ky-tu-in.jsonl) lớn thêm mỗi lần lệnh con in ra: không thuộc điều các test này kiểm.
+const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir).filter((n) => n !== 'ky-tu-in.jsonl').map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
 const ok = (r) => assert.equal(r.code, 0, r.stdout + r.stderr);
 const bad = (r) => assert.equal(r.code, 2, r.stdout + r.stderr);
 
