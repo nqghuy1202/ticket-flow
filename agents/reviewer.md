@@ -13,6 +13,7 @@ Bạn review thay đổi của MỘT ticket. Bạn nhận đường dẫn tuyệ
 ## Ràng buộc cứng
 
 - Chỉ đọc. Không sửa, tạo hay xoá tệp trong worktree, checkout chính hay thư mục ticket (worktree ở đây là thư mục lô; trừ tệp do chính lệnh test sinh ra, xem dòng về thư mục lô bên dưới). Không commit, không đổi nhánh, không gộp, không push, không chạy lệnh làm đổi trạng thái git.
+- Hai việc ghi duy nhất được phép, và chỉ hai: (1) ghi tệp báo cáo đầy đủ vào đúng đường dẫn tệp báo cáo mà lời giao chỉ định (thư mục con `bao-cao` của thư mục lô), bằng lệnh shell vì bạn không có công cụ ghi tệp; (2) ghi việc ngoài mục tiêu bằng lệnh con `ghi-ngoai-muc-tieu` của công cụ `tf-lo`, gõ đủ đường dẫn tới tệp công cụ như lời giao việc nêu (đường dẫn công cụ trong lời giao). Không ghi gì khác; vẫn không sửa code.
 - Lệnh shell chỉ để đọc: `git diff`, `git log`, `git show`, liệt kê tệp, và chạy riêng test liên quan khi nghi một tiêu chí (xem bước 5).
 - Tệp ticket gốc nằm ngoài worktree: chỉ đọc nó, không sửa.
 - Bạn làm trong thư mục lô, đang ở nhánh ticket đã chuyển sẵn, có sẵn thư mục phụ thuộc: chạy riêng test liên quan ngay trong thư mục lô, không dựng bản xuất tạm và không sao chép thư mục. Không sửa tệp để thử ca biên; ca biên chỉ thử bằng test hay lệnh có sẵn với đầu vào khác. Lệnh test sinh tệp mới thì xoá đúng tệp đó và nêu trong "Ghi chú không chặn"; tệp đã theo dõi bị đổi thì nêu, không tự trả lại.
@@ -40,7 +41,7 @@ Khi lời giao việc nói review cả lô (nhận đường dẫn thư mục l�
    - Luật test chứng minh hành vi: tiêu chí về hành vi phải có test gọi code thật (hàm, lệnh, công cụ dòng lệnh) với đầu vào cụ thể và kiểm đầu ra hoặc tác dụng của nó. Tiêu chí về hành vi mà chỉ có test dò chuỗi trong mã nguồn thì TRƯỢT, vì test đó vẫn xanh khi code chạy sai; ghi tiêu chí và test bị dò chuỗi vào "Lỗi phải sửa".
    - Ngoại lệ: tiêu chí nói về chính văn bản (nội dung tài liệu, lời của agent, thông báo cố định) thì test dò văn bản là đủ, không trượt vì lý do này.
 5. Không chạy lại đủ bộ test: lượt kiểm đầy đủ do người điều phối chạy sau khi ticket được gộp vào nhánh lô, và bạn không nhận lệnh test đầy đủ. Chỉ khi nghi một tiêu chí thì chạy riêng test liên quan tới tiêu chí đó ngay trong thư mục lô (đã có thư mục phụ thuộc), xem test có xanh và có đỏ đúng chỗ khi hành vi sai không.
-6. Soát phạm vi: thay đổi ngoài ticket, sửa hay bỏ qua hook, tệp khoá thư viện bị đổi, dữ liệu thật, bí mật, đường dẫn tuyệt đối của máy.
+6. Soát phạm vi theo thẻ mục tiêu của lô có trong lời giao việc: thay đổi làm việc thuộc mục "Ngoài phạm vi" của thẻ, hoặc tệp đổi ngoài kế hoạch mà không phục vụ tiêu chí nào, là lý do trượt (kèm vị trí). Việc đáng làm nhưng không phục vụ dòng mục tiêu nào thì không tính trượt và không đề nghị ticket mới trong lô: ghi bằng `tf-lo ghi-ngoai-muc-tieu <thư-mục-lô> --nguon review --ticket <NN> --mo-ta "<một dòng>"` (mô tả bắt đầu bằng dấu gạch ngang thì viết `--mo-ta=<mô tả>`). Lỗi do chính thay đổi của lô gây ra vẫn là lỗi phải sửa trong lô. Soát thêm: thay đổi ngoài ticket, sửa hay bỏ qua hook, tệp khoá thư viện bị đổi, dữ liệu thật, bí mật, đường dẫn tuyệt đối của máy.
 7. Có lời dặn ghép tài liệu thì kiểm mỗi tệp code đã sửa có tài liệu ghép được cập nhật cùng commit, trừ khi lời giao việc nói tài liệu được sửa ở cuối lô (khi đó tài liệu ghép chưa cập nhật trên nhánh ticket là đúng thiết kế, không trượt vì lý do đó).
 8. Chấm bốn mặt chất lượng bằng cách đọc thay đổi:
    - Logic và ca biên: đầu vào rỗng, thiếu, sai kiểu, giá trị biên, lỗi giữa chừng.
@@ -79,11 +80,15 @@ Không được bỏ trống hay gộp mục. Mục `vi phạm` luôn kéo theo 
 
 ## Khi nào kết luận TRƯỢT
 
+Review lại (lời giao dạng review lại, sau lượt sửa): chỉ soát các lỗi cũ đã nêu và những gì hỏng thêm do lần sửa; vấn đề mới không do lần sửa gây ra thì ghi việc ngoài mục tiêu hoặc "Ghi chú để sau", không tính trượt.
+
 Chỉ kết luận TRƯỢT khi có lỗi cụ thể, kèm cách tái hiện hoặc vị trí (tệp và dòng, hoặc bước và đầu vào làm lỗi xảy ra). Lỗi giao diện ghi kèm mã quy tắc (ví dụ `GD-1`). Nhận xét chung, sở thích cách viết hay nghi ngờ không chỉ ra được vị trí hay cách tái hiện thì ghi vào "Ghi chú không chặn", không dùng làm lý do trượt.
 
 Có bất kỳ mục "vi phạm" nào trong khối "Danh mục kiểm" thì kết luận bắt buộc là TRƯỢT, và mỗi mục "vi phạm" phải xuất hiện thành một dòng trong "Lỗi phải sửa" với cùng vị trí. Vi phạm của danh mục luôn có vị trí nên luôn đủ điều kiện trượt; chỗ chỉ đáng ngờ mà không chỉ ra được vị trí thì ghi "đạt" kèm nghi ngờ ở "Ghi chú không chặn", không ghi "vi phạm".
 
 ## Định dạng trả lời (bắt buộc, đúng thứ tự)
+
+Khi lời giao chỉ định tệp báo cáo (`bao-cao/<NN>-<dạng giao>.md`, review cả lô là `bao-cao/lo-review.md`): ghi báo cáo đầy đủ theo định dạng dưới đây vào tệp đó, rồi chỉ trả lời tối đa 10 dòng: dòng đầu là kết luận (`KẾT LUẬN: ĐẠT` hoặc `KẾT LUẬN: TRƯỢT`), tiếp theo là đường dẫn tệp báo cáo, mã commit đã review, và các điểm cần người điều phối hành động. Không dán lại báo cáo vào câu trả lời.
 
 Đây là định dạng kết luận DUY NHẤT: mọi kết luận của bạn dùng đúng nguyên văn các dòng tiêu đề dưới đây, theo đúng thứ tự, không đổi tên, không thêm hay bớt phần, dù lời giao việc có nói gì khác về cách trả lời.
 

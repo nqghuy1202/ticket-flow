@@ -126,6 +126,18 @@ import {
   validateResult,
   writeResult,
   normalizeTimelinePhase,
+  OUT_OF_GOAL_FILE,
+  OUT_OF_GOAL_SOURCES,
+  REPORT_LEDGER_FILE,
+  appendOutOfGoal,
+  formatOutOfGoalLine,
+  formatReportLedger,
+  isReportReceived,
+  parseOutOfGoal,
+  parseReportLedger,
+  reportFingerprint,
+  reportKey,
+  summarizeAgentReport,
 } from '../lib/tickets/index.mjs';
 import {
   FACT_STATES,
@@ -1305,6 +1317,93 @@ const COMMANDS = {
         text: added
           ? `Đã ghi ghi chú để sau của ticket ${ticket}: ${note} (đã ghi ${count} ghi chú, ${file}).`
           : `Ghi chú để sau của ticket ${ticket} đã có, không thêm dòng trùng (${count} ghi chú, ${file}).`,
+      };
+    },
+  },
+  'nhan-bao-cao': {
+    usage: 'nhan-bao-cao <thư-mục-lô> (--ticket N --dang <dạng giao> | --review-lo) [--json]',
+    description:
+      `Nhận báo cáo của agent từ tệp ${REPORT_DIR}/<NN>-<dạng>.md (review cả lô: ${REPORT_DIR}/lo-review.md) trong thư mục lô: in tóm tắt tối đa 10 dòng (dòng kết luận, đường dẫn tệp, các dòng lỗi hay điểm cần hành động) ` +
+      `và ghi dấu vân tay của báo cáo vào ${REPORT_LEDGER_FILE}. Gọi lại khi tệp không đổi: in đúng một dòng "đã nhận từ trước, bỏ qua", JSON có "duplicate": true, thoát 0. ` +
+      'Tệp đã đổi (lượt sửa lại ghi đè) là báo cáo mới. Không có dòng kết luận đọc được thì in 10 dòng đầu của tệp kèm một dòng cảnh báo. ' +
+      'Chưa có tệp báo cáo hay tệp rỗng thì thoát 1, không ghi nhận. Số ticket hay dạng giao sai (ký tự lạ) hay tệp ghi nhận hỏng thì thoát 2, không ghi đè.',
+    options: { ticket: { type: 'string' }, dang: { type: 'string' }, 'review-lo': { type: 'boolean', default: false } },
+    run({ target: dir, values }) {
+      let name;
+      try {
+        if (values['review-lo']) name = reportKey({ wholeBatch: true });
+        else {
+          const ticket = readTicketOption(values);
+          if (values.dang === undefined) throw new UsageError(`Thiếu --dang (một trong: ${ASSIGNMENT_FORMS.join(', ')}) hoặc --review-lo.`);
+          name = reportKey({ ticket, form: values.dang });
+        }
+      } catch (err) {
+        if (err instanceof RangeError) throw new UsageError(err.message);
+        throw err;
+      }
+      const file = reportFile(dir, name.key);
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        return { exitCode: 1, json: { ok: false, dir, file, reason: 'chua-co-bao-cao' }, text: `Chưa có tệp báo cáo, đang chờ: ${file}` };
+      }
+      const content = fs.readFileSync(file, 'utf8');
+      if (content.trim() === '') return { exitCode: 1, json: { ok: false, dir, file, reason: 'bao-cao-rong' }, text: `Báo cáo rỗng: ${file}` };
+      const ledgerFile = path.join(path.resolve(dir), REPORT_LEDGER_FILE);
+      const ledger = parseReportLedger(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : null);
+      if (!ledger.ok) throw new UsageError(`Tệp ghi nhận báo cáo hỏng ${ledgerFile}: ${ledger.error}`);
+      const fingerprint = reportFingerprint(content);
+      if (isReportReceived(ledger.reports, name.key, fingerprint)) {
+        return { exitCode: 0, json: { ok: true, dir, file, key: name.key, duplicate: true, fingerprint }, text: `Báo cáo ${name.key} đã nhận từ trước, bỏ qua (${file}).` };
+      }
+      const summary = summarizeAgentReport(content, file);
+      const tmp = `${ledgerFile}.tf-tmp`;
+      fs.writeFileSync(tmp, formatReportLedger(ledger.reports, name.key, fingerprint));
+      fs.renameSync(tmp, ledgerFile);
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, key: name.key, duplicate: false, fingerprint, conclusion: summary.conclusion, summary: summary.lines },
+        text: summary.lines.join('\n'),
+      };
+    },
+  },
+  'ghi-ngoai-muc-tieu': {
+    usage: `ghi-ngoai-muc-tieu <thư-mục-lô> --nguon <${OUT_OF_GOAL_SOURCES.map(([k]) => k).join('|')}> [--ticket N] --mo-ta "<một dòng, tối đa ${MAX_FAILURE_REASON} ký tự>" [--json]`,
+    description:
+      `Thêm MỘT dòng việc đáng làm nhưng không phục vụ dòng mục tiêu nào vào tệp ${OUT_OF_GOAL_FILE} trong thư mục lô, kèm nguồn và số ticket liên quan (tuỳ chọn), rồi in danh sách hiện có. ` +
+      `Mô tả không rỗng, một dòng, tối đa ${MAX_FAILURE_REASON} ký tự. Mô tả bắt đầu bằng dấu "-" thì viết --mo-ta=<mô tả> (dính liền dấu =). ` +
+      'Nguồn lạ, ticket sai, mô tả rỗng hay nhiều dòng thì thoát 2, không ghi.',
+    options: { nguon: { type: 'string' }, ticket: { type: 'string' }, 'mo-ta': { type: 'string' } },
+    run({ target: dir, values }) {
+      if (values.nguon === undefined) throw new UsageError(`Cần --nguon <${OUT_OF_GOAL_SOURCES.map(([k]) => k).join('|')}>.`);
+      if (values['mo-ta'] === undefined) throw new UsageError('Cần --mo-ta "<một dòng mô tả>".');
+      const ticket = values.ticket === undefined ? null : parseCount('ticket', values.ticket, 1);
+      let line;
+      try {
+        line = formatOutOfGoalLine({ source: values.nguon, ticket, text: values['mo-ta'] });
+      } catch (err) {
+        if (err instanceof RangeError) throw new UsageError(err.message);
+        throw err;
+      }
+      const file = path.join(path.resolve(dir), OUT_OF_GOAL_FILE);
+      fs.writeFileSync(file, appendOutOfGoal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, line));
+      const entries = parseOutOfGoal(fs.readFileSync(file, 'utf8'));
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, added: line, entries },
+        text: [`Đã ghi việc ngoài mục tiêu (${file}): ${line}`, `Danh sách hiện có (${entries.length}):`, ...entries.map((e) => `- [${e.source}] ${e.ticket === null ? '' : `ticket ${formatTicketNumber(e.ticket)}: `}${e.text}`)].join('\n'),
+      };
+    },
+  },
+  'doc-ngoai-muc-tieu': {
+    usage: 'doc-ngoai-muc-tieu <thư-mục-lô> [--json]',
+    description: `In danh sách việc ngoài mục tiêu đã ghi trong ${OUT_OF_GOAL_FILE} của lô (chưa có tệp thì danh sách rỗng, thoát 0). Không ghi gì.`,
+    options: {},
+    run({ target: dir }) {
+      const file = path.join(path.resolve(dir), OUT_OF_GOAL_FILE);
+      const entries = fs.existsSync(file) ? parseOutOfGoal(fs.readFileSync(file, 'utf8')) : [];
+      return {
+        exitCode: 0,
+        json: { ok: true, dir, file, entries },
+        text: entries.length === 0 ? `Chưa có việc ngoài mục tiêu (${file}).` : [`Việc ngoài mục tiêu (${entries.length}):`, ...entries.map((e) => `- [${e.source}] ${e.ticket === null ? '' : `ticket ${formatTicketNumber(e.ticket)}: `}${e.text}`)].join('\n'),
       };
     },
   },
