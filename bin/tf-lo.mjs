@@ -107,6 +107,11 @@ import {
   silentAgents,
   staleAreas,
   readBatch,
+  GOAL_APPROVAL_FILE,
+  GOAL_CARD_FILE,
+  formatApproval,
+  goalApprovalState,
+  parseGoalCard,
   finishBatchReview,
   startBatchReview,
   updateMarks,
@@ -232,6 +237,24 @@ function resolveMaxCriteria(dir, values) {
   const config = readRepoConfig(dir, values, 'maxCriteria');
   if (config === null) return { maxCriteria: DEFAULTS.maxCriteria, source: 'mặc định' };
   return { maxCriteria: config.maxCriteria, source: `cấu hình ${CONFIG_FILE}` };
+}
+
+/** Số ticket tối đa của một lô (`maxTickets`): cấu hình của repo (`--repo` hoặc repo chứa thư mục lô), không có thì mặc định. */
+function resolveMaxTickets(dir, values) {
+  const config = readRepoConfig(dir, values, 'maxTickets');
+  return config === null ? DEFAULTS.maxTickets : config.maxTickets;
+}
+
+/**
+ * Thẻ mục tiêu của lô (`muc-tieu.md` ở thư mục cha của thư mục ticket, cùng chỗ với spec) và tệp duyệt cạnh nó.
+ * @returns {{ text: string, approvalText: string | null } | null} null khi lô không có thẻ.
+ */
+function loadGoalCard(dir) {
+  const card = path.resolve(dir, '..', GOAL_CARD_FILE);
+  if (!fs.existsSync(card) || !fs.statSync(card).isFile()) return null;
+  const approval = path.join(path.dirname(card), GOAL_APPROVAL_FILE);
+  const approvalText = fs.existsSync(approval) && fs.statSync(approval).isFile() ? fs.readFileSync(approval, 'utf8') : null;
+  return { text: fs.readFileSync(card, 'utf8'), approvalText };
 }
 
 /**
@@ -685,16 +708,46 @@ const COMMANDS = {
       'Ticket sửa sinh từ vòng thử khai "**Sinh từ vòng thử:** có" và "**Mã lỗi gốc:** <mã>" (JSON có "fromTestRound", "originError"); ' +
       'thiếu mã lỗi gốc, có mã mà không khai sinh từ vòng thử, hay giá trị có/không sai (kể cả dòng "**Chờ vòng tự thử:**" của ticket kiểm mắt, JSON "awaitsSelfTest") là lỗi lô. ' +
       'Ticket sẵn sàng cho agent mà không khai "**Vùng chạm:**" thì chỉ cảnh báo (mục "warnings" trong JSON), không đổi mã thoát. ' +
+      `Thẻ mục tiêu "${GOAL_CARD_FILE}" cạnh thư mục ticket: khi lô có thẻ, thẻ sai dạng, chưa duyệt (xem duyet-muc-tieu), đã đổi sau khi duyệt, ` +
+      'ticket thiếu dòng "**Phục vụ:** M1, …" hay trỏ tới mã không có trong thẻ là lỗi lô; lô không có thẻ thì một cảnh báo. ' +
+      'Số tệp ticket vượt maxTickets của cấu hình thì cảnh báo. JSON có "goalCodes" (mã của thẻ) và "serves" của từng ticket. ' +
       `Giới hạn lấy từ --tieu-chi-toi-da, không có thì từ maxCriteria trong ${CONFIG_FILE} của repo (--repo hoặc repo chứa thư mục lô), ` +
       `không có thì ${DEFAULTS.maxCriteria}.`,
     options: LIMIT_OPTIONS,
     run({ target: dir, values }) {
       const { maxCriteria } = resolveMaxCriteria(dir, values);
-      const batch = readBatch(loadBatchFiles(dir), { maxCriteria });
+      const maxTickets = resolveMaxTickets(dir, values);
+      const batch = readBatch(loadBatchFiles(dir), { maxCriteria, maxTickets, goalCard: loadGoalCard(dir) });
       return {
         exitCode: batch.ok ? 0 : 1,
-        json: { ok: batch.ok, dir, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
+        json: { ok: batch.ok, dir, goalCodes: batch.goalCodes, tickets: batch.tickets, errors: batch.errors, warnings: batch.warnings },
         text: formatBatch(batch),
+      };
+    },
+  },
+  'duyet-muc-tieu': {
+    usage: 'duyet-muc-tieu <tệp-thẻ> [--json]',
+    description:
+      `Ghi nhận người dùng đã duyệt thẻ mục tiêu: lưu dấu vân tay (băm nội dung thẻ) vào ${GOAL_APPROVAL_FILE} cạnh thẻ. ` +
+      'Thẻ sai dạng (thiếu mục, mục "Làm gì" không có dòng mã, mã trùng, rỗng) thì không ghi gì, in lỗi và thoát 1. ' +
+      'Duyệt lại thẻ không đổi thì không ghi lại, thoát 0.',
+    target: 'file',
+    options: {},
+    run({ target: file }) {
+      const text = fs.readFileSync(file, 'utf8');
+      const card = parseGoalCard(text);
+      if (!card.ok) {
+        const lines = card.errors.map((e) => `  - ${e.message}`);
+        return { exitCode: 1, json: { ok: false, file, errors: card.errors }, text: `Thẻ mục tiêu sai dạng, không ghi dấu duyệt:\n${lines.join('\n')}` };
+      }
+      const approval = path.join(path.dirname(file), GOAL_APPROVAL_FILE);
+      const body = formatApproval(text);
+      const unchanged = fs.existsSync(approval) && goalApprovalState(text, fs.readFileSync(approval, 'utf8')) === 'da-duyet';
+      if (!unchanged) fs.writeFileSync(approval, body);
+      return {
+        exitCode: 0,
+        json: { ok: true, file, approval, codes: card.codes, written: !unchanged },
+        text: `${unchanged ? 'Thẻ đã duyệt từ trước, giữ nguyên' : 'Đã ghi dấu duyệt'}: ${approval} (mục tiêu ${card.codes.join(', ')})`,
       };
     },
   },
