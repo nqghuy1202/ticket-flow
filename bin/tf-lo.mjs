@@ -19,6 +19,7 @@ import { CONFIG_FILE, DEFAULTS, resolveConfig } from '../lib/config/index.mjs';
 import { defaultLockDir, runQueued } from '../lib/queue/hang-doi.mjs';
 import { DEP_STATUS, linkDependencies } from '../lib/deps/dep-links.mjs';
 import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } from '../lib/deps/ticket-worktree.mjs';
+import { filesOutsidePlan } from '../lib/tickets/plan.mjs';
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
@@ -651,6 +652,51 @@ const UI_RULES_PATH = path.join(import.meta.dirname, '..', 'docs', 'quy-tac-giao
 
 const isAbsolutePath = (p) => path.isAbsolute(p) && !/(^|[\\/])\.\.([\\/]|$)/.test(p);
 
+/** Đường dẫn tuyệt đối của tệp lệnh này: ghi vào mọi lời giao để agent gọi đúng công cụ của gói đang chạy. */
+const TOOL_PATH = path.resolve(import.meta.filename);
+
+/** Thư mục con của thư mục lô: lời giao ra tệp, báo cáo của agent, danh sách tệp đổi ngoài kế hoạch (tệp lô chỉ đọc tên dạng ticket nên không bị lẫn). */
+const ASSIGNMENT_DIR = 'loi-giao';
+const REPORT_DIR = 'bao-cao';
+const OUTSIDE_PLAN_DIR = 'ngoai-ke-hoach';
+
+/** Tên tệp theo ticket: số hai chữ số, hoặc tên tệp ticket bỏ đuôi khi ticket không có số. */
+const ticketKey = (ticket, file) => (ticket.number === null || ticket.number === undefined ? path.basename(file, '.md') : formatTicketNumber(ticket.number));
+
+/** Tệp danh sách tệp đổi ngoài kế hoạch của một ticket (nop-ticket ghi, lời giao review đọc). */
+const outsidePlanFile = (dir, key) => path.join(path.resolve(dir), OUTSIDE_PLAN_DIR, `${key}.json`);
+
+function writeOutsidePlan(dir, key, result) {
+  const file = outsidePlanFile(dir, key);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+}
+
+/** Danh sách đã ghi cho ticket; chưa có hay hỏng thì null (lời giao review không in khối). */
+function readOutsidePlan(dir, key) {
+  try {
+    const data = JSON.parse(fs.readFileSync(outsidePlanFile(dir, key), 'utf8'));
+    return data && typeof data.counted === 'boolean' && Array.isArray(data.files) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Đường dẫn tệp báo cáo và tệp lời giao cho khoá `name` (vd `01-thuc-hien`, `lo-review`). */
+const reportFile = (dir, name) => path.join(path.resolve(dir), REPORT_DIR, `${name}.md`);
+const assignmentFile = (dir, name) => path.join(path.resolve(dir), ASSIGNMENT_DIR, `${name}.md`);
+
+/**
+ * Ghi lời giao vào tệp (lượt sau ghi đè lượt trước) và dựng kết quả của lệnh: đường dẫn cộng bốn dòng tóm tắt.
+ * @returns {{ file: string, summary: string }}
+ */
+function writeAssignmentFile(dir, name, text, summaryLines) {
+  const file = assignmentFile(dir, name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n`);
+  return { file, summary: [`Lời giao đã ghi vào tệp: ${file}`, ...summaryLines].join('\n') };
+}
+
 /**
  * Cấu hình đầy đủ cho lời giao việc: `--repo`, hoặc repo chứa tệp ticket. Có tệp cấu hình thì phải hợp lệ trọn vẹn
  * (sai ở trường nào cũng ném UsageError); không có thì dùng mặc định và nói rõ trong nguồn.
@@ -815,11 +861,14 @@ const COMMANDS = {
     target: 'file',
     assignment: true,
     usage:
-      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
-      '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--repo <thư-mục-repo>] [--json]',
+      'giao-viec <tệp-ticket> --dang <thuc-hien|review|sua-lai|sua-ghi-chu|review-lai> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-ticket "…" ' +
+      '[--ly-do-truot "…"] [--ghi-chu "…"]... [--trich-them "…"] [--ban-do <tệp-bản-đồ>] [--ra-tep] [--repo <thư-mục-repo>] [--json]',
     description:
-      'Chỉ đọc, không gọi git, không xem đồng hồ, không gọi mạng. In sẵn lời giao việc ở ba dạng: "thuc-hien" (cho agent thực hiện), ' +
-      '"review" (cho agent review), "sua-lai" (cho lượt sửa lại). Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
+      'Không gọi git, không xem đồng hồ, không gọi mạng; chỉ đọc, trừ khi có --ra-tep. In sẵn lời giao việc ở các dạng: "thuc-hien" (cho agent thực hiện), ' +
+      '"review" (cho agent review), "sua-lai" (cho lượt sửa lại), "review-lai" (review sau lượt sửa lại: --ly-do-truot BẮT BUỘC, chỉ soát lỗi cũ đã hết chưa và lần sửa có làm hỏng thêm không). ' +
+      `--ra-tep: ghi lời giao vào ${ASSIGNMENT_DIR}/<NN>-<dạng>.md trong thư mục lô (lượt sau ghi đè), đầu ra chuẩn chỉ còn đường dẫn tệp và bốn dòng tóm tắt; lời giao nêu tệp báo cáo ${REPORT_DIR}/<NN>-<dạng>.md ` +
+      'và dặn ghi báo cáo đầy đủ vào đó, trả lời tối đa 10 dòng. Mọi lời giao ghi đường dẫn tuyệt đối của công cụ này; lô có thẻ mục tiêu thì thêm khối "Mục tiêu của lô"; ' +
+      'dạng review và review-lai thêm khối "Tệp đổi ngoài kế hoạch" khi nop-ticket đã ghi danh sách. Đầu ra gồm nguyên văn tệp ticket (dạng review bỏ mục "## Kết quả"), đường dẫn tuyệt đối ' +
       'của tệp ticket, worktree, nhánh lô, nhánh ticket, các trường cấu hình liên quan (lệnh test, hook commit, quy tắc tài liệu ghép, chế độ sửa tài liệu ghép, ' +
       'cờ Astryx và giao diện web; cấu hình lấy từ --repo hoặc repo chứa tệp ticket, không có thì mặc định) và chỉ dẫn cố định của dạng đó. ' +
       '--worktree là đường dẫn tuyệt đối của thư mục lô nơi agent làm việc. Dạng thực hiện và sửa lại có thêm mục sự kiện đã xác nhận lấy từ sổ sự kiện của repo (bỏ mục khi không có) ' +
@@ -841,6 +890,7 @@ const COMMANDS = {
       'ghi-chu': { type: 'string', multiple: true },
       'trich-them': { type: 'string' },
       'ban-do': { type: 'string' },
+      'ra-tep': { type: 'boolean', default: false },
       repo: { type: 'string' },
     },
     removed: REMOVED_OPTIONS['giao-viec'],
@@ -852,15 +902,17 @@ const COMMANDS = {
         if (values[option] === undefined || values[option].trim() === '') throw new UsageError(`Thiếu --${option} (${label}).`);
       }
       if (!isAbsolutePath(values.worktree)) throw new UsageError(`--worktree phải là đường dẫn tuyệt đối, không có "..": ${values.worktree}`);
-      if (form === 'review') {
+      const isReview = form === 'review' || form === 'review-lai';
+      if (isReview) {
         for (const option of ['trich-them', 'ban-do']) {
-          if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng review.`);
+          if (values[option] !== undefined) throw new UsageError(`--${option} không dùng cho dạng ${form}.`);
         }
       }
-      if (form === 'sua-lai' && (values['ly-do-truot'] === undefined || values['ly-do-truot'].trim() === '')) {
-        throw new UsageError('Dạng sua-lai cần --ly-do-truot (lý do trượt, không được trống).');
+      const needsFailure = form === 'sua-lai' || form === 'review-lai';
+      if (needsFailure && (values['ly-do-truot'] === undefined || values['ly-do-truot'].trim() === '')) {
+        throw new UsageError(`Dạng ${form} cần --ly-do-truot (lý do trượt, không được trống).`);
       }
-      if (form !== 'sua-lai' && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai.');
+      if (!needsFailure && values['ly-do-truot'] !== undefined) throw new UsageError('--ly-do-truot chỉ dùng cho dạng sua-lai và review-lai.');
       const notes = values['ghi-chu'] ?? [];
       if (form === 'sua-ghi-chu' && notes.every((n) => n.trim() === '')) throw new UsageError('Dạng sua-ghi-chu cần ít nhất một --ghi-chu (không được trống).');
       if (form !== 'sua-ghi-chu' && notes.length > 0) throw new UsageError('--ghi-chu chỉ dùng cho dạng sua-ghi-chu.');
@@ -870,8 +922,10 @@ const COMMANDS = {
       const ticketText = fs.readFileSync(ticketPath, 'utf8');
       const { ticket } = parseTicket(path.basename(ticketPath), ticketText);
       const { config, source, repo } = loadAssignmentConfig(ticketDir, values);
-      const map = form === 'review' ? { state: 'none', reason: 'dạng review không dùng phần trích bản đồ' } : loadAssignmentMap(ticketDir, values, config, repo);
+      const map = isReview ? { state: 'none', reason: 'dạng review không dùng phần trích bản đồ' } : loadAssignmentMap(ticketDir, values, config, repo);
       const specPath = path.resolve(ticketDir, '..', 'spec.md');
+      const key = ticketKey(ticket, ticketPath);
+      const reportPath = values['ra-tep'] ? reportFile(ticketDir, `${key}-${form}`) : null;
 
       let text;
       try {
@@ -888,7 +942,7 @@ const COMMANDS = {
           worktree: values.worktree,
           lotBranch: values['nhanh-lo'],
           ticketBranch: values['nhanh-ticket'],
-          facts: form === 'review' ? [] : confirmedFacts(ticketDir),
+          facts: isReview ? [] : confirmedFacts(ticketDir),
           failureReason: values['ly-do-truot'],
           notes,
           config,
@@ -896,10 +950,18 @@ const COMMANDS = {
           map,
           extra: values['trich-them'],
           uiRulesPath: UI_RULES_PATH,
+          goalText: loadGoalCard(ticketDir)?.text ?? null,
+          toolPath: TOOL_PATH,
+          reportPath,
+          outsidePlan: isReview ? readOutsidePlan(ticketDir, key) : null,
         });
       } catch (err) {
         if (err instanceof RangeError) throw new UsageError(err.message);
         throw err;
+      }
+      if (values['ra-tep']) {
+        const written = writeAssignmentFile(ticketDir, `${key}-${form}`, text, [`Ticket: ${key}`, `Dạng giao: ${form}`, `Số tiêu chí: ${ticket.criteria.length}`, `Tệp báo cáo: ${reportPath}`]);
+        return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, file: written.file, report: reportPath, text: written.summary }, text: written.summary };
       }
       return { exitCode: 0, json: { ok: true, form, ticket: ticketPath, text }, text };
     },
@@ -907,18 +969,21 @@ const COMMANDS = {
   'giao-viec-lo': {
     assignment: true,
     usage:
-      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--repo <thư-mục-repo>] [--json]',
+      'giao-viec-lo <thư-mục-lô> --worktree <đường-dẫn-tuyệt-đối> --nhanh-lo "…" --nhanh-dich "…" [--ra-tep] [--repo <thư-mục-repo>] [--json]',
     description:
       'Chỉ đọc, không gọi git. In lời giao review CẢ LÔ: nguyên văn mọi ticket cho agent của lô (bỏ mục "## Kết quả"; ticket cần người không có trong lời giao), ' +
       'chỉ dẫn xem thay đổi bằng diff ba chấm giữa nhánh đích và nhánh lô, yêu cầu ghi số ticket ở mỗi dòng tiêu chí và mỗi dòng lỗi phải sửa, ' +
       'và lời dặn không chạy test trong thư mục lô (lượt kiểm đầy đủ đang chạy ở đó). --worktree là đường dẫn tuyệt đối của thư mục lô (worktree của nhánh lô). ' +
-      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao.',
+      'Dạng này không nhận lý do trượt hay phần trích thêm: --ly-do-truot, --trich-them thoát 2. Lô không có ticket cho agent thì báo lỗi và thoát 1, không in lời giao. ' +
+      `--ra-tep: ghi lời giao vào ${ASSIGNMENT_DIR}/lo-review.md trong thư mục lô, đầu ra chuẩn chỉ còn đường dẫn tệp và bốn dòng tóm tắt; lời giao nêu tệp báo cáo ${REPORT_DIR}/lo-review.md và dặn trả lời tối đa 10 dòng. ` +
+      'Lời giao ghi đường dẫn tuyệt đối của công cụ, khối "Mục tiêu của lô" khi lô có thẻ, và khối "Tệp đổi ngoài kế hoạch" theo danh sách nop-ticket đã ghi.',
     options: {
       worktree: { type: 'string' },
       'nhanh-lo': { type: 'string' },
       'nhanh-dich': { type: 'string' },
       'ly-do-truot': { type: 'string' },
       'trich-them': { type: 'string' },
+      'ra-tep': { type: 'boolean', default: false },
       repo: { type: 'string' },
     },
     run({ target: dir, values }) {
@@ -935,8 +1000,9 @@ const COMMANDS = {
       }
       const { config, source } = loadAssignmentConfig(dir, values);
       const specPath = path.resolve(dir, '..', 'spec.md');
+      const reportPath = values['ra-tep'] ? reportFile(dir, 'lo-review') : null;
       const text = buildBatchReviewAssignment({
-        tickets,
+        tickets: tickets.map((t) => ({ ...t, outsidePlan: readOutsidePlan(dir, ticketKey(t, t.file)) })),
         batchDir: path.resolve(dir),
         specPath: fs.existsSync(specPath) ? specPath : null,
         worktree: values.worktree,
@@ -944,7 +1010,15 @@ const COMMANDS = {
         targetBranch: values['nhanh-dich'],
         config,
         configSource: source,
+        goalText: loadGoalCard(dir)?.text ?? null,
+        toolPath: TOOL_PATH,
+        reportPath,
       });
+      if (values['ra-tep']) {
+        const criteria = tickets.reduce((n, t) => n + t.criteria.length, 0);
+        const written = writeAssignmentFile(dir, 'lo-review', text, [`Số ticket: ${tickets.length}`, 'Dạng giao: review-lo', `Số tiêu chí: ${criteria}`, `Tệp báo cáo: ${reportPath}`]);
+        return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), file: written.file, report: reportPath, text: written.summary }, text: written.summary };
+      }
       return { exitCode: 0, json: { ok: true, form: 'review-lo', tickets: tickets.map((t) => t.number), text }, text };
     },
   },
@@ -1803,7 +1877,7 @@ const COMMANDS = {
     },
   },
   'nhan-ticket': {
-    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--gio <epoch giây>] [--json]',
+    usage: 'nhan-ticket <thư-mục-lô> --ticket N --checkout-chinh <gốc-repo> --thu-muc-lo <worktree-của-nhánh-lô> [--ra-tep] [--gio <epoch giây>] [--json]',
     description:
       'Ghi tệp ticket, tệp số đo và tạo worktree, nhánh git. Nhận một ticket thay chuỗi lệnh rời của người điều phối, làm lần lượt: kiểm tên tính năng (thư mục cha của <thư-mục-lô>) và số ticket ' +
       'theo mẫu ký tự cho phép (ngoài mẫu thì thoát 2, không chạy lệnh git nào); kiểm ticket có trong lô và ở trạng thái sẵn sàng hay đang chạy; kiểm nhánh lô lo/<tính-năng> có thật; ' +
@@ -1812,8 +1886,9 @@ const COMMANDS = {
       'đường dẫn phải nằm trong <thư-mục-cha-repo>/<tên-repo>-worktrees (không thì thoát 2); dựng phụ thuộc cho worktree đó (như dung-thu-muc-lo; lỗi thì in lỗi, giữ worktree, thoát 1); ' +
       'ghi trạng thái đang chạy; mở chặng thực hiện (không mở lại khi đang mở); in lời giao việc dạng thực hiện trỏ vào worktree của ticket (như giao-viec). ' +
       'Chạy lại cho ticket đã nhận không tạo gì thêm và thoát 0. Mọi lệnh git truyền tham số dạng danh sách, không qua shell. ' +
+      '--ra-tep: như giao-viec --ra-tep, lời giao ghi vào tệp và đầu ra chuẩn chỉ còn đường dẫn tệp cùng bốn dòng tóm tắt (JSON thêm "file"). ' +
       'Giờ như lệnh-con mo-chang. JSON: "ok", "action" (tao-moi, gan-nhanh-co hay da-co), "worktree", "branch", "text" (lời giao việc).',
-    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, gio: { type: 'string' } },
+    options: { ticket: { type: 'string' }, 'checkout-chinh': { type: 'string' }, 'thu-muc-lo': { type: 'string' }, 'ra-tep': { type: 'boolean', default: false }, gio: { type: 'string' } },
     run({ target: dir, values }) {
       const stop = (exitCode, message, extra = {}) => ({ exitCode, json: { ok: false, error: message, ...extra }, text: message });
       for (const [option, hint] of [['ticket', 'N'], ['checkout-chinh', '<gốc-repo>'], ['thu-muc-lo', '<worktree-của-nhánh-lô>']]) requireOption(values, option, hint);
@@ -1877,11 +1952,11 @@ const COMMANDS = {
 
       const assignment = COMMANDS['giao-viec'].run({
         target: ticketFile,
-        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main },
+        values: { dang: 'thuc-hien', worktree: location.worktree, 'nhanh-lo': location.lotBranch, 'nhanh-ticket': location.branch, repo: main, 'ra-tep': values['ra-tep'] === true },
       });
       return {
         exitCode: 0,
-        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, text: assignment.text },
+        json: { ok: true, action: ensured.action, worktree: location.worktree, branch: location.branch, ...(assignment.json.file ? { file: assignment.json.file } : {}), text: assignment.text },
         text: assignment.text,
       };
     },
@@ -1995,6 +2070,14 @@ const COMMANDS = {
 
       const planned = loadBatchFiles(dir).map(({ name: n, content }) => parseTicket(n, content).ticket).find((t) => t.number === number);
       const testFiles = [...new Set([...(planned?.plan?.testFiles ?? []), ...(planned?.impact?.testFiles ?? [])])];
+      // Tệp đổi ngoài kế hoạch: ghi vào thư mục lô cho lời giao review đọc, không chặn nộp (kể cả --chi-kiem).
+      let outside = null;
+      const changedNow = changedFiles(location.worktree, location.lotBranch, location.branch);
+      if (changedNow.ok && planned) {
+        outside = filesOutsidePlan(changedNow.files, planned);
+        writeOutsidePlan(dir, name, outside);
+      }
+      const outsideNote = outside === null ? '' : outside.counted ? ` Tệp đổi ngoài kế hoạch: ${outside.files.length}${outside.files.length > 0 ? ` (${outside.files.join(', ')})` : ''}.` : ` Tệp đổi ngoài kế hoạch: không tính (${outside.note}).`;
       const submit = runSubmitChecks({
         worktree: location.worktree,
         testCommand: configured('submitTestCommand'),
@@ -2011,7 +2094,8 @@ const COMMANDS = {
         return rejected(8, 'kiem-khi-nop-do', 'test', `kiểm khi nộp đỏ (phần ${part}): ${failed.reason}${failed.output ? ` — ${failed.output}` : ''}`,
           `Ticket ${name}: kiểm khi nộp đỏ ở phần ${part} (${failed.reason}). Không gộp.\n${failed.output ?? ''}`.trimEnd(), { ...submitJson, part });
       }
-      const checkNote = submitText ? ` Kiểm khi nộp: ${submitText}.` : '';
+      const checkNote = `${submitText ? ` Kiểm khi nộp: ${submitText}.` : ''}${outsideNote}`;
+      submitJson.outsidePlan = outside;
       if (onlyCheck) return answer(0, 'du-dieu-kien', `Ticket ${name} đủ điều kiện nộp: có commit mới, worktree sạch (chưa gộp, chỉ kiểm).${checkNote}`, { onlyCheck: true, ...submitJson, notChecked });
       closeOpen();
 
