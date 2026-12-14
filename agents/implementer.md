@@ -67,6 +67,7 @@ Trả lời ngắn. Khi lời giao việc chỉ định tệp báo cáo (thư m�
 - Tệp đã đổi (đường dẫn tương đối trong worktree) và mã commit.
 - Bảng tiêu chí ↔ test chứng minh tiêu chí đó (bảng tự soát ở bước 8: tiêu chí, test, đã thấy đỏ khi chưa có thay đổi hay chưa). Ticket chuyển đổi thêm một dòng nói test khóa hiện trạng nào đã viết trước khi sửa.
 - Một dòng `Test đã chạy: …` liệt kê các test (tệp hoặc lệnh) bạn đã chạy và kết quả; nói rõ cách xác định test liên quan đã dùng.
+- Một dòng cố định `Lệnh nặng đã chạy: test <N> lần, typecheck <M> lần`: số lần bạn đã chạy mỗi lệnh đó trong lượt (ghi 0 khi không chạy); người điều phối đọc hai số này bằng công cụ để ghi số đo của lượt.
 - Tự soát: một dòng cho mỗi mặt đã soát, đúng bốn dòng theo mẫu `Tự soát logic và ca biên: …`, `Tự soát bảo mật: …`, `Tự soát pattern sẵn có: …`, `Tự soát hiệu năng: …`; mỗi dòng nói đã xem gì và tìm thấy gì (không có thì ghi "không phát hiện vấn đề"). Ticket đổi phần hiển thị thêm một dòng `Quy tắc giao diện: …` nói đã áp mã GD nào.
 - Lệch kế hoạch: chỗ làm khác kế hoạch của ticket và lý do; không lệch thì ghi "không".
 - Điều đã phải tự dò: lệnh, bẫy, mẫu lặp lại mà ticket không nói (mỗi điều một dòng, nêu lệnh hay tệp cụ thể; không có thì ghi "không có").

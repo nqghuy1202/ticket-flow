@@ -70,6 +70,8 @@ import {
   aggregateMetrics,
   aggregateTurns,
   aggregateRework,
+  aggregateHeavy,
+  formatHeavySummary,
   formatReworkSummary,
   formatTurnsSummary,
   buildAssignment,
@@ -275,12 +277,18 @@ function loadGoalCard(dir) {
 
 /**
  * Mục tiêu thời gian ticket và cổng commit nhẹ của repo cho phần số đo làm lại của `tong-hop` (cùng cách tìm repo như đích của lô).
- * @returns {{ ticketTargetSeconds: number, lightCommitGate: boolean }}
+ * Thêm `commitHook` và `hookChecks` cho khối lệnh nặng (hook có chạy lệnh nặng ở mỗi commit hay không).
+ * @returns {{ ticketTargetSeconds: number, lightCommitGate: boolean, commitHook: boolean, hookChecks: string[] }}
  */
 function resolveReworkConfig(dir, values) {
   const config = readRepoConfig(dir, values, 'ticketTargetSeconds');
-  if (config === null) return { ticketTargetSeconds: DEFAULTS.ticketTargetSeconds, lightCommitGate: DEFAULTS.repo.lightCommitGate };
-  return { ticketTargetSeconds: config.ticketTargetSeconds, lightCommitGate: config.repo?.lightCommitGate === true };
+  if (config === null) return { ticketTargetSeconds: DEFAULTS.ticketTargetSeconds, lightCommitGate: DEFAULTS.repo.lightCommitGate, commitHook: false, hookChecks: [] };
+  return {
+    ticketTargetSeconds: config.ticketTargetSeconds,
+    lightCommitGate: config.repo?.lightCommitGate === true,
+    commitHook: config.repo?.commitHook === true,
+    hookChecks: Array.isArray(config.repo?.hookChecks) ? config.repo.hookChecks : [],
+  };
 }
 
 /** Tuỳ chọn cho lệnh-con đọc lô: nguồn của giới hạn số tiêu chí. */
@@ -1152,11 +1160,14 @@ const COMMANDS = {
       '(không cộng vào ticket nào), số lần và tổng giây chờ hàng đợi lệnh nặng toàn máy (khoá "queueWaitCount", "queueWaitSeconds"; ghi bởi xep-hang --lo), ' +
       'số ticket vượt mục tiêu và danh sách kèm chặng dài nhất. Số nào không có dữ liệu hiện là "không có" (null), không phải 0; ' +
       'lô cũ không mốc và không số đo mới vẫn cho phần tổng hợp cũ. ' +
-      'Thêm khoá "turns" (cùng cấp "summary" và "batch") và bốn dòng cuối của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
-      '(lượt gọi công cụ, token, commit, giây hook; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
+      'Thêm khoá "turns" (cùng cấp "summary" và "batch") và sáu dòng của bản chữ: trung vị, tổng và số ticket có số của từng số đo lượt agent ' +
+      '(lượt gọi công cụ, token, commit, giây hook, lần chạy test, lần chạy typecheck; đọc từ dòng "Số đo lượt agent" của mục kết quả, ghi bằng ghi-luot rồi ghi); số nào chưa ticket nào có thì "chưa có" (count 0, median và total null). ' +
       'Thêm khoá "rework" (cùng cấp "summary") và phần cuối của bản chữ: số ticket sửa trên tổng ticket cho agent và theo từng nguồn (dòng "Nguồn sửa" của ticket), ' +
       'giây làm lại (chặng sửa lại của ticket thường cộng tổng thời gian của ticket sửa) kèm tỉ lệ trên phần làm, trung vị giây hook mỗi commit so với mục tiêu thời gian ticket ' +
-      '(ticketTargetSeconds của repo, mặc định 180; kèm gợi ý bật repo.lightCommitGate khi dài hơn mục tiêu mà repo chưa khai) và phần review cả lô chia đều cho ticket; số nào chưa có thì "chưa có" (null). ' +
+      '(ticketTargetSeconds của repo, mặc định 180; chỉ in số, không còn quyết định gợi ý), tổng giây hook và tỉ lệ hook của lô (tổng giây hook chia tổng giây chặng thực hiện của ticket đã xong có thời gian, in phần trăm một chữ số thập phân; ' +
+      'khoá "rework.hook": hookSeconds, implementSeconds, hookRate), gợi ý bật repo.lightCommitGate khi tỉ lệ hook từ 0,20 trở lên (tính cả đúng 0,20) mà repo chưa khai (suggestLightGate), và phần review cả lô chia đều cho ticket; số nào chưa có thì "chưa có" (null). ' +
+      'Thêm khoá "heavy" (cùng cấp "summary") và một dòng "Lệnh nặng của lô" ở bản chữ: hookCommits (số commit đi qua hook nặng: tổng số commit đã ghi khi repo có hook, repo.hookChecks không trống và cờ cổng nhẹ tắt; 0 khi cờ bật hoặc hook không có lệnh nặng), ' +
+      'agentTestRuns và agentTypecheckRuns (số lần agent chạy lệnh test và typecheck), fullChecks (số lượt kiểm đầy đủ), hookSeconds và hookRate; số chưa có là null ("chưa có"), không phải 0. ' +
       'Thêm khoá "notes" (danh sách { ticket, note }) và dòng "Ghi chú đáng thành ticket" cuối bản chữ: các ghi chú "để sau" ghi bằng ghi-chu-sau, theo số ticket; lô không có ghi chú thì ghi "không có" (danh sách rỗng). ' +
       'Lô có lỗi thì thoát 1 (giới hạn tiêu chí lấy như lệnh-con kiem).',
     options: { ...LIMIT_OPTIONS, dich: { type: 'string' } },
@@ -1185,6 +1196,12 @@ const COMMANDS = {
         lightCommitGate: reworkConfig.lightCommitGate,
         reviews: marks?.reviews ?? [],
       });
+      const heavy = aggregateHeavy(entries, {
+        commitHook: reworkConfig.commitHook,
+        hookChecks: reworkConfig.hookChecks,
+        lightCommitGate: reworkConfig.lightCommitGate,
+        marks,
+      });
       const charSessions = summarizeSessions(readCharLog(dir));
       return {
         exitCode: 0,
@@ -1204,6 +1221,7 @@ const COMMANDS = {
           batch: batchSummary,
           turns,
           rework,
+          heavy,
           notes,
           marks,
           ...(marksError ? { marksError } : {}),
@@ -1214,6 +1232,7 @@ const COMMANDS = {
           formatBatchSummary(batchSummary),
           formatTurnsSummary(turns),
           formatReworkSummary(rework),
+          formatHeavySummary(heavy),
           formatBatchNotes(notes),
           ...formatCharSessions(charSessions),
           ...(marksError ? [`Tệp mốc lô không đọc được, bỏ qua mốc: ${marksError}`] : []),
@@ -1310,7 +1329,8 @@ const COMMANDS = {
     usage: `ghi-luot <thư-mục-lô> --ticket N ${TURN_FIELDS.map(([, option]) => `[--${option} N]`).join(' ')} [--json]`,
     description:
       `Ghi số đo của MỘT lượt agent (thực hiện, sửa lại hay review) của một ticket vào tệp số đo ${TIMELINE_FILE}: --goi-cong-cu (số lượt gọi công cụ), ` +
-      '--token (số token, lấy từ phần thống kê công cụ gọi agent con trả về), --commit (số lần commit) và --giay-hook (thời gian hook, giây, lấy từ báo cáo của agent). ' +
+      '--token (số token, lấy từ phần thống kê công cụ gọi agent con trả về), --commit (số lần commit), --giay-hook (thời gian hook, giây, lấy từ báo cáo của agent), ' +
+      '--lan-test và --lan-typecheck (số lần agent chạy lệnh test và typecheck, lấy từ khoá "testRuns" và "typecheckRuns" của lệnh-con nhan-bao-cao; tệp ticket cũ chỉ có bốn số đầu vẫn đọc được, hai số mới là "chưa có"). ' +
       'Mỗi số tuỳ chọn, là số nguyên không âm (in và cộng không làm tròn, token hàng triệu được); phải truyền ít nhất một số. Các lượt cộng dồn trong tệp số đo; ' +
       'số nào không có lần ghi nào vẫn là "chưa có", không phải 0. Không xem đồng hồ. Lệnh ghi kết quả (ghi) tự lấy tổng bốn số vào mục kết quả và ' +
       'tong-hop in trung vị và tổng của từng số trên các ticket có số. LƯU Ý: gọi hai lần là cộng hai lần như hai lượt, nên người chạy lô phải gọi ĐÚNG MỘT LẦN cho mỗi lượt ' +
@@ -1359,6 +1379,7 @@ const COMMANDS = {
     description:
       `Nhận báo cáo của agent từ tệp ${REPORT_DIR}/<NN>-<dạng>.md (review cả lô: ${REPORT_DIR}/lo-review.md) trong thư mục lô: in tóm tắt tối đa 10 dòng (dòng kết luận, đường dẫn tệp, các dòng lỗi hay điểm cần hành động) ` +
       `và ghi dấu vân tay của báo cáo vào ${REPORT_LEDGER_FILE}. Gọi lại khi tệp không đổi: in đúng một dòng "đã nhận từ trước, bỏ qua", JSON có "duplicate": true, thoát 0. ` +
+      'Báo cáo có dòng "Lệnh nặng đã chạy: test <N> lần, typecheck <M> lần" thì dòng đó vào tóm tắt và hai số nằm ở khoá "testRuns" và "typecheckRuns" của JSON (người điều phối chuyển cho ghi-luot --lan-test và --lan-typecheck); thiếu dòng hay sai dạng thì hai số là null ("chưa có"). ' +
       'Tệp đã đổi (lượt sửa lại ghi đè) là báo cáo mới. Không có dòng kết luận đọc được thì in 10 dòng đầu của tệp kèm một dòng cảnh báo. ' +
       'Chưa có tệp báo cáo hay tệp rỗng thì thoát 1, không ghi nhận. Số ticket hay dạng giao sai (ký tự lạ) hay tệp ghi nhận hỏng thì thoát 2, không ghi đè.',
     options: { ticket: { type: 'string' }, dang: { type: 'string' }, 'review-lo': { type: 'boolean', default: false } },
@@ -1394,7 +1415,7 @@ const COMMANDS = {
       fs.renameSync(tmp, ledgerFile);
       return {
         exitCode: 0,
-        json: { ok: true, dir, file, key: name.key, duplicate: false, fingerprint, conclusion: summary.conclusion, summary: summary.lines },
+        json: { ok: true, dir, file, key: name.key, duplicate: false, fingerprint, conclusion: summary.conclusion, summary: summary.lines, testRuns: summary.heavy.test, typecheckRuns: summary.heavy.typecheck },
         text: summary.lines.join('\n'),
       };
     },

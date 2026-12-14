@@ -71,7 +71,7 @@ const EXPECTED = [
   `${R}tf-lo.mjs" tong-hop "<lô>" --json`,
   // Ticket 12: kiểm sự kiện, số đo lượt, lỗi lặp và sổ sự kiện.
   `${R}tf-lo.mjs" kiem-su-kien "<lô>/<tệp>" --repo "<worktree-lô>"`,
-  `${R}tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>`,
+  `${R}tf-lo.mjs" ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số> --lan-test <số> --lan-typecheck <số>`,
   `${R}tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dau "<đoạn đầu ra lỗi nguyên văn>"`,
   `${R}tf-lo.mjs" phat-hien-ket "<lô>" --ticket <NN> --dang bao-cao --dau "<nội dung báo cáo gửi lại>"`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<dấu lỗi lặp và ticket cần người xem>"`,

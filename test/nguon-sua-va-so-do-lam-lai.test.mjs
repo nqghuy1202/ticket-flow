@@ -264,8 +264,8 @@ test('tong-hop: trung vị hook mỗi commit 256 vượt mục tiêu 180, repo c
   assert.match(text, /Gợi ý: bật cổng commit nhẹ/);
 });
 
-test('tong-hop: trung vị 100 giây không có gợi ý', (t) => {
-  const dir = makeDir(t, [hookTicket('01', 'commit 1, giây hook 100')]);
+test('tong-hop: trung vị 100 giây và hook 10% thời gian thực hiện không có gợi ý', (t) => {
+  const dir = makeDir(t, [ticket('01', { result: '- Thời gian (giây): thực hiện 1000, tổng 1000\n- Số đo lượt agent: commit 1, giây hook 100' })]);
   const out = summary(dir);
   assert.equal(out.rework.hook.medianPerCommit, 100);
   assert.equal(out.rework.hook.overTarget, false);

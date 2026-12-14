@@ -171,7 +171,7 @@ Khi `repo.docCoupling` bật và `repo.docUpdateTiming` là `cuoi-lo` (báo cáo
    node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" nhan-bao-cao "<lô>" --ticket <NN> --dang <dạng>
    ```
 
-   Rồi ghi số đo của lượt đúng MỘT lần (`ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số>`, số nào không có thì bỏ tuỳ chọn); báo cáo có lỗi hook hay lỗi test thì ghi dấu bằng `phat-hien-ket`.
+   Rồi ghi số đo của lượt đúng MỘT lần (`ghi-luot "<lô>" --ticket <NN> --goi-cong-cu <số> --token <số> --commit <số> --giay-hook <số> --lan-test <số> --lan-typecheck <số>`, số nào không có thì bỏ tuỳ chọn; hai số cuối lấy từ khoá `testRuns` và `typecheckRuns` của `nhan-bao-cao --json`); báo cáo có lỗi hook hay lỗi test thì ghi dấu bằng `phat-hien-ket`.
 2. Nộp ticket bằng MỘT lệnh (thư mục lô đang ở nhánh lô và sạch). Lô review từng ticket thì lần đầu thêm `--chi-kiem` (chỉ kiểm, không gộp), gộp ở lần nộp thứ hai sau khi review đạt:
 
    ```sh
@@ -232,7 +232,7 @@ Khi frontier báo `done`, không còn agent nào chạy và vòng tự thử đ�
 
 1. Mỗi ticket một dòng (số, tiêu đề, trạng thái, số lần sửa, model) từ `kiem "<lô>" --json` và `frontier "<lô>" --json` (khoá `summary`).
 2. Kết quả lượt kiểm đầy đủ cuối (lệnh đã chạy, ticket nó phủ; lô không có lệnh kiểm thì ghi "không có lượt kiểm đầy đủ"), cách review đã dùng, kết quả vòng tự thử từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" bao-cao-thu "<lô>" --json`, và việc ngoài mục tiêu đã ghi.
-3. Số đo của lô từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json` (so với đích của lô; giá trị `null` ghi "chưa có", không đọc thành 0).
+3. Số đo của lô từ `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" tong-hop "<lô>" --json` (so với đích của lô; giá trị `null` ghi "chưa có", không đọc thành 0), kèm khối `heavy` (lệnh nặng: commit qua hook nặng, lần agent chạy test và typecheck, lượt kiểm đầy đủ, tổng giây hook và tỉ lệ hook) và dòng gợi ý cổng nhẹ nếu có, lấy nguyên từ công cụ.
 4. Dọn thư mục lô bằng `git worktree remove "<worktree-lô>"` (không `--force`) CHỈ khi mọi ticket đã gộp; còn ticket hỏng, bị chặn hay cần người thì giữ thư mục lô và nhánh ticket của chúng. Nhánh lô `lo/<f>` luôn giữ.
 5. Nhắc: nhánh đích chưa bị đụng, chưa push gì; gộp nhánh lô vào nhánh đích và push là quyết định của người dùng.
 6. Dòng cuối: `Bước tiếp theo: /ticket-flow:review <thư mục lô>`.

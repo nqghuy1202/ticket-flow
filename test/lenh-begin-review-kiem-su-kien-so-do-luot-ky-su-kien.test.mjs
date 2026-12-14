@@ -166,7 +166,7 @@ test('lệnh ghi-luot trong lời lệnh chạy thật và cộng dồn hai lư�
   assert.equal(sh(turn2, env.repo).status, 0);
   const r = sh(`${R} giay-chang "${env.lot}" --ticket 01 --json`, env.repo);
   assert.equal(r.status, 0, r.out);
-  assert.deepEqual(JSON.parse(r.out).turns, { toolCalls: 150, tokens: 150, commits: 150, hookSeconds: 150 });
+  assert.deepEqual(JSON.parse(r.out).turns, { toolCalls: 150, tokens: 150, commits: 150, hookSeconds: 150, testRuns: 150, typecheckRuns: 150 });
 });
 
 // ---------- Tiêu chí 3: lỗi lặp ----------
@@ -316,7 +316,7 @@ test('mọi lệnh mới của lệnh xem kết quả chạy thật: các khoá 
 
   const [chang] = run('giay-chang');
   const turnsJson = JSON.parse(must(chang));
-  assert.deepEqual(turnsJson.turns, { toolCalls: 12, tokens: 3456, commits: 1, hookSeconds: 20 });
+  assert.deepEqual(turnsJson.turns, { toolCalls: 12, tokens: 3456, commits: 1, hookSeconds: 20, testRuns: null, typecheckRuns: null });
   assert.equal(typeof turnsJson.stuck.nudges, 'number');
   assert.equal(typeof turnsJson.stuck.flags, 'number');
   assert.ok(turnsJson.stuck.nudges >= 1 && turnsJson.stuck.flags >= 1, JSON.stringify(turnsJson.stuck));

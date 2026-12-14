@@ -71,21 +71,22 @@ test('bước gợi ý cổng nhẹ: chạy tong-hop trên lô gần nhất khi 
   assert.match(hint, /chỉ khi `repo\.commitHook` bật/);
   assert.match(hint, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" tong-hop <thư mục lô gần nhất>/);
   assert.match(hint, /đúng hai con số/);
-  assert.match(hint, /ticketTargetSeconds/);
+  assert.match(hint, /dòng "Hook của lô": tổng giây hook và phần trăm/);
+  assert.match(hint, /từ 20% trở lên/);
   assert.match(hint, /Không có lô nào[^.]*thì hỏi như thường/);
 
   // Câu chữ lời lệnh trích từ đầu ra của công cụ: dòng gợi ý và dòng "Hook mỗi commit" có thật.
   const rework = aggregateRework(
     [
-      { status: 'dat', number: 1, metrics: { timing: { total: 100 } }, turns: { hookSeconds: 600, commits: 2 } },
+      { status: 'dat', number: 1, metrics: { timing: { total: 100, implement: 100 } }, turns: { hookSeconds: 600, commits: 2 } },
     ],
     { targetSeconds: 180, lightCommitGate: false },
   );
   const printed = formatReworkSummary(rework);
   assert.match(printed, /Gợi ý: bật cổng commit nhẹ \(repo\.lightCommitGate\)/);
-  assert.match(printed, /Hook mỗi commit: trung vị 300 giây, mục tiêu ticket 180 giây/);
+  assert.match(printed, /Hook của lô: tổng 600 giây, 600,0% thời gian thực hiện\./);
   assert.ok(hint.includes('Gợi ý: bật cổng commit nhẹ (repo.lightCommitGate)'), 'lời lệnh trích sai dòng gợi ý');
-  assert.ok(hint.includes('"Hook mỗi commit"'), 'lời lệnh trích sai dòng hook mỗi commit');
+  assert.ok(hint.includes('"Hook của lô"'), 'lời lệnh trích sai dòng hook của lô');
 });
 
 // ---------- Tiêu chí 5: thời điểm kiểm đầy đủ theo nghĩa mới, mặc định 180 giây gồm thực hiện và review ----------
