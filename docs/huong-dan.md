@@ -61,6 +61,9 @@ Các trường của `.claude/ticket-flow.json`:
 | `submitTestCommand` | Lệnh chạy test theo danh sách tệp, để kiểm khi nộp: công cụ nối các tệp test kê trong kế hoạch và vùng ảnh hưởng của ticket vào sau lệnh (dạng danh sách tham số, không qua shell), vd `node --test`. Trống thì bỏ phần này và kết quả nộp ghi "không kiểm khi nộp". | trống |
 | `submitLintCommand` | Lệnh lint theo danh sách tệp, để kiểm khi nộp: công cụ nối các tệp ticket đã sửa vào sau lệnh, vd `npx eslint`. Trống thì bỏ phần này. | trống |
 | `generatedFilePatterns` | Danh sách mẫu tên tệp do hook hay công cụ sinh ra (vd `["*.tsbuildinfo", "dist/"]`). Worktree của ticket chỉ bẩn vì các tệp này thì lệnh nộp trả chúng về như cũ rồi kiểm tiếp; tệp bẩn khác vẫn bị từ chối. | `[]` |
+| `maxTickets` | Số ticket tối đa của một lô (số nguyên dương). | 8 |
+| `cleanBreakEvery` | Khoảng ticket đạt giữa hai mốc nghỉ sạch (số nguyên dương). | 5 |
+| `cleanBreakMode` | Chế độ mốc nghỉ: `nhac` (chỉ nhắc rồi chạy tiếp) hoặc `dung` (dừng hẳn ở điểm an toàn). | `nhac` |
 | `batchTargetSeconds` | Đích thời gian của cả lô, giây (số nguyên dương). Chỉ để soi; lệnh xem kết quả so thời gian lô với số này. | 600 |
 | `batchReviewThreshold` | Ngưỡng review cả lô, tính bằng số ticket cho agent (số nguyên dương): không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket (mục "Hai cách review"). | 3 |
 | `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc. | 1 |

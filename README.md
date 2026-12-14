@@ -94,6 +94,9 @@ Các trường cấu hình mới hoặc đổi trong `.claude/ticket-flow.json`:
 | `generatedFilePatterns` | Mẫu tên tệp do hook hay công cụ sinh ra, được trả về như cũ khi nộp | `[]` |
 | `ticketTargetSeconds` | Mục tiêu thời gian mỗi ticket, giây, gồm cả review (đổi từ 600 xuống 180) | 180 |
 | `fullCheckTiming` | Thời điểm kiểm đầy đủ: `moi-dot` (sau mỗi lần gộp) hoặc `cuoi-lo` (một lần khi mọi ticket đã gộp); có tác dụng trở lại | `moi-dot` |
+| `maxTickets` | Số ticket tối đa của một lô (số nguyên dương) | 8 |
+| `cleanBreakEvery` | Khoảng ticket đạt giữa hai mốc nghỉ sạch (số nguyên dương) | 5 |
+| `cleanBreakMode` | Chế độ mốc nghỉ: `nhac` (chỉ nhắc rồi chạy tiếp) hoặc `dung` (dừng hẳn ở điểm an toàn) | `nhac` |
 
 Bảng đầy đủ mọi trường ở [hướng dẫn](docs/huong-dan.md).
 
@@ -259,6 +262,9 @@ New or changed fields in `.claude/ticket-flow.json`:
 | `generatedFilePatterns` | File name patterns produced by hooks or tools, restored when submitting | `[]` |
 | `ticketTargetSeconds` | Per-ticket time target in seconds, including review (changed from 600 to 180) | 180 |
 | `fullCheckTiming` | When the full check runs: `moi-dot` (after every merge) or `cuoi-lo` (once, when every ticket is merged); effective again | `moi-dot` |
+| `maxTickets` | Maximum number of tickets in one batch (positive integer) | 8 |
+| `cleanBreakEvery` | Number of passed tickets between two clean breaks (positive integer) | 5 |
+| `cleanBreakMode` | Clean break mode: `nhac` (only remind, keep going) or `dung` (stop at a safe point) | `nhac` |
 
 ## A two-feature batch in 10 minutes (0.7.0)
 
