@@ -82,7 +82,7 @@ Mục này do gói ticket-flow thêm vào; phần trên là bản gốc, chỉ s
 - Thay đổi so với bản gốc:
   - Câu gốc bảo người dùng chạy lệnh thiết lập của kho gốc khi chưa có tracker được thay bằng câu trỏ tới hai tệp đi kèm và cấu hình ticket-flow.
   - Thêm hai tệp [issue-tracker-local.md](issue-tracker-local.md) và [triage-labels.md](triage-labels.md), lấy từ skill thiết lập của cùng kho, cùng commit (thay đổi của chúng ghi ở cuối từng tệp).
-  - Thêm mục này.
+  - Thêm mục này, gồm luật lấy mục "Problem Statement" và "Out of Scope" từ thẻ mục tiêu, và luật mỗi user story thuộc ít nhất một dòng mục tiêu.
 
 Khi chạy trong gói ticket-flow:
 
@@ -90,5 +90,7 @@ Khi chạy trong gói ticket-flow:
 - Tracker là markdown cục bộ theo hai tệp đi kèm; không cần chạy skill thiết lập của kho gốc. Spec ghi ở `<thư mục làm việc>/<tính-năng>/spec.md`; thư mục làm việc mặc định là `.scratch/`.
 - Hội thoại bằng ngôn ngữ hội thoại; nội dung spec viết bằng ngôn ngữ tài liệu, giữ nguyên các tiêu đề mục của mẫu.
 - "Domain glossary" là tệp thuật ngữ, "ADRs" là thư mục ADR trong cấu hình; dự án không có thì bỏ qua.
+- Ràng buộc viết spec và ticket lấy bằng lệnh `node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" rang-buoc-viet-ticket .` chạy ở gốc repo đích (theo cấu hình của repo), không dựa vào danh sách chép tay.
+- Thẻ mục tiêu: đọc `<thư mục làm việc>/<tính-năng>/muc-tieu.md` (thẻ đã duyệt, không sửa). Mục "Problem Statement" lấy từ mục "Vấn đề cần giải quyết" của thẻ và mục "Out of Scope" lấy từ mục "Ngoài phạm vi" của thẻ; không viết lại cho khác ý. Mỗi user story thuộc ít nhất một dòng mục tiêu của thẻ (ghi mã M1, M2… trong câu); story không thuộc dòng nào thì bỏ.
 - Không tự commit, push hay deploy.
 - Quy tắc trong tệp hướng dẫn của repo đích (ví dụ `CLAUDE.md`, `AGENTS.md`) luôn thắng nội dung skill này.

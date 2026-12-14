@@ -22,6 +22,7 @@ import { branchExists, checkTicketNames, ensureTicketWorktree, ticketLocation } 
 import { changedFiles, currentBranch, dirtyEntries, dirtyLines, isAncestor, mergeTicketBranch, newCommitCount, restoreEntry } from '../lib/deps/ticket-submit.mjs';
 import { matchesAny, runSubmitChecks } from '../lib/deps/submit-check.mjs';
 import { formatNextCheck, greenCoverage, nextCheck } from '../lib/tickets/kiem-sau-gop.mjs';
+import { formatConstraints, writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 import {
   ASSIGNMENT_FORMS,
   FAILURE_KIND_NAMES,
@@ -749,6 +750,22 @@ const COMMANDS = {
         json: { ok: true, file, approval, codes: card.codes, written: !unchanged },
         text: `${unchanged ? 'Thẻ đã duyệt từ trước, giữ nguyên' : 'Đã ghi dấu duyệt'}: ${approval} (mục tiêu ${card.codes.join(', ')})`,
       };
+    },
+  },
+  'rang-buoc-viet-ticket': {
+    usage: 'rang-buoc-viet-ticket <thư-mục-repo> [--json]',
+    description:
+      'Chỉ đọc. In các ràng buộc viết spec và ticket theo cấu hình của repo (thư mục repo là tham số): danh sách đánh số, có lệnh test, thư mục làm việc, ' +
+      'mức gợi ý số tiêu chí (`maxCriteria`), ngưỡng số ticket của một lô (`maxTickets`) và dòng phục vụ; ràng buộc về tài liệu ghép chỉ có khi `repo.docCoupling` bật, ' +
+      'ràng buộc về hook commit chỉ có khi `repo.commitHook` bật. Repo chưa có cấu hình thì thoát 1 kèm lời bảo chạy /ticket-flow:setup. JSON: "constraints" (n, text).',
+    options: {},
+    run({ target: dir }) {
+      const config = readRepoConfig(dir, { repo: dir });
+      if (config === null) {
+        return { exitCode: 1, json: { ok: false, dir, error: 'repo chưa có cấu hình' }, text: `Repo chưa có cấu hình ticket-flow (không thấy ${CONFIG_FILE} trong ${dir}).\nChạy lệnh /ticket-flow:setup để tạo.` };
+      }
+      const constraints = writingConstraints(config);
+      return { exitCode: 0, json: { ok: true, dir, constraints }, text: formatConstraints(constraints) };
     },
   },
   'kiem-su-kien': {

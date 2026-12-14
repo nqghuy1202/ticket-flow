@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
+import { writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
 const ctx = createContext(PACKAGE_ROOT);
@@ -178,11 +180,19 @@ test('danh sách thay đổi so với bản gốc có dòng cho lần sửa này
 
 // ---------- Tiêu chí 3: lệnh suy nghĩ ----------
 
-const step4 = start.slice(start.indexOf('## Bước 4:'), start.indexOf('## Bước 5:'));
-const items = new Map([...step4.matchAll(/^(\d+)\. (.*)$/gm)].map((m) => [Number(m[1]), m[2]]));
+// Danh sách ràng buộc nay do `tf-lo rang-buoc-viet-ticket` in (lời lệnh chỉ gọi lệnh đó); bật cả hai cờ để có đủ số thứ tự cũ.
+const items = new Map(
+  writingConstraints({ ...DEFAULTS, repo: { ...DEFAULTS.repo, docCoupling: true, commitHook: true } }).map((c) => [c.n, c.text]),
+);
 
-test('bước 4 giữ nguyên 16 ràng buộc cũ và thêm ràng buộc 17 tới 20 nối tiếp, không nhảy số', () => {
-  assert.deepEqual([...items.keys()], Array.from({ length: 20 }, (_, i) => i + 1));
+test('bước 4 của lệnh gọi lệnh in ràng buộc thay cho danh sách chép tay', () => {
+  const step4 = start.slice(start.indexOf('## Bước 4:'), start.indexOf('## Bước 5:'));
+  assert.match(step4, /bin\/tf-lo\.mjs" rang-buoc-viet-ticket \./);
+  assert.doesNotMatch(step4, /^\d+\. /m);
+});
+
+test('danh sách ràng buộc giữ nguyên 16 ràng buộc cũ và thêm ràng buộc 17 tới 20 nối tiếp, không nhảy số', () => {
+  assert.deepEqual([...items.keys()].slice(0, 20), Array.from({ length: 20 }, (_, i) => i + 1));
   assert.match(items.get(1), /^Ticket là lát cắt dọc tự kiểm được/);
   assert.match(items.get(9), /^Mỗi ticket khai loại việc/);
   assert.match(items.get(16), /^Đường nhanh: một ticket duy nhất/);
@@ -194,9 +204,7 @@ test('bước 4 giữ nguyên 16 ràng buộc cũ và thêm ràng buộc 17 tớ
 
 test('ràng buộc 5 nới ngoại lệ ghi đường dẫn cho kế hoạch thực hiện và vùng ảnh hưởng ngoài sự kiện đã kiểm', () => {
   const five = items.get(5);
-  assert.match(five, /"Sự kiện đã kiểm" \(ràng buộc 9\)/);
-  assert.match(five, /"Kế hoạch thực hiện" \(ràng buộc 17\)/);
-  assert.match(five, /"Vùng ảnh hưởng" \(ràng buộc 18\)/);
+  assert.match(five, /"Sự kiện đã kiểm", "Kế hoạch thực hiện" và "Vùng ảnh hưởng"/);
 });
 
 test('ràng buộc mới nêu nội dung của kế hoạch, vùng ảnh hưởng (kèm cách tìm), mẫu thật và nguồn sửa', () => {

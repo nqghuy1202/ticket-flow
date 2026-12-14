@@ -10,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { checkFixture } from '../lib/check/fixture.mjs';
+import { DEFAULTS } from '../lib/config/index.mjs';
+import { writingConstraints } from '../lib/tickets/rang-buoc.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
 const ctx = createContext(PACKAGE_ROOT);
@@ -241,9 +243,8 @@ test('skill nêu ngoại lệ đường dẫn chỉ cho mục "Sự kiện đã 
 });
 
 test('lệnh /start nêu ngoại lệ ghi đường dẫn chỉ cho mục "Sự kiện đã kiểm" và ghi các luật mới vào ràng buộc', () => {
-  const { body } = parseFrontmatter(start);
-  const step4 = body.slice(body.indexOf('## Bước 4'), body.indexOf('## Bước 5'));
-  const items = step4.split('\n').filter((l) => /^\d+\. /.test(l));
+  // Danh sách ràng buộc do `tf-lo rang-buoc-viet-ticket` in; bật cả hai cờ để số thứ tự giống danh sách cũ.
+  const items = writingConstraints({ ...DEFAULTS, repo: { ...DEFAULTS.repo, docCoupling: true, commitHook: true } }).map((c) => `${c.n}. ${c.text}`);
   const rule = (n) => items.find((l) => l.startsWith(`${n}. `));
   assert.match(rule(5), /không ghi đường dẫn tệp hay đoạn code/);
   assert.match(rule(5), /Ngoại lệ duy nhất: ba mục của ticket được ghi đường dẫn tệp và tên ký hiệu.*"Sự kiện đã kiểm"/);
