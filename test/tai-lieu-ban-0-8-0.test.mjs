@@ -96,7 +96,8 @@ test('ví dụ ticket trong hướng dẫn qua lệnh kiểm lô: không lỗi, 
   const r = kiem(exampleTicket());
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.json.errors, []);
-  assert.deepEqual(r.json.warnings, []);
+  // Lô tạm không có thẻ mục tiêu: cảnh báo riêng của thẻ không thuộc phép thử này.
+  assert.deepEqual(r.json.warnings.filter((w) => w.code !== 'khong-co-the'), []);
   const t = r.json.tickets[0];
   assert.equal(t.fixSource, 'ghi-chu-review');
   assert.ok(t.plan && t.plan.commit && t.plan.edits.length > 0 && t.plan.creates.length > 0 && t.plan.tests.length > 0, 'kế hoạch đủ tệp sửa, tệp tạo mới, test, commit');
