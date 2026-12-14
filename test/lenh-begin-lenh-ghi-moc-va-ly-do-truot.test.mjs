@@ -13,12 +13,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
 import { readExtraMetrics, readFailureReasons, readMetrics } from '../lib/tickets/index.mjs';
-import { readSplit } from '../lib/check/tep-tach.mjs';
+import { readSplit, readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 // Bốn tình huống ít gặp nằm ở tệp tách; ALL là lời chính cộng bốn tệp đó (để canh lệnh và chữ ở mọi nơi).
 const SPLIT = readSplit(ctx);
 const ALL = [TEXT, ...Object.values(SPLIT)].join('\n');

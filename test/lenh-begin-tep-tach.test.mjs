@@ -64,7 +64,7 @@ function broken(text, from, to = '') {
 }
 
 test('bốn tệp tách có thật, nằm ngoài thư mục lệnh nên nền tảng không nhận thành lệnh, và nằm trong tập tệp mà bộ kiểm duyệt', () => {
-  assert.equal(SPLIT_SCENARIOS.length, 4);
+  assert.equal(SPLIT_SCENARIOS.length, 13, 'bốn tệp tình huống và chín tệp phần dài của lời chính');
   for (const s of SPLIT_SCENARIOS) {
     assert.ok(ctx.exists(s.file), `thiếu ${s.file}`);
     assert.ok(ctx.files.includes(s.file), `bộ kiểm không duyệt ${s.file}`);
@@ -117,6 +117,15 @@ test('nội dung đã chuyển hẳn sang tệp tách, không còn nằm hai nơ
     taiLieuGhep: 'Làm lại khi cần: lượt kiểm đầy đủ đỏ rồi bản sửa của ticket gây lỗi gộp lại',
     treoTamDung: 'Hỏi lại đúng một lần cho mỗi lần im lặng',
     chayLai: 'ghi bằng `ghi-truot` với loại đã biết và lý do "không rõ (phiên trước bị ngắt)"',
+    soDoMocLo: 'Không agent nào bị dừng vì vượt mục tiêu',
+    suKienSoDoLuot: 'Công cụ trả một trong ba câu',
+    thoiDiemKiem: '"không tìm ra thủ phạm trong nhóm"',
+    nhanhChung: 'Hai câu hỏi một lần cho chủ dự án, TRƯỚC khi giao ticket đầu tiên',
+    vongDieuPhoi: 'Ticket bị giữ không hỏng và không bị chặn',
+    loiGiaoViec: 'Thấy ticket thiếu hay sai thì DỪNG ticket đó',
+    nopTicket: 'Xử lý từng kết quả (mã thoát',
+    reviewKiemDayDu: 'Quy tắc chạy test của agent review',
+    suaLaiTongKet: 'Ticket hỏng vì `kiem-dot-gop` vẫn còn code trên nhánh lô',
   };
   for (const s of SPLIT_SCENARIOS) {
     assert.ok(SPLIT[s.key].includes(samples[s.key]), `${s.file} thiếu ý riêng: ${samples[s.key]}`);
@@ -178,6 +187,7 @@ function fill(command, lot) {
     '<hoạt-động-gần-nhất>': '1000',
     '<silentSeconds>': '700',
     '<tài liệu>': 'docs/a.md',
+    '<một dòng, tối đa 200 ký tự>': 'lỗi có sẵn ở trang duyệt',
   };
   // Mỗi `--agent` một tên khác nhau (lệnh `treo` từ chối hai agent trùng tên).
   const names = ['ticket-01', 'review-02', 'ticket-03'];
@@ -202,7 +212,8 @@ function failingCommands(texts, lot, cwd) {
 
 test('mọi lệnh gọi công cụ ghi trong bốn tệp tách lấy ra và chạy thật trên lô tạm, thoát 0', (t) => {
   const { repo, lot } = makeRepo(t);
-  const texts = SPLIT_SCENARIOS.map((s) => SPLIT[s.key]);
+  const four = SPLIT_SCENARIOS.slice(0, 4);
+  const texts = four.map((s) => SPLIT[s.key]);
   // Có đủ các lệnh đặc trưng của từng tình huống để phép thử có nghĩa.
   const expected = {
     vongTuThu: ['kich-ban', 'ghi-thu', 'bao-cao-thu', 'gioi-han-sua', 'kiem', 'thu-xong'],
@@ -210,7 +221,7 @@ test('mọi lệnh gọi công cụ ghi trong bốn tệp tách lấy ra và ch�
     treoTamDung: ['treo', 'ghi-treo', 'tam-dung', 'chay-tiep'],
     chayLai: ['giay-chang'],
   };
-  for (const s of SPLIT_SCENARIOS) {
+  for (const s of four) {
     const subs = new Set(toolCommands(SPLIT[s.key]).map((c) => /bin\/tf-lo\.mjs" ([a-z-]+)/.exec(c)?.[1]));
     for (const sub of expected[s.key]) assert.ok(subs.has(sub), `${s.file} không còn lệnh ${sub}`);
   }

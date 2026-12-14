@@ -6,7 +6,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../lib/check/index.mjs';
+import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { MARKS_FILE, STALE_LOT_ANSWERS, needsTestEnvQuestion, parseMarks, staleLotFlag, updateMarks } from '../lib/tickets/index.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
@@ -310,7 +311,7 @@ test('trợ giúp của công cụ liệt kê ghi-tra-loi-nhanh-lo-cu', () => {
 });
 
 test('lời lệnh chạy lô gọi ghi-tra-loi-nhanh-lo-cu sau câu hỏi, bỏ câu chỉ nhớ trong phiên; tài liệu nêu lệnh con mới', () => {
-  const begin = fs.readFileSync(path.join(PACKAGE_ROOT, 'commands', 'begin.md'), 'utf8');
+  const begin = readMainWithSplits(createContext(PACKAGE_ROOT));
   assert.match(begin, /tf-lo\.mjs" ghi-tra-loi-nhanh-lo-cu "<lô>" --tra-loi <câu-trả-lời>/);
   assert.doesNotMatch(begin, /Không nhắc lại câu hỏi này trong cùng phiên/);
   const guide = fs.readFileSync(path.join(PACKAGE_ROOT, 'docs', 'huong-dan.md'), 'utf8');

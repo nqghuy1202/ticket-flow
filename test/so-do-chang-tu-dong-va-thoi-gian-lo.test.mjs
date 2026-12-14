@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../lib/check/index.mjs';
+import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { MARKS_FILE, TIMELINE_FILE } from '../lib/tickets/index.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'bin', 'tf-lo.mjs');
@@ -167,8 +168,9 @@ test('lô đã mở lại nhưng chưa xanh lần hai: khoảng nghỉ đang tre
 
 test('lời lệnh chạy lô, lời lệnh xem kết quả và hướng dẫn nói hai hành vi mới', () => {
   const read = (f) => fs.readFileSync(path.join(PACKAGE_ROOT, f), 'utf8');
-  assert.match(read('commands/begin.md'), /mo-chang --chang review` tự đóng/);
-  assert.match(read('commands/begin.md'), /khoảng nghỉ sau xanh/);
+  const begin = readMainWithSplits(createContext(PACKAGE_ROOT));
+  assert.match(begin, /mo-chang --chang review` tự đóng/);
+  assert.match(begin, /khoảng nghỉ sau xanh/);
   assert.match(read('commands/review.md'), /greenGapSeconds/);
   assert.match(read('docs/huong-dan.md'), /greenGapCount/);
   assert.match(read('docs/huong-dan.md'), /tự đóng, tại cùng giờ/);

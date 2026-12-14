@@ -35,3 +35,11 @@ Lô chạy bằng bản 0.6.0 (nhánh ticket đứng ngay trong thư mục lô, 
 
 - Ticket gộp tua nhanh: `<điểm-gộp>` là đầu nhánh ticket (`git -C "<worktree-lô>" rev-parse "ticket/<f>/<NN>"`), `<trước-điểm-gộp>` là điểm cắt của nó (dòng cuối reflog như trên). Nhánh ticket đã xoá thì lấy các commit của nhánh lô: thứ tự gộp là thứ tự của `git -C "<worktree-lô>" log --first-parent --format=%H "<đích>..lo/<f>"` từ dòng cuối lên, đối chiếu thông điệp commit của agent với từng ticket.
 - Ticket gộp bằng commit gộp (lô cũ): đọc từ `git -C "<worktree-lô>" log --merges --format="%H %P" "<đích>..lo/<f>"`, từ dòng cuối lên; `<điểm-gộp>` là cột đầu, `<trước-điểm-gộp>` là cột thứ hai (cha thứ nhất), và nhánh ticket là cột thứ ba (cha thứ hai); thứ tự gộp là thứ tự các dòng từ cuối lên.
+
+## Chạy tiếp sau mốc nghỉ sạch
+
+Người dùng xoá context theo đề nghị ở mốc nghỉ sạch (mục "Giữ context sạch" của lời chính) rồi gọi lại lệnh chạy lô với cùng thư mục lô: phiên mới KHÔNG dựa vào hội thoại cũ (đã mất) và đọc lại trạng thái từ công cụ, như một lô chạy lại:
+
+- Chạy `bat-dau-phien` ở bước 1 như mọi lần (mốc bắt đầu lô giữ nguyên) và hỏi `frontier "<lô>" --json`, `kiem-ke-tiep "<lô>" --repo "<gốc>" --json`, `giay-chang "<lô>" --ticket <NN> --json` để biết ticket nào đã `dat`, đang chạy, hay chờ lượt kiểm; không đoán từ trí nhớ, không hỏi lại người dùng điều công cụ trả lời được.
+- Mốc nghỉ đã ghi nhận bằng `ghi-moc-nghi` ở phiên trước nằm trong tệp mốc của lô nên không bị nhắc lại; hai câu hỏi một lần (bước 2 mục 6) đã có câu trả lời cũng không hỏi lại.
+- Agent còn chạy ở phiên trước (chế độ nhắc) hay đã báo xong mà chưa nhận: ticket nào có tệp báo cáo mà chưa nhận thì gọi `nhan-bao-cao` (báo cáo đã nhận từ trước thì lệnh tự báo trùng và bỏ qua), rồi làm tiếp như các mục trên của tệp này.

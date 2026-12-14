@@ -9,11 +9,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 const guide = ctx.read('docs/huong-dan.md');
 const readme = ctx.read('README.md');
 

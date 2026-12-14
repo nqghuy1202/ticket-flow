@@ -11,11 +11,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const MAIN = fm.body;
+// Lời chính thô (phần lõi) và lời chính mở rộng bằng các tệp tách của phần dài: lệnh công cụ nằm ở một trong hai chỗ.
+const MAIN_RAW = fm.body;
+const MAIN = readMainWithSplits(ctx);
 
 const R = 'node "${CLAUDE_PLUGIN_ROOT}/bin/';
 const EXPECTED = [
@@ -33,7 +36,7 @@ const EXPECTED = [
   `${R}tf-lo.mjs" ghi-tra-loi-moi-truong-thu "<lô>" --tra-loi <câu-trả-lời>`,
   `${R}tf-lo.mjs" ghi-tra-loi-nhanh-lo-cu "<lô>" --tra-loi <câu-trả-lời>`,
   `${R}tf-lo.mjs" ghi-chu-sau "<lô>" --ticket <NN> --ghi-chu "<ghi chú để sau, một dòng>"`,
-  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-ghi-chu --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ghi-chu "<ghi chú sửa ngay>"`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-ghi-chu --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ghi-chu "<ghi chú sửa ngay>" --ra-tep`,
   `${R}tf-lo.mjs" mo-cho "<lô>" --ticket <NN>`,
   `${R}tf-lo.mjs" dong-cho "<lô>" --ticket <NN>`,
   `${R}tf-lo.mjs" kiem "<lô>"`,
@@ -44,17 +47,22 @@ const EXPECTED = [
   `${R}tf-lo.mjs" frontier "<lô>" --json`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai bi-chan --ly-do "<reason>"`,
   // Luồng nhiều worktree: nhận ticket, nộp ticket, cách review, review cả lô, mốc lô xanh (hai lệnh nhận và nộp cần git thật, chạy ở lenh-begin-luong-nhieu-worktree.test.mjs).
-  `${R}tf-lo.mjs" nhan-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"`,
+  `${R}tf-lo.mjs" nhan-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>" --ra-tep`,
   `${R}tf-lo.mjs" nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>"`,
   `${R}tf-lo.mjs" nop-ticket "<lô>" --ticket <NN> --checkout-chinh "<gốc>" --thu-muc-lo "<worktree-lô>" --chi-kiem`,
   `${R}tf-lo.mjs" cach-review "<lô>" --json`,
-  `${R}tf-lo.mjs" giao-viec-lo "<lô>" --worktree "<worktree-lô>" --nhanh-lo "lo/<f>" --nhanh-dich "<đích>"`,
+  `${R}tf-lo.mjs" giao-viec-lo "<lô>" --worktree "<worktree-lô>" --nhanh-lo "lo/<f>" --nhanh-dich "<đích>" --ra-tep`,
   `${R}tf-lo.mjs" lo-xanh "<lô>"`,
   `${R}tf-lo.mjs" bat-dau-review-lo "<lô>"`,
   `${R}tf-lo.mjs" ket-thuc-review-lo "<lô>"`,
-  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
-  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>"`,
-  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>"`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang thuc-hien --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ra-tep`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ra-tep`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang review-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>" --ra-tep`,
+  `${R}tf-lo.mjs" giao-viec "<lô>/<tệp>" --dang sua-lai --worktree "<worktree>" --nhanh-lo "lo/<f>" --nhanh-ticket "ticket/<f>/<NN>" --ly-do-truot "<lý-do-trượt>" --ra-tep`,
+  // Giữ context sạch (ticket 07): nhận báo cáo bằng lệnh nhận báo cáo, việc ngoài mục tiêu và mốc nghỉ sạch.
+  `${R}tf-lo.mjs" nhan-bao-cao "<lô>" --ticket <NN> --dang <dạng>`,
+  `${R}tf-lo.mjs" ghi-ngoai-muc-tieu "<lô>" --nguon dieu-phoi --ticket <NN> --mo-ta "<một dòng, tối đa 200 ký tự>"`,
+  `${R}tf-lo.mjs" ghi-moc-nghi "<lô>" --repo "<gốc>" --json`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai can-nguoi --ly-do "<ticket thiếu hay sai ở đâu>"`,
   `${R}tf-lo.mjs" ghi "<lô>/<tệp>" --trang-thai dat --sua <số lần đã sửa> --test "<test liên quan agent đã chạy: kết quả>" --kiem-bang "<được kiểm bằng gì>" --review "<kết luận review hoặc lời ghi ở trên>" --model "thực hiện <model>; review <model>" --nhanh "ticket/<f>/<NN> → lo/<f>" --tich-het`,
   `${R}tf-lo.mjs" giay-chang "<lô>" --ticket <NN> --json`,
@@ -155,6 +163,7 @@ function fill(command, env) {
     ['<một dòng, tối đa 200 ký tự>', 'chạy npm test từ gốc'],
     ['<sự kiện sai nguyên văn>', 'chạy npm test từ gốc'],
     ['<một dòng lý do>', 'lệnh đã đổi'],
+    ['<dạng>', 'thuc-hien'],
   ];
   let out = command;
   for (const [k, v] of values) out = out.replaceAll(k, v);
@@ -180,6 +189,11 @@ function failingCommands(commands, t) {
   for (const cmd of commands) {
     const env = makeRepo(t);
     const full = fill(cmd, env);
+    // Lệnh nhận báo cáo cần tệp báo cáo agent đã ghi (đúng đường dẫn bao-cao/<NN>-<dạng>.md trong thư mục lô).
+    if (/ nhan-bao-cao /.test(cmd)) {
+      fs.mkdirSync(path.join(env.lot, 'bao-cao'), { recursive: true });
+      fs.writeFileSync(path.join(env.lot, 'bao-cao', '01-thuc-hien.md'), 'KẾT LUẬN: ĐẠT\nLỗi phải sửa:\n- không có\n');
+    }
     for (const p of preludes(cmd)) {
       const r = sh(fill(p, env), env.repo);
       assert.equal(r.status, 0, `tiền đề ${p}\n${r.out}`);
@@ -191,14 +205,14 @@ function failingCommands(commands, t) {
 }
 
 test('lời chính còn đủ mọi lệnh gọi công cụ đã có, không bỏ và không đổi lệnh nào', () => {
-  const found = toolCommands(MAIN);
+  const found = [...new Set([...toolCommands(MAIN_RAW), ...toolCommands(MAIN)])];
   for (const cmd of EXPECTED) assert.ok(found.includes(cmd), `lời chính mất lệnh: ${cmd}`);
   assert.deepEqual(found.filter((c) => !EXPECTED.includes(c)), [], 'lời chính có lệnh công cụ lạ so với danh sách đã khóa');
 });
 
 // Hai lệnh nhận ticket và nộp ticket cần repo git thật (nhánh lô, worktree): chạy thật ở lenh-begin-luong-nhieu-worktree.test.mjs.
 const needsGit = (c) => / (nhan-ticket|nop-ticket) /.test(c);
-const runnable = () => toolCommands(MAIN).filter((c) => !needsGit(c));
+const runnable = () => [...new Set([...toolCommands(MAIN_RAW), ...toolCommands(MAIN)])].filter((c) => !needsGit(c));
 
 test('mọi lệnh gọi công cụ trong lời chính lấy ra và chạy thật trên lô tạm, thoát 0', (t) => {
   assert.deepEqual(failingCommands(runnable(), t), []);

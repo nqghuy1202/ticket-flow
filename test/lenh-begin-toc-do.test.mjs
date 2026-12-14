@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { CODES } from '../lib/check/rules/quy-tac-giao-dien.mjs';
 import { FAILURE_KIND_NAMES, PHASE_NAMES, TIMELINE_PHASE_NAMES, readMetrics } from '../lib/tickets/index.mjs';
@@ -18,7 +19,7 @@ const FILE = 'commands/begin.md';
 
 const fm = parseFrontmatter(ctx.read(FILE));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
 function section(text, heading) {

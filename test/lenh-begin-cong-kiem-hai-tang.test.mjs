@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 import { FAILURE_KIND_NAMES, readExtraMetrics, readMetrics } from '../lib/tickets/index.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp. */
 function section(text, heading) {
@@ -148,7 +149,7 @@ test('lời giao việc cho agent thực hiện không còn dặn chạy lệnh 
 const FULL_CHECK = [
   { label: 'lượt theo thời điểm của cấu hình, trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', tests: [/Lượt kiểm đầy đủ: theo thời điểm của cấu hình/, /trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng của máy/] },
   { label: 'dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', tests: [/`fullCheckCommands` nếu không trống, trống thì `testCommand` rồi lệnh của `repo\.hookChecks` không trùng/] },
-  { label: 'chạy từng lệnh qua xep-hang trong thư mục lô', tests: [/`xep-hang`/, /cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" -- <lệnh> \[tham số…\]/] },
+  { label: 'chạy từng lệnh qua xep-hang trong thư mục lô', tests: [/`xep-hang`/, /cd "<worktree-lô>" && node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/tf-lo\.mjs" xep-hang --lo "<lô>" --nhat-ky "<lô>\/nhat-ky-kiem\.log" -- <lệnh> \[tham số…\]/] },
   { label: 'hỏi việc kiểm kế tiếp sau mỗi lần gộp, chạy nền không chặn ticket khác', tests: [/Gọi `kiem-ke-tiep` sau mỗi lần gộp xong và sau mỗi lượt kiểm kết thúc/, /chạy NỀN để người điều phối tiếp tục nhận, nộp và gộp ticket khác/] },
   { label: 'review cả lô chạy cùng lúc với lượt kiểm khi mọi ticket đã gộp', tests: [/giao agent review cả lô CÙNG LÚC với lượt kiểm khi mọi ticket đã gộp/] },
   { label: 'lô xong khi lượt cuối xanh', tests: [/Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh/] },
@@ -161,7 +162,7 @@ test('lệnh mô tả đúng một lượt kiểm đầy đủ cuối lô qua h�
   assertDetects(s5, FULL_CHECK, [
     ['lượt theo thời điểm của cấu hình, trên nhánh lô, trong thư mục lô, qua hàng đợi lệnh nặng', 'qua hàng đợi lệnh nặng của máy', 'trực tiếp'],
     ['dùng danh sách lệnh của lượt kiểm đầy đủ trong cấu hình, trống thì testCommand cộng lệnh kiểm của hook không trùng', '`fullCheckCommands` nếu không trống', 'chỉ `testCommand`'],
-    ['chạy từng lệnh qua xep-hang trong thư mục lô', ' xep-hang --lo "<lô>" -- <lệnh>', ' -- <lệnh>'],
+    ['chạy từng lệnh qua xep-hang trong thư mục lô', ' xep-hang --lo "<lô>" --nhat-ky "<lô>/nhat-ky-kiem.log" -- <lệnh>', ' -- <lệnh>'],
     ['hỏi việc kiểm kế tiếp sau mỗi lần gộp, chạy nền không chặn ticket khác', 'chạy NỀN để người điều phối tiếp tục nhận, nộp và gộp ticket khác', 'chặn mọi ticket khác'],
     ['review cả lô chạy cùng lúc với lượt kiểm khi mọi ticket đã gộp', 'CÙNG LÚC với lượt kiểm khi mọi ticket đã gộp', 'sau lượt kiểm'],
     ['lô xong khi lượt cuối xanh', 'Lô chỉ xong khi lượt kiểm đầy đủ cuối cùng xanh', 'Lô xong khi hết ticket'],
@@ -297,7 +298,7 @@ test('các lệnh git của việc truy lỗi chạy thật: kiểm điểm gộ
 // lenh-begin-giao-viec-do-cong-cu-sinh.test.mjs (test "ý cũ về hook và kiểm"). Ở văn bản lệnh còn lại ý cuối: dòng Test đã chạy.
 const ASSIGN_CHECK = [
   { label: 'báo cáo có dòng Test đã chạy dùng để ghi được kiểm bằng gì', tests: [/dòng `Test đã chạy: …`/, /ghi ticket được kiểm bằng gì/] },
-  { label: 'lời giao việc do công cụ sinh, đưa nguyên đầu ra', tests: [/Người điều phối KHÔNG tự soạn lời giao việc/, /đưa NGUYÊN đầu ra cho agent/] },
+  { label: 'lời giao việc do công cụ sinh, ghi ra tệp rồi gọi agent bằng lời ngắn cố định', tests: [/Người điều phối KHÔNG tự soạn lời giao việc/, /tuỳ chọn `--ra-tep`/] },
   { label: 'đầu ra có cấu hình hook và lệnh kiểm của hook', tests: [/hook commit và lệnh kiểm của hook/] },
 ];
 
@@ -305,7 +306,7 @@ test('lời giao việc do công cụ sinh: văn bản lệnh nêu đầu ra có
   const s = section(TEXT, 'Lời giao việc do công cụ sinh');
   assertDetects(s, ASSIGN_CHECK, [
     ['báo cáo có dòng Test đã chạy dùng để ghi được kiểm bằng gì', 'ghi ticket được kiểm bằng gì', 'ghi gì cũng được'],
-    ['lời giao việc do công cụ sinh, đưa nguyên đầu ra', 'đưa NGUYÊN đầu ra cho agent', 'tự soạn lại'],
+    ['lời giao việc do công cụ sinh, ghi ra tệp rồi gọi agent bằng lời ngắn cố định', 'tuỳ chọn `--ra-tep`', 'tự soạn lại'],
     ['đầu ra có cấu hình hook và lệnh kiểm của hook', 'hook commit và lệnh kiểm của hook', 'cấu hình'],
   ]);
   // Giới hạn cứng của lệnh về hook vẫn còn.

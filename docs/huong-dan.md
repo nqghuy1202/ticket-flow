@@ -555,8 +555,17 @@ Lời lệnh `/ticket-flow:begin` (`commands/begin.md`) chỉ giữ đường đ
 | Tài liệu ghép cuối lô | [begin/tai-lieu-ghep-cuoi-lo.md](begin/tai-lieu-ghep-cuoi-lo.md) | `repo.docCoupling` bật và `repo.docUpdateTiming` là `cuoi-lo` |
 | Phát hiện treo, tạm dừng và chạy tiếp | [begin/phat-hien-treo-va-tam-dung.md](begin/phat-hien-treo-va-tam-dung.md) | có agent đang chạy, hoặc bạn bảo tạm dừng hay chạy tiếp |
 | Chạy lại sau khi bị ngắt | [begin/chay-lai-sau-khi-bi-ngat.md](begin/chay-lai-sau-khi-bi-ngat.md) | chạy lại một lô đã bị ngắt |
+| Số đo, mốc và thời gian chờ của lô | [begin/so-do-va-moc-lo.md](begin/so-do-va-moc-lo.md) | cần ghi chặng, lần trượt, khoảng chờ hay mốc của lô |
+| Sự kiện, số đo của lượt, lỗi lặp và sổ sự kiện | [begin/su-kien-so-do-luot-va-so-su-kien.md](begin/su-kien-so-do-luot-va-so-su-kien.md) | ghi số đo của lượt, dấu lỗi lặp hay sổ sự kiện |
+| Thời điểm lượt kiểm đầy đủ | [begin/thoi-diem-kiem-day-du.md](begin/thoi-diem-kiem-day-du.md) | hỏi việc kiểm kế tiếp hay làm một lượt kiểm đầy đủ |
+| Nhánh chung của lô (bước 2) | [begin/nhanh-chung-cua-lo.md](begin/nhanh-chung-cua-lo.md) | tạo hay dùng lại nhánh lô, bản đồ hệ thống, hai câu hỏi một lần |
+| Vòng điều phối (bước 3) | [begin/vong-dieu-phoi-chi-tiet.md](begin/vong-dieu-phoi-chi-tiet.md) | hỏi frontier, ticket bị giữ vì trùng vùng, nhận ticket |
+| Lời giao việc do công cụ sinh | [begin/loi-giao-viec-do-cong-cu-sinh.md](begin/loi-giao-viec-do-cong-cu-sinh.md) | giao việc cho agent ở mọi dạng giao |
+| Nộp ticket (bước 4) | [begin/nop-ticket-chi-tiet.md](begin/nop-ticket-chi-tiet.md) | xử lý kết quả của lệnh nộp ticket |
+| Review, kiểm đầy đủ và mốc lô xanh (bước 5) | [begin/review-kiem-day-du-va-moc-lo-xanh.md](begin/review-kiem-day-du-va-moc-lo-xanh.md) | ghi đạt, review, lượt kiểm đầy đủ, mốc lô xanh, dọn nhánh |
+| Sửa lại, ticket bị chặn và tổng kết (bước 6 đến 8) | [begin/sua-lai-va-tong-ket.md](begin/sua-lai-va-tong-ket.md) | ticket trượt, ticket bị chặn hoặc tổng kết lô |
 
-Bốn tệp nằm ngoài thư mục lệnh nên nền tảng không nhận chúng thành lệnh: việc tách không có lệnh mới nào, danh sách lệnh của bạn không đổi. Mọi hành vi của lệnh chạy lô còn nguyên; mỗi tệp là phần của chính lệnh đó và người điều phối làm đúng theo nó như theo lời chính. Bạn không cần đọc các tệp này để dùng gói. Bộ kiểm của gói soát cả chúng (liên kết nội bộ, nội dung cấm, phần đầu tệp nếu có).
+Các tệp này nằm ngoài thư mục lệnh nên nền tảng không nhận chúng thành lệnh: việc tách không có lệnh mới nào, danh sách lệnh của bạn không đổi. Mọi hành vi của lệnh chạy lô còn nguyên; mỗi tệp là phần của chính lệnh đó và người điều phối làm đúng theo nó như theo lời chính. Bạn không cần đọc các tệp này để dùng gói. Bộ kiểm của gói soát cả chúng (liên kết nội bộ, nội dung cấm, phần đầu tệp nếu có).
 
 ## Chạy song song, mỗi ticket một worktree
 

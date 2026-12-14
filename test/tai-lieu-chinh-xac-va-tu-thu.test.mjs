@@ -375,7 +375,8 @@ test('mục lời giao việc nêu đúng luật của lệnh begin: đưa nguy�
   assert.match(s, /Người điều phối không tự soạn lời giao việc/);
   assert.match(begin, /Người điều phối KHÔNG tự soạn lời giao việc/);
   assert.match(s, /đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu/);
-  assert.match(begin, /đưa NGUYÊN đầu ra cho agent: không sửa, không rút gọn, không thêm hay bớt câu/);
+  // Lệnh begin nay ghi lời giao ra tệp (`--ra-tep`) và gọi agent bằng lời ngắn cố định; hướng dẫn cập nhật ở ticket phát hành.
+  assert.match(begin, /tuỳ chọn `--ra-tep`[\s\S]*không chép nội dung lời giao vào lời gọi agent/);
   assert.match(s, /Người điều phối không thêm sự kiện về code/);
   assert.match(begin, /Không thêm sự kiện về code vào lời giao việc/);
   assert.match(s, /Ticket thiếu hay sai thì dừng ticket đó, không vá bằng lời giao việc/);

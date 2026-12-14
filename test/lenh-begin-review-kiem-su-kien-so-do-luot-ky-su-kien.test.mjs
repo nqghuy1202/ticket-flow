@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
+import { readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const parse = (file) => {
@@ -18,7 +19,7 @@ const parse = (file) => {
   assert.ok(fm.ok, fm.error);
   return fm.body;
 };
-const BEGIN = parse('commands/begin.md');
+const BEGIN = readMainWithSplits(ctx);
 const REVIEW = parse('commands/review.md');
 
 const R = 'node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs"';

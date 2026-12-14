@@ -10,12 +10,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
-import { readSplit } from '../lib/check/tep-tach.mjs';
+import { readSplit, readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
 const fm = parseFrontmatter(ctx.read('commands/begin.md'));
 assert.ok(fm.ok, fm.error);
-const TEXT = fm.body;
+const TEXT = readMainWithSplits(ctx);
 // Tài liệu ghép cuối lô nằm ở tệp tách (lời chính chỉ giữ câu dẫn).
 const SPLIT = readSplit(ctx);
 

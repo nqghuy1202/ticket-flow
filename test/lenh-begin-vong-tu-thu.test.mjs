@@ -11,15 +11,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
-import { SPLIT_SCENARIOS } from '../lib/check/tep-tach.mjs';
+import { PACKAGE_ROOT, createContext } from '../lib/check/index.mjs';
+import { SPLIT_SCENARIOS, readMainWithSplits } from '../lib/check/tep-tach.mjs';
 
 const ctx = createContext(PACKAGE_ROOT);
-const BEGIN = (() => {
-  const fm = parseFrontmatter(ctx.read('commands/begin.md'));
-  assert.ok(fm.ok, fm.error);
-  return fm.body;
-})();
+const BEGIN = readMainWithSplits(ctx);
 const HEADING = 'Vòng tự thử cuối lô';
 
 /** Phần thân từ tiêu đề `## <đầu>` tới tiêu đề `## ` kế tiếp (tiêu đề `### ` không kết thúc phần). */
@@ -166,7 +162,7 @@ const runJson = (needle, lot, extra) => {
 function fixTicket(number, { code = 'duyet-loi-500', drop = [] } = {}) {
   const template = fenced(VONG, 'md').filter((b) => b.includes('**Sinh từ vòng thử:** có'));
   assert.equal(template.length, 1, 'mong đúng một mẫu ticket sửa');
-  const named = { '<NN>': String(number).padStart(2, '0'), '<tên-lỗi>': 'duyệt báo lỗi', '<mã-lỗi>': code, '<mã-commit>': 'abc1234', '<vai trò, hoặc Không>': 'Quản trị' };
+  const named = { '<NN>': String(number).padStart(2, '0'), '<tên-lỗi>': 'duyệt báo lỗi', '<mã-lỗi>': code, '<mã-commit>': 'abc1234', '<vai trò, hoặc Không>': 'Quản trị', '<mã mục tiêu của ticket gây lỗi>': 'M1' };
   const lines = template[0].replace(/<[^>\n]+>/g, (ph) => named[ph] ?? 'nội dung thử').split('\n');
   return `${lines.filter((l) => !drop.some((d) => l.includes(d))).join('\n')}\n`;
 }
@@ -254,6 +250,24 @@ test('các lệnh của văn bản đỏ khi dùng sai: hỏng thiếu mã lỗi
   assert.notEqual(run('--ket-qua hong', '', '', { '<lượt>': '1' }).status, 0, 'lượt thấp hơn lượt đã ghi');
   assert.equal(run('--ket-qua hong', '', '', { '<nguồn>': 'co-san', '<lượt>': '2' }).status, 0);
   assert.notEqual(run('--ket-qua hong', '', '', { '<nguồn>': 'la', '<lượt>': '2' }).status, 0, 'nguồn lạ');
+});
+
+test('mẫu ticket sửa có dòng phục vụ, và lỗi không thuộc lô ghi bằng lệnh ghi việc ngoài mục tiêu (không mở ticket), lệnh chạy thật', (t) => {
+  const { lot } = makeRepo(t);
+  // Mẫu ticket sửa khai dòng phục vụ lấy từ ticket gây lỗi; công cụ đọc ticket sinh từ mẫu nhận mã đó.
+  assert.match(fixTicket(3), /\*\*Phục vụ:\*\* M1\n/);
+  assert.match(VONG, /ticket sửa không phục vụ dòng mục tiêu nào thì không được mở/);
+  // Luật: lỗi có sẵn và lỗi không rõ nguồn không thành ticket; ghi một dòng bằng lệnh con, danh sách đọc lại được.
+  assert.match(VONG, /KHÔNG được mở thành ticket/);
+  const r = sh(fill(command('ghi-ngoai-muc-tieu'), THU(lot, { '<NN>': '01', '<một dòng, tối đa 200 ký tự>': 'lỗi bảng điều khiển có sẵn ở trang duyệt' })));
+  assert.equal(r.status, 0, r.err + r.out);
+  const listed = tf(`doc-ngoai-muc-tieu "${lot}" --json`);
+  assert.equal(listed.status, 0);
+  const entries = JSON.parse(listed.out).entries;
+  assert.deepEqual(entries.map((e) => [e.source, e.ticket, e.text]), [['vòng thử', 1, 'lỗi bảng điều khiển có sẵn ở trang duyệt']]);
+  // Lệnh sai nguồn thì đỏ: lệnh trong văn bản có răng.
+  const bad = sh(fill(command('ghi-ngoai-muc-tieu').replace('--nguon vong-thu', '--nguon la'), THU(lot, { '<NN>': '01', '<một dòng, tối đa 200 ký tự>': 'x' })));
+  assert.notEqual(bad.status, 0);
 });
 
 test('mẫu ticket sửa trong văn bản: thiếu một trong hai dòng khai, thiếu sự kiện đã kiểm hay thiếu commit lúc kiểm thì kiem từ chối; giới hạn đếm theo mã lỗi gốc', (t) => {

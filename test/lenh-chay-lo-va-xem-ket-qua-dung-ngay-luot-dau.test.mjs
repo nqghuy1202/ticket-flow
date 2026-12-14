@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT, createContext, parseFrontmatter } from '../lib/check/index.mjs';
-import { readSplit } from '../lib/check/tep-tach.mjs';
+import { readMainWithSplits, readSplit } from '../lib/check/tep-tach.mjs';
 import { DEFAULTS } from '../lib/config/index.mjs';
 import { MARKS_FILE } from '../lib/tickets/index.mjs';
 
@@ -21,7 +21,7 @@ const body = (file) => {
   assert.ok(fm.ok, fm.error);
   return fm.body;
 };
-const BEGIN = body('commands/begin.md');
+const BEGIN = readMainWithSplits(ctx);
 const REVIEW = body('commands/review.md');
 const SETUP = body('commands/setup.md');
 const SPLIT = readSplit(ctx);
@@ -227,8 +227,13 @@ test('lệnh giao việc dạng sửa ghi chú của lời lệnh in lời giao 
   const values = { ...env.values, '<tệp>': '01-viec.md', '<worktree>': path.join(os.tmpdir(), 'wt-khong-co'), '<f>': 'feat', '<ghi chú sửa ngay>': 'đổi tên biến cho rõ nghĩa' };
   const r = sh(command.replace('"<lô>/<tệp>"', `"${path.join(env.lot, '01-viec.md')}"`), values, env.repo);
   assert.equal(r.code, 0, r.err);
-  assert.ok(r.out.startsWith('# Lời giao việc cho lượt sửa ghi chú'));
-  assert.ok(r.out.includes('đổi tên biến cho rõ nghĩa'));
+  // Lệnh của lời lệnh ghi lời giao vào tệp (`--ra-tep`) và chỉ in đường dẫn tệp: đọc nội dung từ tệp đó.
+  assert.match(command, / --ra-tep$/);
+  const written = /^Lời giao đã ghi vào tệp: (.+)$/m.exec(r.out);
+  assert.ok(written, r.out);
+  const assignment = fs.readFileSync(written[1].trim(), 'utf8');
+  assert.ok(assignment.startsWith('# Lời giao việc cho lượt sửa ghi chú'));
+  assert.ok(assignment.includes('đổi tên biến cho rõ nghĩa'));
   const wrongForm = sh(command.replace('--dang sua-ghi-chu', '--dang thuc-hien').replace('"<lô>/<tệp>"', `"${path.join(env.lot, '01-viec.md')}"`), values, env.repo);
   assert.equal(wrongForm.code, 2);
 });

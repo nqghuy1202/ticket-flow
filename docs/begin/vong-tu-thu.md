@@ -125,6 +125,7 @@ Ticket sửa là tệp ticket thường nằm trong `<lô>`, nên đi hết các
 
   Tệp đặt tên `<NN>-sua-<tên-ngắn>.md` (`<NN>` hai chữ số) trong `<lô>`.
 - Hai dòng khai của ticket sửa, bắt buộc: `**Sinh từ vòng thử:** có` và `**Mã lỗi gốc:** <mã lỗi>` (đúng mã đã ghi ở `--ma-loi`; giới hạn ticket sửa đếm theo mã này).
+- Dòng phục vụ, bắt buộc khi lô có thẻ mục tiêu: `**Phục vụ:** <mã mục tiêu>` lấy nguyên từ dòng `Phục vụ` của ticket gây lỗi; ticket sửa nào không có dòng này thì công cụ kiểm lô từ chối, và ticket sửa không phục vụ dòng mục tiêu nào thì không được mở (xem luật việc ngoài mục tiêu ở mục "Lỗi có sẵn và lỗi không rõ nguồn").
 - Mẫu (đúng dạng công cụ kiểm lô chấp nhận; ticket sửa lỗi thường khai loại việc là `logic`, ca hỏng là chính các bước gây lỗi):
 
   ```md
@@ -139,6 +140,8 @@ Ticket sửa là tệp ticket thường nằm trong `<lô>`, nên đi hết các
   **Vùng chạm:** <vùng của ticket gây lỗi>
 
   **Loại việc:** logic
+
+  **Phục vụ:** <mã mục tiêu của ticket gây lỗi>
 
   **Sinh từ vòng thử:** có
 
@@ -205,6 +208,12 @@ Hai điểm dừng sớm (2 và 3) phải được ghi lại cho người dùng:
 ## Lỗi có sẵn và lỗi không rõ nguồn
 
 Chỉ ghi vào mục riêng của báo cáo thử (`ghi-thu --ket-qua hong --nguon co-san` hoặc `--nguon khong-ro`), không viết ticket sửa, không chạy lại vì chúng, không làm vòng dài thêm. Nêu từng lỗi ở tổng kết để người dùng quyết có tạo việc riêng hay không. Không chắc nguồn thì ghi `khong-ro`, không đoán `lo` để có cớ viết ticket.
+
+Việc ngoài mục tiêu: lỗi không thuộc lô (`co-san`, `khong-ro`) và mọi việc đáng làm mà không phục vụ dòng mục tiêu nào KHÔNG được mở thành ticket; người điều phối ghi bằng lệnh con ghi việc ngoài mục tiêu, mỗi việc một lần gọi, để tổng kết nêu cho người dùng quyết:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/bin/tf-lo.mjs" ghi-ngoai-muc-tieu "<lô>" --nguon vong-thu --ticket <NN> --mo-ta "<một dòng, tối đa 200 ký tự>"
+```
 
 ## Kết thúc vòng
 
