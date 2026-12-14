@@ -17,6 +17,12 @@
   "parallel": 2,
   "heavySlots": 1,
   "fullCheckTiming": "moi-dot",
+  "maxTickets": 8,
+  "cleanBreakEvery": 5,
+  "cleanBreakMode": "nhac",
+  "submitTestCommand": "",
+  "submitLintCommand": "",
+  "generatedFilePatterns": [],
   "typecheckCommand": "",
   "fullCheckCommands": [],
   "depDirs": [
@@ -33,9 +39,9 @@
     }
   },
   "testEnv": {
-    "target": "",
-    "login": "",
-    "allowWrite": false
+    "target": "node bin/tf-lo.mjs",
+    "login": "người dùng tự đăng nhập",
+    "allowWrite": true
   },
   "repo": {
     "commitHook": false,
