@@ -1332,7 +1332,7 @@ const COMMANDS = {
       '--token (số token, lấy từ phần thống kê công cụ gọi agent con trả về), --commit (số lần commit), --giay-hook (thời gian hook, giây, lấy từ báo cáo của agent), ' +
       '--lan-test và --lan-typecheck (số lần agent chạy lệnh test và typecheck, lấy từ khoá "testRuns" và "typecheckRuns" của lệnh-con nhan-bao-cao; tệp ticket cũ chỉ có bốn số đầu vẫn đọc được, hai số mới là "chưa có"). ' +
       'Mỗi số tuỳ chọn, là số nguyên không âm (in và cộng không làm tròn, token hàng triệu được); phải truyền ít nhất một số. Các lượt cộng dồn trong tệp số đo; ' +
-      'số nào không có lần ghi nào vẫn là "chưa có", không phải 0. Không xem đồng hồ. Lệnh ghi kết quả (ghi) tự lấy tổng bốn số vào mục kết quả và ' +
+      'số nào không có lần ghi nào vẫn là "chưa có", không phải 0. Không xem đồng hồ. Lệnh ghi kết quả (ghi) tự lấy tổng sáu số vào mục kết quả và ' +
       'tong-hop in trung vị và tổng của từng số trên các ticket có số. LƯU Ý: gọi hai lần là cộng hai lần như hai lượt, nên người chạy lô phải gọi ĐÚNG MỘT LẦN cho mỗi lượt ' +
       '(không gọi lại khi gửi lặp). Số âm, số thập phân hay không phải số (nêu tên tham số), không truyền số nào, ticket không có trong lô hay tệp số đo hỏng thì thoát 2, không ghi. ' +
       'Đọc lại bằng lệnh-con giay-chang.',
