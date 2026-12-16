@@ -71,14 +71,16 @@ test('mục bản 0.10.0 đỏ khi thiếu một điểm: bộ kiểm nhận ra 
 
 // ---------- Tiêu chí 2: phiên bản ----------
 
-test('bản kê gói, dòng phiên bản tiếng Việt và tiếng Anh của README cùng là 0.10.0', () => {
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '0.10.0');
+test('bản kê gói, dòng phiên bản tiếng Việt và tiếng Anh của README khớp nhau và không cũ hơn 0.10.0 (số hiện hành do các test phát hành khoá)', () => {
+  const version = JSON.parse(read('.claude-plugin/plugin.json')).version;
+  const [major, minor] = version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 10, `phiên bản ${version} cũ hơn 0.10.0`);
   const vi = readme.split('\n').find((l) => l.startsWith('**Phiên bản hiện tại:**'));
-  assert.match(vi ?? '', /^\*\*Phiên bản hiện tại:\*\* 0\.10\.0 /);
+  assert.ok((vi ?? '').startsWith(`**Phiên bản hiện tại:** ${version} `));
   const en = readme.split('\n').find((l) => l.startsWith('**Current version:**'));
-  assert.match(en ?? '', /^\*\*Current version:\*\* 0\.10\.0 /);
+  assert.ok((en ?? '').startsWith(`**Current version:** ${version} `));
   const market = JSON.parse(read('.claude-plugin/marketplace.json'));
-  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, '0.10.0');
+  for (const p of market.plugins ?? []) if (typeof p.version === 'string') assert.equal(p.version, version);
 });
 
 test('README cả hai ngôn ngữ có đoạn ngắn về lệnh kiểm nặng chạy một lần mỗi lô', () => {

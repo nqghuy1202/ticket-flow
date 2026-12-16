@@ -259,14 +259,14 @@ test('mọi lệnh công cụ, tuỳ chọn và trường cấu hình nêu trong
 
 // ---------- Tiêu chí 3: phiên bản ----------
 
-test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.10.0, bộ kiểm bản kê xanh', async () => {
+test('phiên bản ở bản kê gói và dòng phiên bản trong README cùng là 0.11.0, bộ kiểm bản kê xanh', async () => {
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
-  assert.equal(manifest.version, '0.10.0');
-  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.10\.0 /m);
+  assert.equal(manifest.version, '0.11.0');
+  assert.match(readme, /^\*\*Phiên bản hiện tại:\*\* 0\.11\.0 /m);
   for (const file of ctx.files.filter((f) => f.endsWith('.json'))) {
     const json = JSON.parse(read(file));
-    if (typeof json?.version === 'string') assert.equal(json.version, '0.10.0', `${file}: phiên bản lệch`);
-    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.10.0', `${file}: phiên bản của plugin lệch`);
+    if (typeof json?.version === 'string') assert.equal(json.version, '0.11.0', `${file}: phiên bản lệch`);
+    for (const p of Array.isArray(json?.plugins) ? json.plugins : []) if (typeof p?.version === 'string') assert.equal(p.version, '0.11.0', `${file}: phiên bản của plugin lệch`);
   }
   assert.doesNotMatch(readme, /Phiên bản hiện tại:\*\* 0\.[56]/);
   const problems = (await checkPackage(PACKAGE_ROOT)).filter((p) => p.rule === 'ban-ke-plugin');
