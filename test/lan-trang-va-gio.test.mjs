@@ -286,6 +286,24 @@ test('kịch bản thử: kiem, duyet, nhan, nhan lại, xem nói 0/2 mốc xong
   assert.equal(git(s.main, 'worktree', 'list').split('\n').length, 2);
 });
 
+test('dòng "Công cụ:" của cả hai lời giao: gọi đúng thứ tự dòng đó chỉ với xem thì thoát 0 và nói Mốc xong: 0/2', (t) => {
+  const s = setup(t);
+  lan(['duyet', s.dir, '--gio', String(T0)]);
+  const r = json(['nhan', s.dir, '--checkout-chinh', s.main, '--gio', String(T0 + 1)]);
+  assert.equal(r.code, 0, r.err + r.out);
+  for (const file of [r.data.files.implementer, r.data.files.reviewer]) {
+    const line = fs.readFileSync(file, 'utf8').split('\n').find((l) => l.startsWith('- Công cụ:'));
+    assert.ok(line, 'có dòng Công cụ');
+    const m = line.match(/node (\S+) (<[^>]+>) (<[^>]+>)/);
+    assert.ok(m, `dòng Công cụ có dạng node <công cụ> <a> <b>: ${line}`);
+    const args = [m[2], m[3]].map((p) => (p === '<lệnh-con>' ? 'xem' : p === '<thư mục tính năng>' ? s.dir : p));
+    const run = lan([...args, '--gio', String(T0 + 3)]);
+    assert.equal(run.code, 0, run.err + run.out);
+    assert.doesNotMatch(run.err + run.out, /Lệnh-con không có/);
+    assert.match(run.out, /Mốc xong: 0\/2/);
+  }
+});
+
 // ---- Tiêu chí 5: trạng thái tính lại từ nhật ký; nhật ký hỏng bị báo; ghi cùng lúc không mất dòng
 
 test('trang 4 mốc: duyệt 32400, hỏi 33000, trả lời 33600, xem 34080 cho 1080 giây đã dùng, 600 giây chờ, trong đích 1200', (t) => {
