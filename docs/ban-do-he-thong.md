@@ -9,16 +9,16 @@
 **Lệnh test:** node --test test/goi.test.mjs
 
 ## Lệnh
-**Mô tả:** Lời của bốn lệnh gạch chéo: setup (hỏi thêm ba trường kiểm khi nộp, thời điểm kiểm đầy đủ và ba trường số ticket tối đa, khoảng nghỉ sạch, chế độ nghỉ; bật cổng commit nhẹ bằng bản sửa hook được duyệt; hỏi lệnh test theo tệp), start (đường nhanh và đường đầy đủ, thẻ mục tiêu được duyệt và khoá, ràng buộc kế hoạch, vùng ảnh hưởng, mẫu thật và nguồn sửa), begin (nhận ticket theo số chỗ và kiểm kế hoạch, nộp qua kiểm khi nộp, review cả lô hoặc từng ticket, sửa ghi chú, kiểm đầy đủ sau gộp có gom nhóm và tìm thủ phạm, hai câu hỏi một lần), review (in số đo làm lại và ghi chú đáng thành ticket; đối chiếu mục tiêu từng dòng với ba loại kết luận, danh sách việc ngoài mục tiêu và số đo ký tự theo phiên).
+**Mô tả:** Lời của năm lệnh gạch chéo: setup (hỏi thêm ba trường kiểm khi nộp, thời điểm kiểm đầy đủ và ba trường số ticket tối đa, khoảng nghỉ sạch, chế độ nghỉ; bật cổng commit nhẹ bằng bản sửa hook được duyệt; hỏi lệnh test theo tệp), start (đường nhanh và đường đầy đủ, thẻ mục tiêu được duyệt và khoá, ràng buộc kế hoạch, vùng ảnh hưởng, mẫu thật và nguồn sửa), begin (nhận ticket theo số chỗ và kiểm kế hoạch, nộp qua kiểm khi nộp, review cả lô hoặc từng ticket, sửa ghi chú, kiểm đầy đủ sau gộp có gom nhóm và tìm thủ phạm, hai câu hỏi một lần), review (in số đo làm lại và ghi chú đáng thành ticket; đối chiếu mục tiêu từng dòng với ba loại kết luận, danh sách việc ngoài mục tiêu và số đo ký tự theo phiên), lan (bản chạy thử một làn: soạn và trình một trang duyệt, mở làn, giao agent làm các mốc, review gối đầu, kiểm đầy đủ rồi báo kết quả; chi tiết ở vùng Làn).
 **Đường dẫn:** commands/
-**Tệp chính:** commands/setup.md, commands/start.md, commands/begin.md, commands/review.md
+**Tệp chính:** commands/setup.md, commands/start.md, commands/begin.md, commands/review.md, commands/lan.md
 **Quy ước:** lời lệnh viết tiếng Việt; lệnh công cụ trong lời lệnh gõ đủ đường dẫn và được test khoá
 **Lệnh test:** node --test test/lenh-*.test.mjs
 
 ## Agent
-**Mô tả:** Định nghĩa hai agent con: thực hiện ticket (làm theo kế hoạch, báo lệch kế hoạch) và review độc lập (một ticket hoặc cả lô; tự tìm lại nơi gọi, đối chiếu ca hỏng và ví dụ với test, chia ghi chú sửa ngay và để sau); cả hai agent không chạy lệnh nặng (thực hiện chỉ chạy tệp test của ticket và typecheck tối đa một lần, review không chạy lint, typecheck hay cả bộ test).
+**Mô tả:** Định nghĩa bốn agent con (hai của lô và hai của làn): thực hiện ticket (làm theo kế hoạch, báo lệch kế hoạch) và review độc lập (một ticket hoặc cả lô; tự tìm lại nơi gọi, đối chiếu ca hỏng và ví dụ với test, chia ghi chú sửa ngay và để sau); cả hai agent không chạy lệnh nặng (thực hiện chỉ chạy tệp test của ticket và typecheck tối đa một lần, review không chạy lint, typecheck hay cả bộ test); hai agent của làn gọn hơn: lane-implementer (làm lần lượt các mốc, mỗi mốc một commit, gọi xong-moc, báo cáo cuối tối đa 10 dòng) và lane-reviewer (chỉ đọc, đọc từng mốc rồi chốt kết luận cuối bằng ghi-review).
 **Đường dẫn:** agents/
-**Tệp chính:** agents/implementer.md, agents/reviewer.md
+**Tệp chính:** agents/implementer.md, agents/reviewer.md, agents/lane-implementer.md, agents/lane-reviewer.md
 **Quy ước:** agent review chỉ đọc; agent thực hiện chỉ làm trong worktree riêng của ticket được giao, trên nhánh ticket đã dựng sẵn
 **Lệnh test:** node --test test/agent-*.test.mjs
 
