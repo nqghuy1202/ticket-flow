@@ -30,7 +30,7 @@ test('buildCommands: fullCheckCommands, trống thì testCommand, cộng hookChe
 });
 
 test('kiem-day-du: chạy đủ mọi lệnh (test và hook) trong worktree, ghi kết quả xanh gắn với commit hiện tại', (t) => {
-  const s = laneWithMilestone(t, { testCommand: 'node -e "require(\'fs\').writeFileSync(\'/dev/null\',\'\')"', repo: { hookChecks: [OK_CMD] } });
+  const s = laneWithMilestone(t, { testCommand: 'node -e "process.exit(0);"', repo: { hookChecks: [OK_CMD] } });
   const r = kiem(s, T0 + 20);
   assert.equal(r.code, 0, r.out);
   const ev = kinds(s, 'kiem');
@@ -44,7 +44,7 @@ test('kiem-day-du: chạy đủ mọi lệnh (test và hook) trong worktree, ghi
 test('kiem-day-du: lệnh chạy trong worktree của làn và giữ chỗ hàng đợi trong lúc chạy, trả chỗ sau đó', (t) => {
   const s = setupLane(t, { count: 1 });
   const script = path.join(s.base, 'kiem-cho.cjs');
-  fs.writeFileSync(script, "process.exit(process.cwd() === process.argv[2] && require('fs').existsSync(process.argv[3]) ? 0 : 9);\n");
+  fs.writeFileSync(script, "process.exit(process.cwd() === process.argv[2] && process.getBuiltinModule('node:fs').existsSync(process.argv[3]) ? 0 : 9);\n");
   fs.writeFileSync(path.join(s.main, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main', testCommand: '', fullCheckCommands: [`node ${script} ${s.worktree} ${path.join(s.locks, 'cho-0')}`] }));
   // cấu hình được đọc từ checkout chính
   s.c1 = commitIn(s);
@@ -145,7 +145,9 @@ test('kiem-day-du: có commit mới trong lúc kiểm thì kết quả không c�
 
 test('kiem-day-du: worktree bẩn trong lúc kiểm thì kết quả không có hiệu lực, không ghi; bẩn từ trước thì từ chối', (t) => {
   const s = setupLane(t, { count: 1 });
-  fs.writeFileSync(path.join(s.main, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main', testCommand: '', fullCheckCommands: ['node -e "require(\'fs\').writeFileSync(\'rac.txt\',\'1\')"'] }));
+  const dirtier = path.join(s.base, 'lam-ban.mjs');
+  fs.writeFileSync(dirtier, "import { writeFileSync } from 'node:fs';\nwriteFileSync('rac.txt', '1');\n");
+  fs.writeFileSync(path.join(s.main, '.claude', 'ticket-flow.json'), JSON.stringify({ targetBranch: 'main', testCommand: '', fullCheckCommands: [`node ${dirtier}`] }));
   s.c1 = commitIn(s);
   assert.equal(xongMoc(s, 'M1', T0 + 10).code, 0);
   const r = kiem(s, T0 + 20);
