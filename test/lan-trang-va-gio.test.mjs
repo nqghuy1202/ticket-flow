@@ -440,3 +440,29 @@ test('lệnh của nhóm chưa có tệp thoát 2 và nói chưa có trong bản
   assert.equal(unknown.code, 2);
   assert.match(unknown.err, /không có/);
 });
+
+// ---- xem: phát hiện chưa xử lý tính cùng cách với xong-moc
+const review = (gio, moc, ketLuan, phatHien = '') => `${JSON.stringify({ gio, loai: 'review', moc, commit: 'abcdef1234567', ketLuan, phatHien })}\n`;
+
+test('xem: lượt đọc trượt M1 chưa có lượt đọc đạt thì in 1 kèm dòng phát hiện; thêm lượt đọc đạt thì in 0', (t) => {
+  const s = setup(t);
+  lan(['duyet', s.dir, '--gio', String(T0)]);
+  fs.appendFileSync(s.log, `${JSON.stringify({ gio: T0 + 10, loai: 'xong-moc', ma: 'M1', commit: 'abcdef1234567' })}\n`);
+  fs.appendFileSync(s.log, review(T0 + 20, 'M1', 'truot', 'thiếu kiểm đầu vào rỗng'));
+  const r = json(['xem', s.dir, '--gio', String(T0 + 30)]);
+  assert.match(r.data.text, /^Phát hiện chưa xử lý: 1$/m);
+  assert.match(r.data.text, /- \[M1 @abcdef1\] thiếu kiểm đầu vào rỗng/);
+  assert.equal(r.data.findingsOpen, 1);
+  fs.appendFileSync(s.log, review(T0 + 40, 'M1', 'dat'));
+  const after = json(['xem', s.dir, '--gio', String(T0 + 50)]);
+  assert.match(after.data.text, /^Phát hiện chưa xử lý: 0$/m);
+  assert.equal(after.data.findingsOpen, 0);
+});
+
+test('xem: làn chưa có lượt đọc nào thì in 0', (t) => {
+  const s = setup(t);
+  lan(['duyet', s.dir, '--gio', String(T0)]);
+  const r = json(['xem', s.dir, '--gio', String(T0 + 5)]);
+  assert.match(r.data.text, /^Phát hiện chưa xử lý: 0$/m);
+  assert.equal(r.data.findingsOpen, 0);
+});
