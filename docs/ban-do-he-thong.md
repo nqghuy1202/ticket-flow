@@ -9,16 +9,16 @@
 **Lệnh test:** node --test test/goi.test.mjs
 
 ## Lệnh
-**Mô tả:** Lời của bốn lệnh gạch chéo: setup (hỏi thêm ba trường kiểm khi nộp, thời điểm kiểm đầy đủ và ba trường số ticket tối đa, khoảng nghỉ sạch, chế độ nghỉ; bật cổng commit nhẹ bằng bản sửa hook được duyệt; hỏi lệnh test theo tệp), start (đường nhanh và đường đầy đủ, thẻ mục tiêu được duyệt và khoá, ràng buộc kế hoạch, vùng ảnh hưởng, mẫu thật và nguồn sửa), begin (nhận ticket theo số chỗ và kiểm kế hoạch, nộp qua kiểm khi nộp, review cả lô hoặc từng ticket, sửa ghi chú, kiểm đầy đủ sau gộp có gom nhóm và tìm thủ phạm, hai câu hỏi một lần), review (in số đo làm lại và ghi chú đáng thành ticket; đối chiếu mục tiêu từng dòng với ba loại kết luận, danh sách việc ngoài mục tiêu và số đo ký tự theo phiên).
+**Mô tả:** Lời của năm lệnh gạch chéo: setup (hỏi thêm ba trường kiểm khi nộp, thời điểm kiểm đầy đủ và ba trường số ticket tối đa, khoảng nghỉ sạch, chế độ nghỉ; bật cổng commit nhẹ bằng bản sửa hook được duyệt; hỏi lệnh test theo tệp), start (đường nhanh và đường đầy đủ, thẻ mục tiêu được duyệt và khoá, ràng buộc kế hoạch, vùng ảnh hưởng, mẫu thật và nguồn sửa), begin (nhận ticket theo số chỗ và kiểm kế hoạch, nộp qua kiểm khi nộp, review cả lô hoặc từng ticket, sửa ghi chú, kiểm đầy đủ sau gộp có gom nhóm và tìm thủ phạm, hai câu hỏi một lần), review (in số đo làm lại và ghi chú đáng thành ticket; đối chiếu mục tiêu từng dòng với ba loại kết luận, danh sách việc ngoài mục tiêu và số đo ký tự theo phiên), lan (bản chạy thử một làn: soạn và trình một trang duyệt, mở làn, giao agent làm các mốc, review gối đầu, kiểm đầy đủ rồi báo kết quả; chi tiết ở vùng Làn).
 **Đường dẫn:** commands/
-**Tệp chính:** commands/setup.md, commands/start.md, commands/begin.md, commands/review.md
+**Tệp chính:** commands/setup.md, commands/start.md, commands/begin.md, commands/review.md, commands/lan.md
 **Quy ước:** lời lệnh viết tiếng Việt; lệnh công cụ trong lời lệnh gõ đủ đường dẫn và được test khoá
 **Lệnh test:** node --test test/lenh-*.test.mjs
 
 ## Agent
-**Mô tả:** Định nghĩa hai agent con: thực hiện ticket (làm theo kế hoạch, báo lệch kế hoạch) và review độc lập (một ticket hoặc cả lô; tự tìm lại nơi gọi, đối chiếu ca hỏng và ví dụ với test, chia ghi chú sửa ngay và để sau); cả hai agent không chạy lệnh nặng (thực hiện chỉ chạy tệp test của ticket và typecheck tối đa một lần, review không chạy lint, typecheck hay cả bộ test).
+**Mô tả:** Định nghĩa bốn agent con (hai của lô và hai của làn): thực hiện ticket (làm theo kế hoạch, báo lệch kế hoạch) và review độc lập (một ticket hoặc cả lô; tự tìm lại nơi gọi, đối chiếu ca hỏng và ví dụ với test, chia ghi chú sửa ngay và để sau); cả hai agent không chạy lệnh nặng (thực hiện chỉ chạy tệp test của ticket và typecheck tối đa một lần, review không chạy lint, typecheck hay cả bộ test); hai agent của làn gọn hơn: lane-implementer (làm lần lượt các mốc, mỗi mốc một commit, gọi xong-moc, báo cáo cuối tối đa 10 dòng) và lane-reviewer (chỉ đọc, đọc từng mốc rồi chốt kết luận cuối bằng ghi-review).
 **Đường dẫn:** agents/
-**Tệp chính:** agents/implementer.md, agents/reviewer.md
+**Tệp chính:** agents/implementer.md, agents/reviewer.md, agents/lane-implementer.md, agents/lane-reviewer.md
 **Quy ước:** agent review chỉ đọc; agent thực hiện chỉ làm trong worktree riêng của ticket được giao, trên nhánh ticket đã dựng sẵn
 **Lệnh test:** node --test test/agent-*.test.mjs
 
@@ -35,6 +35,13 @@
 **Tệp chính:** bin/tf-config.mjs, bin/tf-lo.mjs, lib/deps/ticket-worktree.mjs, lib/deps/ticket-submit.mjs, lib/deps/submit-check.mjs, lib/queue/hang-doi.mjs
 **Quy ước:** chỉ dùng Node có sẵn, không thư viện ngoài, không gọi mạng; logic nằm ở lib/, bin/ chỉ phân tích tham số; lệnh git truyền tham số dạng danh sách, không ghép chuỗi qua shell
 **Lệnh test:** node --test test/tf-config-cli.test.mjs test/tf-lo.test.mjs test/tf-lo-frontier-ghi.test.mjs test/tf-lo-dung-thu-muc.test.mjs test/tf-lo-nhan-ticket.test.mjs test/tf-lo-nop-ticket.test.mjs test/tf-lo-nop-kiem-khi-nop.test.mjs test/tf-lo-xep-hang.test.mjs
+
+## Làn
+**Mô tả:** Cách chạy một làn (bản chạy thử): lệnh `/ticket-flow:lan`, hai agent riêng của làn (thực hiện và reviewer), công cụ `tf-lan` (trang duyệt, trạng thái từ nhật ký, giờ so với đích, mở worktree của làn). Nằm cạnh quy trình nhiều worktree, không thay nó.
+**Đường dẫn:** commands/lan.md, agents/lane-implementer.md, agents/lane-reviewer.md, bin/tf-lan.mjs, lib/lan/
+**Tệp chính:** commands/lan.md, agents/lane-implementer.md, agents/lane-reviewer.md, bin/tf-lan.mjs, lib/lan/lenh-mo.mjs
+**Quy ước:** lệnh-con của `tf-lan` gõ lệnh-con trước, thư mục tính năng sau; mọi lệnh-con lời lệnh và agent nhắc tới phải có trong công cụ; agent của làn chỉ đọc (reviewer) hoặc chỉ làm trong worktree của làn (thực hiện)
+**Lệnh test:** node --test test/lenh-lan.test.mjs test/lan-*.test.mjs
 
 ## Cấu hình
 **Mô tả:** Dò repo, đọc, kiểm và ghi tệp .claude/ticket-flow.json (kể cả soạn bản sửa hook cho cổng commit nhẹ, không thêm trường mới; batchTargetSeconds, batchReviewThreshold, parallel, repo.lightCommitGate; ba trường mới submitTestCommand, submitLintCommand, generatedFilePatterns mặc định trống; ticketTargetSeconds mặc định 180; fullCheckTiming có tác dụng trở lại; ba trường mới maxTickets mặc định 8, cleanBreakEvery mặc định 5, cleanBreakMode mặc định nhac).
