@@ -304,3 +304,32 @@ test('phiên bị ngắt: gọi lại xong-moc và cho đọc đúng trạng th�
   const r = cho(s, 0, T0 + 40);
   assert.equal(JSON.parse(r.out).suKien.ma, 'M1');
 });
+
+// ---- Đầu ra thường (không --json) của cho phải nêu số thứ tự để gọi lần sau
+
+const choThuong = (s, sau, gio) => lan(['cho', s.dir, '--sau', String(sau), '--gio', String(gio), '--cho-toi-da', '0']);
+
+test('cho: đầu ra thường có sự kiện nêu số thứ tự khớp soThuTu của bản --json; gửi lặp trả đúng sự kiện và số cũ', (t) => {
+  const s = setupLane(t, { count: 2 });
+  commitIn(s);
+  assert.equal(xongMoc(s, 'M1', T0 + 10).code, 0);
+  const json = JSON.parse(cho(s, 0, T0 + 30).out);
+  const plain = choThuong(s, 0, T0 + 30);
+  assert.equal(plain.code, 0);
+  assert.match(plain.out, /M1/);
+  assert.ok(plain.out.includes(`cho --sau ${json.soThuTu}`), plain.out);
+  assert.equal(choThuong(s, 0, T0 + 30).out, plain.out);
+});
+
+test('cho: hết hạn chờ thoát 75, đầu ra thường nêu số thứ tự cũ; nhật ký chỉ có duyệt cũng vậy', (t) => {
+  const s = setupLane(t, { count: 2 });
+  const empty = choThuong(s, 0, T0 + 30);
+  assert.equal(empty.code, 75);
+  assert.ok(`${empty.out}${empty.err}`.includes('cho --sau 0'));
+  commitIn(s);
+  assert.equal(xongMoc(s, 'M1', T0 + 10).code, 0);
+  const seq = JSON.parse(cho(s, 0, T0 + 30).out).soThuTu;
+  const r = choThuong(s, seq, T0 + 30);
+  assert.equal(r.code, 75);
+  assert.ok(`${r.out}${r.err}`.includes(`cho --sau ${seq}`));
+});
