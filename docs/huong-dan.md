@@ -66,9 +66,9 @@ Các trường của `.claude/ticket-flow.json`:
 | `maxTickets` | Số ticket tối đa của một lô (số nguyên dương). | 8 |
 | `cleanBreakEvery` | Khoảng ticket đạt giữa hai mốc nghỉ sạch (số nguyên dương). | 5 |
 | `cleanBreakMode` | Chế độ mốc nghỉ: `nhac` (chỉ nhắc rồi chạy tiếp) hoặc `dung` (dừng hẳn ở điểm an toàn). | `nhac` |
-| `laneSmallTargetSeconds` | Đích thời gian của một làn việc nhỏ (1 mốc), giây (số nguyên dương); mục "Một làn (bản chạy thử)". | 480 |
-| `laneMediumTargetSeconds` | Đích thời gian của một làn việc vừa (2 đến 5 mốc), giây (số nguyên dương). | 1200 |
-| `laneParallelChecks` | `true` thì lượt kiểm đầy đủ của làn chạy các lệnh kiểm cùng lúc; `false` thì lần lượt. | `false` |
+| `laneSmallTargetSeconds` | Đích thời gian (giây) của một làn việc nhỏ (1 mốc), tính từ lúc duyệt trừ thời gian chờ người dùng. | 480 |
+| `laneMediumTargetSeconds` | Đích thời gian (giây) của một làn việc vừa (2 đến 5 mốc). | 1200 |
+| `laneParallelChecks` | Lượt kiểm đầy đủ của làn chạy các lệnh cùng lúc (`true`) hay lần lượt (`false`). | `false` |
 | `batchTargetSeconds` | Đích thời gian của cả lô, giây (số nguyên dương). Chỉ để soi; lệnh xem kết quả so thời gian lô với số này. | 600 |
 | `batchReviewThreshold` | Ngưỡng review cả lô, tính bằng số ticket cho agent (số nguyên dương): không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket (mục "Hai cách review"). | 3 |
 | `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc. | 1 |
