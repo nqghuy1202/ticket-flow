@@ -36,6 +36,13 @@
 **Quy ước:** chỉ dùng Node có sẵn, không thư viện ngoài, không gọi mạng; logic nằm ở lib/, bin/ chỉ phân tích tham số; lệnh git truyền tham số dạng danh sách, không ghép chuỗi qua shell
 **Lệnh test:** node --test test/tf-config-cli.test.mjs test/tf-lo.test.mjs test/tf-lo-frontier-ghi.test.mjs test/tf-lo-dung-thu-muc.test.mjs test/tf-lo-nhan-ticket.test.mjs test/tf-lo-nop-ticket.test.mjs test/tf-lo-nop-kiem-khi-nop.test.mjs test/tf-lo-xep-hang.test.mjs
 
+## Làn
+**Mô tả:** Cách chạy một làn (bản chạy thử): lệnh `/ticket-flow:lan`, hai agent riêng của làn (thực hiện và reviewer), công cụ `tf-lan` (trang duyệt, trạng thái từ nhật ký, giờ so với đích, mở worktree của làn). Nằm cạnh quy trình nhiều worktree, không thay nó.
+**Đường dẫn:** commands/lan.md, agents/lane-implementer.md, agents/lane-reviewer.md, bin/tf-lan.mjs, lib/lan/
+**Tệp chính:** commands/lan.md, agents/lane-implementer.md, agents/lane-reviewer.md, bin/tf-lan.mjs, lib/lan/lenh-mo.mjs
+**Quy ước:** lệnh-con của `tf-lan` gõ lệnh-con trước, thư mục tính năng sau; mọi lệnh-con lời lệnh và agent nhắc tới phải có trong công cụ; agent của làn chỉ đọc (reviewer) hoặc chỉ làm trong worktree của làn (thực hiện)
+**Lệnh test:** node --test test/lenh-lan.test.mjs test/lan-*.test.mjs
+
 ## Cấu hình
 **Mô tả:** Dò repo, đọc, kiểm và ghi tệp .claude/ticket-flow.json (kể cả soạn bản sửa hook cho cổng commit nhẹ, không thêm trường mới; batchTargetSeconds, batchReviewThreshold, parallel, repo.lightCommitGate; ba trường mới submitTestCommand, submitLintCommand, generatedFilePatterns mặc định trống; ticketTargetSeconds mặc định 180; fullCheckTiming có tác dụng trở lại; ba trường mới maxTickets mặc định 8, cleanBreakEvery mặc định 5, cleanBreakMode mặc định nhac).
 **Đường dẫn:** lib/config/

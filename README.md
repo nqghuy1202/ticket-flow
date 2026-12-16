@@ -57,6 +57,15 @@ Ví dụ một dòng cho mỗi lệnh:
 - **Cấu hình mới** trong `.claude/ticket-flow.json`: `repo.webUi` (mặc định `false`), `repo.astryx` (`false`), `repo.docCouplingRule` (trống), `repo.hookChecks` (`[]`), `maxCriteria` (3). `/ticket-flow:setup` tự dò hoặc hỏi; bảng đầy đủ ở [hướng dẫn](docs/huong-dan.md).
 - **Số đo:** mỗi ticket đã xong ghi thời gian từng chặng, loại và lý do của từng lần trượt (hook, test, review, xung đột, thiếu commit, kiểm đợt gộp). Lệnh con `tong-hop` của `bin/tf-lo.mjs` và `/ticket-flow:review` tổng hợp theo lô và so thời gian cả lô với đích 600 giây (chưa phải cam kết). Các lệnh con `kiem`, `frontier`, `tong-hop` nhận `--tieu-chi-toi-da N` để đặt mức gợi ý số tiêu chí của ticket (vượt chỉ cảnh báo). Cách đọc ở mục "Số đo và mục tiêu 600 giây" của [hướng dẫn](docs/huong-dan.md).
 
+## Một làn (bản chạy thử)
+
+`/ticket-flow:lan <mô tả việc>` chạy một chức năng trong một làn, nằm cạnh `/ticket-flow:begin` (ba lệnh còn lại không đổi).
+
+- **Khi nào dùng:** việc từ 1 đến 5 mốc, nhỏ hoặc vừa, muốn duyệt một lần rồi nhận kết quả. Việc lớn có phần độc lập thì vẫn dùng `/ticket-flow:begin`; việc trên 5 mốc nên tách đôi.
+- **Cách chạy:** bạn duyệt một trang duy nhất (mục tiêu, ví dụ số, danh sách mốc). Sau đó một agent làm lần lượt các mốc trong một worktree, mỗi mốc một commit kèm test liên quan; một reviewer chỉ đọc xem mốc trước trong lúc agent viết mốc sau; cuối cùng chạy một lượt kiểm đầy đủ và nhận kết luận review.
+- **Đích thời gian:** 8 phút cho việc nhỏ (1 mốc), 20 phút cho việc vừa (2 đến 5 mốc), tính từ lúc duyệt, không tính thời gian chờ bạn trả lời. Chạm đích mà chưa xong thì bạn được báo phần đã xong và phần còn lại, agent làm tiếp.
+- **Đây là bản chạy thử:** chưa có vòng tự thử cuối lô, nên bạn tự mở xem kết quả. Chưa thành cách mặc định; chỉ đổi khi bản thử thắng. Chi tiết ở mục "Một làn (bản chạy thử)" của [hướng dẫn](docs/huong-dan.md).
+
 ## Chạy lô nhanh hơn
 
 Điều đổi ở bản này (giải thích đầy đủ ở [hướng dẫn](docs/huong-dan.md)):
@@ -279,6 +288,15 @@ Version 0.9.0 addresses two problems: batches drift away from the original reque
 - **Clean break:** after every `cleanBreakEvery` passed tickets the batch command reminds you (or stops at a safe point) so you can clear the context and call the command again; the batch resumes where it was.
 - **Character count:** the tool adds up the characters it printed for the main session, per session; `/ticket-flow:review` prints one line per session, and the number excludes agent reports and command text, so it is only for comparing batches.
 - **Goal comparison in the final report:** a "Đối chiếu mục tiêu" section gives each goal line and each desired-result line one verdict (achieved with the proving tickets, not achieved, cannot be checked); a batch without a card says "lô không có thẻ mục tiêu".
+
+## One lane (trial version)
+
+`/ticket-flow:lan <description>` runs one feature in a single lane, next to `/ticket-flow:begin` (the other commands are unchanged).
+
+- **When to use it:** work of 1 to 5 milestones, small or medium, where you want to approve once and then get the result. Large work with independent parts still uses `/ticket-flow:begin`; work above 5 milestones should be split in two.
+- **How it runs:** you approve a single page (goal, numeric examples, list of milestones). One agent then does the milestones in order in one worktree, one commit per milestone with its relevant tests; a read-only reviewer reads the previous milestone while the agent writes the next; at the end there is one full check and one review verdict.
+- **Time target:** 8 minutes for small work (1 milestone), 20 minutes for medium work (2 to 5 milestones), counted from approval and excluding the time you spend answering. If the target is reached before the work is done, you are told what is done and what remains, and the agent keeps going.
+- **This is a trial version:** there is no end-of-batch self-test round yet, so you open the result yourself. It is not the default; that changes only if the trial wins. Details in the section "Một làn (bản chạy thử)" of the [guide](docs/huong-dan.md).
 
 ## Heavy checks once per batch (0.10.0)
 

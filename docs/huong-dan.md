@@ -66,6 +66,9 @@ Các trường của `.claude/ticket-flow.json`:
 | `maxTickets` | Số ticket tối đa của một lô (số nguyên dương). | 8 |
 | `cleanBreakEvery` | Khoảng ticket đạt giữa hai mốc nghỉ sạch (số nguyên dương). | 5 |
 | `cleanBreakMode` | Chế độ mốc nghỉ: `nhac` (chỉ nhắc rồi chạy tiếp) hoặc `dung` (dừng hẳn ở điểm an toàn). | `nhac` |
+| `laneSmallTargetSeconds` | Đích thời gian của một làn việc nhỏ (1 mốc), giây (số nguyên dương); mục "Một làn (bản chạy thử)". | 480 |
+| `laneMediumTargetSeconds` | Đích thời gian của một làn việc vừa (2 đến 5 mốc), giây (số nguyên dương). | 1200 |
+| `laneParallelChecks` | `true` thì lượt kiểm đầy đủ của làn chạy các lệnh kiểm cùng lúc; `false` thì lần lượt. | `false` |
 | `batchTargetSeconds` | Đích thời gian của cả lô, giây (số nguyên dương). Chỉ để soi; lệnh xem kết quả so thời gian lô với số này. | 600 |
 | `batchReviewThreshold` | Ngưỡng review cả lô, tính bằng số ticket cho agent (số nguyên dương): không quá ngưỡng thì review cả lô, lớn hơn thì review từng ticket (mục "Hai cách review"). | 3 |
 | `parallel` | Số chỗ song song (số nguyên dương): số ticket chạy cùng lúc. | 1 |
@@ -691,6 +694,27 @@ Bản 0.10.0 giải một vấn đề: lô chậm vì lệnh nặng chạy quá 
 **Đọc khối số đo lệnh nặng.** Tổng kết lô (`tf-lo tong-hop`, khoá `heavy`) nêu số lần lệnh nặng đã chạy theo nguồn: `hookCommits` (commit đi qua hook nặng; 0 khi cổng nhẹ bật), `agentTestRuns` và `agentTypecheckRuns` (agent tự chạy), `fullChecks` (lượt kiểm đầy đủ), cùng `hookSeconds` (tổng giây hook) và `hookRate` (phần của nó trong thời gian thực hiện). Số nào là `null` là chưa có, không phải 0. Ngưỡng gợi ý: khi tổng giây hook của lô gần nhất từ 20% tổng giây thực hiện trở lên (tính cả đúng 20%) mà cổng nhẹ chưa bật thì công cụ gợi ý bật. Ví dụ: 1.151 trên 5.582 giây (20,6%) và 1.000 trên 5.000 giây (đúng 20%) thì gợi ý; 900 trên 5.000 giây (18%) thì không.
 
 **Cảnh báo đầu lô.** Khi cổng nhẹ chưa bật mà hook nặng, lệnh chạy lô in một dòng "Cảnh báo hook nặng" ở đầu lô, kèm số đo hook của lô gần nhất nếu có, và lời giao dặn agent gom mọi thay đổi (kể cả tài liệu ghép ticket đã kê) rồi commit một lần mỗi lượt.
+
+## Một làn (bản chạy thử)
+
+`/ticket-flow:lan <mô tả việc>` là cách chạy thử một chức năng bằng một agent trong một worktree, thay cho ba cổng duyệt của đường start, to-spec, to-tickets. Nó nằm cạnh `/ticket-flow:begin`; ba lệnh còn lại không đổi hành vi.
+
+**Khi nào dùng.** Việc từ 1 đến 5 mốc (1 mốc là việc nhỏ, 2 đến 5 mốc là việc vừa). Việc trên 5 mốc bị công cụ từ chối và lệnh đề nghị tách đôi. Việc lớn có phần độc lập vẫn dùng `/ticket-flow:begin`.
+
+**Sáu bước.**
+
+1. Phiên chính đọc cấu hình và code liên quan, soạn trang `mot-lan.md` trong thư mục tính năng (vấn đề, kết quả mong muốn, ví dụ đã chốt, quyết định đã chốt, ngoài phạm vi, các mốc; mỗi mốc có test chứng minh và cờ nhạy cảm), chỉ hỏi điều thật sự là quyết định, gộp một lượt. Quy tắc có đơn vị hay mốc phải kèm ví dụ số.
+2. Bạn đồng ý rõ ràng trên trang, rồi lệnh mới chạy `duyet` (bắt đầu tính giờ). Sửa trang sau khi duyệt thì phải duyệt lại.
+3. Lệnh chạy `nhan` (mở nhánh và worktree của làn, ghi hai tệp lời giao) và giao `ticket-flow:lane-implementer` chạy nền.
+4. Phiên chính chạy `cho` ở nền. Mỗi mốc xong thì `ticket-flow:lane-reviewer` đọc phần thay đổi của mốc đó (cùng một reviewer suốt làn); mốc nhạy cảm phải được review xong rồi agent mới làm mốc sau. Agent hỏi thì câu hỏi tới bạn, thời gian chờ không tính vào đích. Chạm đích mà chưa xong thì bạn được báo một lần phần xong, phần còn lại và lý do.
+5. Xong hết mốc, `kiem-day-du` và kết luận cuối của reviewer chạy cùng lúc. Có lỗi thì gom hết gửi chính agent thực hiện một lần, rồi kiểm lại và review phần sửa.
+6. `xong` thoát 0 thì lệnh báo hoàn thành: việc đã làm, cách tự mở xem, số phút so với đích, điều chưa kiểm được.
+
+**Đích thời gian.** Việc nhỏ 8 phút, việc vừa 20 phút (đổi được theo cấu hình; repo có hook nặng có thể đặt 12 và 25 phút), tính từ lúc duyệt trừ thời gian chờ bạn. Bằng đúng đích là đạt: việc vừa duyệt 9:00, xong 9:20 là đạt, 9:21 là trượt.
+
+**Đây là bản chạy thử.** Bản này chưa có vòng tự thử cuối lô như `/ticket-flow:begin`: bạn tự mở xem kết quả. Gói chưa đổi cách mặc định; chỉ đổi khi bản thử thắng (ít nhất 2 trong 3 việc đạt đích và không có lỗi nghiêm trọng lọt qua review). Phiên bị ngắt thì chạy lại lệnh với thư mục tính năng và đi tiếp theo `xem`. Phiên chính không viết code, không gộp, không push, không deploy, không đụng nhánh đích.
+
+**Hai agent của làn.** `ticket-flow:lane-implementer` (Sonnet 5.5, mức medium) làm lần lượt các mốc, mỗi mốc một commit kèm test liên quan, gọi `xong-moc` sau mỗi mốc, không chạy lint, typecheck hay cả bộ test, cập nhật tài liệu một lần ở mốc cuối (trừ khi luật của repo bắt đi cùng commit) và báo cáo cuối tối đa 10 dòng. `ticket-flow:lane-reviewer` (Sonnet 5.5, mức high) chỉ đọc, ghi kết luận bằng `ghi-review`, chỉ trượt vì lỗi thật có tình huống cụ thể. Hai agent này riêng với hai agent của `/ticket-flow:begin`, vì hai agent đó chỉ nhận một ticket và bắt buộc báo cáo dài.
 
 ## Chuyển từ 0.9.0
 
