@@ -43,7 +43,7 @@ function lane(base, name, { mocs = 2, minutes = 10, wait = 0, chua = false, fail
   if (!chua) {
     ev.push({ gio: T0, loai: 'duyet', dauVanTay: 'x' });
     if (wait > 0) ev.push({ gio: T0 + 60, loai: 'hoi', cau: 'q' }, { gio: T0 + 60 + wait * 60, loai: 'tra-loi', noiDung: 'a' });
-    for (let i = 0; i < fails; i += 1) ev.push({ gio: T0 + 61 + wait * 60 + i, loai: 'truot' });
+    for (let i = 0; i < fails; i += 1) ev.push({ gio: T0 + 61 + wait * 60 + i, loai: 'kiem', ketQua: 'do', commit: `c${i}` });
     if (minutes !== null) ev.push({ gio: T0 + minutes * 60 + wait * 60 + 10, loai: 'xong' });
   }
   fs.writeFileSync(path.join(dir, 'mot-lan.su-kien.jsonl'), ev.map((e) => JSON.stringify(e)).join('\n') + (ev.length ? '\n' : ''));
@@ -186,6 +186,16 @@ test('ghi-loi cho làn đã xong ghi đúng một sự kiện và hiện trong b
   assert.equal(r.code, 0, r.err);
   assert.equal(JSON.parse(r.out).total, 1);
   assert.match(bang(d).out, /lỗi nghiêm trọng 1/);
+});
+
+test('cột trượt: kiểm đỏ ở commit A rồi xanh ở commit B là 1; một commit vừa đỏ vừa kết luận cuối trượt là 1; rỗng là 0', () => {
+  const cfg = { laneSmallTargetSeconds: 480, laneMediumTargetSeconds: 1200 };
+  const base = [{ gio: 0, loai: 'duyet', dauVanTay: 'x' }];
+  const end = { gio: 600, loai: 'xong' };
+  const fails = (mid) => buildRow({ name: 'a', events: [...base, ...mid, end], milestoneCount: 1, config: cfg, gio: 99999 }).fails;
+  assert.equal(fails([{ gio: 10, loai: 'kiem', ketQua: 'do', commit: 'A' }, { gio: 20, loai: 'kiem', ketQua: 'xanh', commit: 'B' }]), 1);
+  assert.equal(fails([{ gio: 10, loai: 'kiem', ketQua: 'do', commit: 'A' }, { gio: 20, loai: 'review', moc: 'cuoi', ketLuan: 'truot', commit: 'A' }]), 1);
+  assert.equal(fails([]), 0);
 });
 
 test('logic thuần: conclude và buildRow', () => {
