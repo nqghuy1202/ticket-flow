@@ -695,6 +695,27 @@ Bản 0.10.0 giải một vấn đề: lô chậm vì lệnh nặng chạy quá 
 
 **Cảnh báo đầu lô.** Khi cổng nhẹ chưa bật mà hook nặng, lệnh chạy lô in một dòng "Cảnh báo hook nặng" ở đầu lô, kèm số đo hook của lô gần nhất nếu có, và lời giao dặn agent gom mọi thay đổi (kể cả tài liệu ghép ticket đã kê) rồi commit một lần mỗi lượt.
 
+## Một làn (bản chạy thử)
+
+`/ticket-flow:lan <mô tả việc>` là cách chạy thử một chức năng bằng một agent trong một worktree, thay cho ba cổng duyệt của đường start, to-spec, to-tickets. Nó nằm cạnh `/ticket-flow:begin`; ba lệnh còn lại không đổi hành vi.
+
+**Khi nào dùng.** Việc từ 1 đến 5 mốc (1 mốc là việc nhỏ, 2 đến 5 mốc là việc vừa). Việc trên 5 mốc bị công cụ từ chối và lệnh đề nghị tách đôi. Việc lớn có phần độc lập vẫn dùng `/ticket-flow:begin`.
+
+**Sáu bước.**
+
+1. Phiên chính đọc cấu hình và code liên quan, soạn trang `mot-lan.md` trong thư mục tính năng (vấn đề, kết quả mong muốn, ví dụ đã chốt, quyết định đã chốt, ngoài phạm vi, các mốc; mỗi mốc có test chứng minh và cờ nhạy cảm), chỉ hỏi điều thật sự là quyết định, gộp một lượt. Quy tắc có đơn vị hay mốc phải kèm ví dụ số.
+2. Bạn đồng ý rõ ràng trên trang, rồi lệnh mới chạy `duyet` (bắt đầu tính giờ). Sửa trang sau khi duyệt thì phải duyệt lại.
+3. Lệnh chạy `nhan` (mở nhánh và worktree của làn, ghi hai tệp lời giao) và giao `ticket-flow:lane-implementer` chạy nền.
+4. Phiên chính chạy `cho` ở nền. Mỗi mốc xong thì `ticket-flow:lane-reviewer` đọc phần thay đổi của mốc đó (cùng một reviewer suốt làn); mốc nhạy cảm phải được review xong rồi agent mới làm mốc sau. Agent hỏi thì câu hỏi tới bạn, thời gian chờ không tính vào đích. Chạm đích mà chưa xong thì bạn được báo một lần phần xong, phần còn lại và lý do.
+5. Xong hết mốc, `kiem-day-du` và kết luận cuối của reviewer chạy cùng lúc. Có lỗi thì gom hết gửi chính agent thực hiện một lần, rồi kiểm lại và review phần sửa.
+6. `xong` thoát 0 thì lệnh báo hoàn thành: việc đã làm, cách tự mở xem, số phút so với đích, điều chưa kiểm được.
+
+**Đích thời gian.** Việc nhỏ 8 phút, việc vừa 20 phút (đổi được theo cấu hình; repo có hook nặng có thể đặt 12 và 25 phút), tính từ lúc duyệt trừ thời gian chờ bạn. Bằng đúng đích là đạt: việc vừa duyệt 9:00, xong 9:20 là đạt, 9:21 là trượt.
+
+**Đây là bản chạy thử.** Bản này chưa có vòng tự thử cuối lô như `/ticket-flow:begin`: bạn tự mở xem kết quả. Gói chưa đổi cách mặc định; chỉ đổi khi bản thử thắng (ít nhất 2 trong 3 việc đạt đích và không có lỗi nghiêm trọng lọt qua review). Phiên bị ngắt thì chạy lại lệnh với thư mục tính năng và đi tiếp theo `xem`. Phiên chính không viết code, không gộp, không push, không deploy, không đụng nhánh đích.
+
+**Hai agent của làn.** `ticket-flow:lane-implementer` (Sonnet 5.5, mức medium) làm lần lượt các mốc, mỗi mốc một commit kèm test liên quan, gọi `xong-moc` sau mỗi mốc, không chạy lint, typecheck hay cả bộ test, cập nhật tài liệu một lần ở mốc cuối (trừ khi luật của repo bắt đi cùng commit) và báo cáo cuối tối đa 10 dòng. `ticket-flow:lane-reviewer` (Sonnet 5.5, mức high) chỉ đọc, ghi kết luận bằng `ghi-review`, chỉ trượt vì lỗi thật có tình huống cụ thể. Hai agent này riêng với hai agent của `/ticket-flow:begin`, vì hai agent đó chỉ nhận một ticket và bắt buộc báo cáo dài.
+
 ## Chuyển từ 0.9.0
 
 Bản 0.10.0 không có trường cấu hình mới. Repo đã có cấu hình chạy như cũ cho tới khi chủ dự án bật cổng nhẹ: hook không bị đụng, `repo.lightCommitGate` vẫn `false`, và lệnh kiểm chỉ thêm cảnh báo đầu lô khi hook nặng. Muốn bật cổng nhẹ thì chạy lại `/ticket-flow:setup`, duyệt bản sửa hook, và bảo đảm lượt kiểm đầy đủ khai đủ lệnh trong `repo.hookChecks`. Cập nhật gói bằng `/plugin marketplace update ticket-flow`, rồi `/reload-plugins` hoặc mở phiên mới.
